@@ -556,6 +556,23 @@ async function withChampion(page) {
   return BOTS;
 }
 
+test('титульная — карта пути: у урока видно шаги и цель, «Поехали» ведёт туда, где остановился (#30)', async () => {
+  const { page, problems, close } = await openPage(SCREENS[0]);
+  await page.goto(`${base}app/icon.svg`);
+  const { LESSONS_VERSION } = await import('../app/lessons.ts');
+  await page.evaluate((v) => localStorage.setItem('ai-race:lessonDone', JSON.stringify({ v, teach: [0, 1, 2], train: [0] })), LESSONS_VERSION);
+  await page.goto(`${base}#intro`);
+  await page.waitForFunction(() => document.body.dataset.tab === 'intro');
+  assert.match(await page.textContent('[data-status="teach"]'), /Шаги: 3 из 3/);
+  assert.equal(await page.getAttribute('.intro-path li:has([data-status="teach"])', 'data-passed'), '');
+  assert.match(await page.textContent('[data-status="train"]'), /Шаги: 1 из 3/);
+  assert.equal(await page.textContent('[data-status="code"]'), '', 'не начатый урок — без строки');
+  assert.equal(await page.getAttribute('#introPage [data-start]', 'data-go'), 'train');
+  assert.match(await page.textContent('#introPage [data-start]'), /Продолжить: Учится само/);
+  await close();
+  assert.deepEqual(problems, []);
+});
+
 test('«Экзамен»: чемпион едет по всем трассам, строку можно выбрать, логин GitHub выправляется по регистру', async () => {
   const { page, problems, close } = await openPage(SCREENS[0]);
   await page.route('https://api.github.com/**', (r) => r.fulfill({ json: { login: 'octocat', name: 'The Octocat', avatar_url: 'https://avatars.githubusercontent.com/u/583231?v=4' } }));

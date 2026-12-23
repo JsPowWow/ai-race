@@ -1,7 +1,7 @@
 // Титульная страница: о чём курс, живое демо бота, «потрогай мозг» (стенд + табло), дорожка уроков.
 // Почти вся страница — статичный текст в app/markup.html: его удобно читать и править как документ.
 // Здесь — то, что живёт: демо-заезд, стенд с табло мозга и фрагмент настоящего файла бота (он строится из данных бота).
-import { mount } from '@reely/dommy';
+import { mount, effect } from '@reely/dommy';
 import { Camera, fitCanvas, clear, drawTrack } from '../../engine/draw/render.ts';
 import { drawTraffic, drawCar } from '../../engine/draw/car-draw.ts';
 import { withTraffic, trafficAt } from '../../engine/world/traffic.ts';
@@ -16,6 +16,9 @@ import { size } from '@reely/dommy-kit';
 import { element } from '../dom.ts';
 import { onLook } from '../look.ts';
 import { bytes, plural } from '../format.ts';
+import { lessonProgress } from '../lesson.tsx';
+import { LESSONS } from '../lessons.ts';
+import { $$ } from '../ui.ts';
 
 const DEMO_SEED = 'витрина';
 const DEMO_SPEED = 3; // тиков за кадр
@@ -113,6 +116,46 @@ function BrainFile({ file }: { file: BotFile }): Node {
 }
 
 mount(element('#brainFile'), () => <BrainFile file={toretto} />);
+
+// ── карта пути: где ты в курсе ──
+// У каждого урока на титульной — сколько шагов отмечено и достигнута ли цель; кнопка «Поехали» ведёт туда,
+// где остановился. Пришёл впервые — всё как для новичка: «Начнём с урока 1».
+
+const PATH = ['teach', 'train', 'code', 'exam', 'race'] as const;
+const passed = (tab: string) => {
+  const p = lessonProgress(tab);
+  return !!p && (p.reached === true || p.done === p.total);
+};
+
+function PathStatus({ tab }: { tab: string }): Node {
+  const text = () => {
+    const p = lessonProgress(tab);
+    if (!p || (!p.done && !p.reached)) return '';
+    const goal = p.reached ? ' · цель достигнута' : '';
+    return `Шаги: ${p.done} из ${p.total}${goal}`;
+  };
+  return <>{text}</>;
+}
+for (const el of $$('#introPage [data-status]')) {
+  const tab = el.dataset.status ?? '';
+  mount(el, () => <PathStatus tab={tab} />);
+  effect(() => el.closest('li')?.toggleAttribute('data-passed', passed(tab)));
+}
+
+// «Поехали»: с урока, где остановился (первый не пройденный); всё пройдено — на гонку
+effect(() => {
+  const started = PATH.some((tab) => { const p = lessonProgress(tab); return !!p && (p.done > 0 || p.reached === true); });
+  const next = PATH.find((tab) => !passed(tab)) ?? 'race';
+  const n = PATH.indexOf(next) + 1;
+  const title = LESSONS[next].title;
+  for (const button of $$('#introPage [data-start]')) {
+    button.dataset.go = next;
+    button.textContent = started ? (PATH.every(passed) ? 'На гонку' : `Продолжить: ${title}`) : 'Поехали';
+  }
+  element('#introNext').textContent = !started ? 'Начнём с урока 1 — «Я учу»'
+    : PATH.every(passed) ? 'Все пять уроков пройдены — дальше гонка и финал курса'
+    : `Урок ${n} из 5 — «${title}»`;
+});
 
 export const introTab = {
   enter() {

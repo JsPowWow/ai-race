@@ -13,8 +13,8 @@
 <script>try{const t=JSON.parse(localStorage.getItem('ai-race:theme'));if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
 <link rel="preload" href="app/generated/assets/rubik-cyrillic-DveCct9I.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app/generated/app.css?v=48cc1a9213">
-<script type="module" src="app/generated/app.js?v=77d316d386"></script>
+<link rel="stylesheet" href="app/generated/app.css?v=51f22a12cc">
+<script type="module" src="app/generated/app.js?v=afe69ae50b"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">К содержимому</a>
@@ -127,11 +127,11 @@
   <section class="intro-block">
     <h2>Как проходят уроки</h2>
     <ol class="intro-path">
-      <li><button data-go="teach"><span class="n">1</span><b>Я учу</b><span>Катаешься сам — мозг учится повторять за тобой.</span></button></li>
-      <li><button data-go="train"><span class="n">2</span><b>Учится само</b><span>Рой из ста машин: лучшие становятся родителями, дети чуть-чуть другие.</span></button></li>
-      <li><button data-go="code"><span class="n">3</span><b>Код</b><span>Мастерская: пишешь, за что хвалить машину, как её менять и как она думает.</span></button></li>
-      <li><button data-go="exam"><span class="n">4</span><b>Экзамен</b><span>Проверяем на незнакомых трассах: выучил или понял?</span></button></li>
-      <li><button data-go="race"><span class="n">5</span><b>Гонка</b><span>Обгоняешь ботов, а в финале курса — сокурсников на секретных трассах.</span></button></li>
+      <li><button data-go="teach"><span class="n">1</span><b>Я учу</b><span>Катаешься сам — мозг учится повторять за тобой.</span><span class="path-status" data-status="teach"></span></button></li>
+      <li><button data-go="train"><span class="n">2</span><b>Учится само</b><span>Рой из ста машин: лучшие становятся родителями, дети чуть-чуть другие.</span><span class="path-status" data-status="train"></span></button></li>
+      <li><button data-go="code"><span class="n">3</span><b>Код</b><span>Мастерская: пишешь, за что хвалить машину, как её менять и как она думает.</span><span class="path-status" data-status="code"></span></button></li>
+      <li><button data-go="exam"><span class="n">4</span><b>Экзамен</b><span>Проверяем на незнакомых трассах: выучил или понял?</span><span class="path-status" data-status="exam"></span></button></li>
+      <li><button data-go="race"><span class="n">5</span><b>Гонка</b><span>Обгоняешь ботов, а в финале курса — сокурсников на секретных трассах.</span><span class="path-status" data-status="race"></span></button></li>
     </ol>
     <div class="intro-garage">
       <p><b>Машина — в «Профиле»</b>, заглядывать туда можно в любой момент. Там гараж до 12 машин: у каждой свой облик, сборка, мозг, «История» и заезды. Хранятся они в браузере, в папке сайта, а в Chrome и Edge можно держать ещё и копию в папке на диске.</p>
@@ -141,7 +141,7 @@
 
   <div class="intro-cta">
     <button class="btn primary big" data-start>Поехали</button>
-    <span class="note">Начнём с урока 1 — «Я учу»</span>
+    <span class="note" id="introNext">Начнём с урока 1 — «Я учу»</span>
   </div>
 </main>
 

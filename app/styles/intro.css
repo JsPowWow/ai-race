@@ -80,7 +80,12 @@
   background: var(--you); color: var(--on-you); font: 800 16px/1 var(--font);
 }
 .intro-path b { font: 700 16px/1.2 var(--font); }
-.intro-path span:last-child { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.intro-path span:not(.n):not(.path-status) { font-size: 13px; line-height: 1.5; color: var(--muted); }
+/* карта пути: сколько шагов урока отмечено и достигнута ли цель; пройденный урок — зелёный номер */
+.path-status { margin-block-start: auto; font: 600 12px/1.4 var(--font); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.path-status:empty { display: none; }
+.intro-path li[data-passed] .n { background: var(--good); color: var(--bg); }
+.intro-path li[data-passed] .path-status { color: var(--good); }
 /* гараж — одна строка под уроками: к «Профилю» можно вернуться с любого урока */
 .intro-garage { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding-block-start: 14px; border-block-start: 1px solid var(--line); }
 .intro-garage p { flex: 1 1 40ch; margin: 0; max-inline-size: 75ch; font-size: 14px; line-height: 1.55; color: var(--ink-2); }

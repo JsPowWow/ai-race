@@ -189,6 +189,13 @@ function LessonCard({ tab }: { tab: LessonTab }): Node {
   );
 }
 
+/** Как дела с уроком — для карты пути на титульной: сколько шагов отмечено и достигнута ли цель (нет меры — null) */
+export function lessonProgress(tab: string): { done: number; total: number; reached: boolean | null } | null {
+  if (!isLessonTab(tab)) return null;
+  const goal = goalNow(tab);
+  return { done: doneSteps(tab).size, total: LESSONS[tab].tasks.length, reached: goal ? goal.reached : null };
+}
+
 // Сменилась вкладка — урок строится заново; внутри одной вкладки обновляются только шаги и отметки
 mount(element('#lesson'), () => <Keyed value={() => shownTab.value}>{(tab) => (tab ? <LessonCard tab={tab} /> : null)}</Keyed>);
 
