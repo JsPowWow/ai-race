@@ -40,7 +40,7 @@ function SecretTrack(): Node {
   };
   return (
     <section className="block">
-      <h2>Секретная трасса</h2>
+      <h2>Трасса по seed</h2>
       <div className="field">
         <label htmlFor="rSeed">Seed</label>
         <input type="text" id="rSeed" maxLength={80} value={state.race.seed} onChange={(e) => change('seed', e.currentTarget.value)} />
@@ -49,7 +49,7 @@ function SecretTrack(): Node {
         <label htmlFor="rTraffic">Машины</label>
         <Select id="rTraffic" items={TRAFFIC_LEVELS} value={() => state.race.traffic} pick={(id) => change('traffic', id)} />
       </div>
-      <p className="hint">Один и тот же seed даёт одну и ту же трассу на любом компьютере. Объявите его в час X.</p>
+      <p className="hint">Одна и та же фраза — одна и та же трасса на любом компьютере: впиши её, и все поедут по одной дороге. На финале фразу держат в секрете до старта.</p>
     </section>
   );
 }

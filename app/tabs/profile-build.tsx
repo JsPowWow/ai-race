@@ -148,7 +148,7 @@ function Brain(): Node {
   const thinkChoices = () => Object.entries(variants()).map(([id, v]) => ({ id, title: v.title || id }));
   return (
     <section className="block">
-      <h2>Мозг</h2>
+      <h2>Слои мозга</h2>
       <Layers />
       <button className="btn small" id="addLayer" disabled={full}
         title={() => (full() ? `Больше ${LIMITS.hiddenLayersMax} слоёв не бывает` : `Новый слой из ${LIMITS.neuronsMin} нейронов: ${layerPrice} очков`)}
