@@ -1,7 +1,7 @@
 // Очки сборки: у всех один бюджет, «всё на максимум» не купить (#19).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUDGET, cost } from '../../engine/course/build.ts';
+import { BUDGET, cost, costParts } from '../../engine/course/build.ts';
 import { DEFAULT_SENSORS } from '../../engine/world/car.ts';
 import { parseCarFile } from '../../engine/course/car-file.ts';
 import { bot } from '../helpers.mjs';
@@ -44,4 +44,12 @@ test('файл машины дороже бюджета не принимает�
 test('угол обзора сзади — тоже выбор, а не покупка', () => {
   const back = { ...DEFAULT_SENSORS, back: 2, backLength: 80 };
   assert.equal(cost({ ...basic, sensors: { ...back, backSpread: 120 } }), cost({ ...basic, sensors: back }));
+});
+
+test('цена по частям: глаза вперёд, глаза назад и мозг — в сумме ровно цена сборки', () => {
+  const build = { sensors: { count: 5, spread: 90, length: 160, back: 2, backLength: 80 }, hidden: [6, 4] };
+  // вперёд: 5 × 6 + 8 × 1 = 38; назад: 2 × 6 + 4 × 1 = 16; мозг: 10 нейронов × 2 + второй слой 5 = 25
+  assert.deepEqual(costParts(build), { front: 38, back: 16, brain: 25 });
+  assert.equal(cost(build), 79);
+  assert.equal(costParts({ sensors: { count: 3, spread: 90, length: 80 }, hidden: [] }).back, 0, 'без глаз назад — ноль');
 });

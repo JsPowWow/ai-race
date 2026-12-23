@@ -16,16 +16,21 @@ export const PRICES = {
 /** Что влияет на цену: сенсоры и скрытые слои мозга */
 export type Build = { sensors: { count: number; length: number; back?: number; backLength?: number }; hidden: number[] };
 
-/** Сколько очков стоит сборка */
-export function cost({ sensors, hidden }: Build): number {
+/** Цена по частям: на что ушли очки — глаза вперёд, глаза назад, мозг */
+export type CostParts = { front: number; back: number; brain: number };
+
+export function costParts({ sensors, hidden }: Build): CostParts {
   const back = sensors.back ?? 0;
   const neurons = hidden.reduce((sum, n) => sum + n, 0);
-  return (
-    sensors.count * PRICES.sensor +
-    Math.ceil((sensors.length - 80) / 10) * PRICES.reach +
-    back * PRICES.back +
-    (back ? Math.ceil(((sensors.backLength ?? 40) - 40) / 10) * PRICES.backReach : 0) +
-    neurons * PRICES.neuron +
-    Math.max(0, hidden.length - 1) * PRICES.layer
-  );
+  return {
+    front: sensors.count * PRICES.sensor + Math.ceil((sensors.length - 80) / 10) * PRICES.reach,
+    back: back ? back * PRICES.back + Math.ceil(((sensors.backLength ?? 40) - 40) / 10) * PRICES.backReach : 0,
+    brain: neurons * PRICES.neuron + Math.max(0, hidden.length - 1) * PRICES.layer,
+  };
+}
+
+/** Сколько очков стоит сборка */
+export function cost(build: Build): number {
+  const { front, back, brain } = costParts(build);
+  return front + back + brain;
 }

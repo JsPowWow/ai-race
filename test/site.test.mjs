@@ -587,6 +587,22 @@ test('титульная — финал курса вживую: стая еде
   assert.deepEqual(problems, []);
 });
 
+test('«Профиль»: шапка говорит, что это за страница; у глаз и мозга видно, сколько очков они съели (#30)', async () => {
+  const { page, problems, close } = await openPage(SCREENS[0]);
+  await page.goto(`${base}#profile`);
+  await page.waitForFunction(() => document.body.dataset.tab === 'profile');
+  assert.match(await page.textContent('#lesson h1'), /Профиль/);
+  const parts = async () => page.$$eval('.build .budget-legend b', (b) => b.map((x) => Number(x.textContent)));
+  const [front, back, brain] = await parts();
+  assert.equal(front + back + brain, Number(await page.textContent('#bSpent')), 'части в сумме — вся сборка');
+  await page.locator('#sCount').fill(String(7));
+  await page.locator('#sCount').dispatchEvent('input');
+  assert.equal((await parts())[0], front + 12, 'два сенсора вперёд — +12 очков в своей части');
+  assert.match(await page.textContent('.part-price[data-part="front"]'), new RegExp(`^${front + 12} очк`));
+  await close();
+  assert.deepEqual(problems, []);
+});
+
 test('«Экзамен»: чемпион едет по всем трассам, строку можно выбрать, логин GitHub выправляется по регистру', async () => {
   const { page, problems, close } = await openPage(SCREENS[0]);
   await page.route('https://api.github.com/**', (r) => r.fulfill({ json: { login: 'octocat', name: 'The Octocat', avatar_url: 'https://avatars.githubusercontent.com/u/583231?v=4' } }));

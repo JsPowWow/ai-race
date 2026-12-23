@@ -4,9 +4,10 @@
 import { signal, For } from '@reely/dommy';
 import { rays, rayCount, BACK_SPREAD } from '../../engine/world/car.ts';
 import { LIMITS, inputCount, OUTPUTS } from '../../engine/net/brain.ts';
-import { BUDGET, PRICES, cost } from '../../engine/course/build.ts';
+import { BUDGET, PRICES, cost, costParts, type CostParts } from '../../engine/course/build.ts';
 import { state, sizesOf, on, thinkVariants } from '../state.ts';
 import { changeShape } from '../library.ts';
+import { plural } from '../format.ts';
 import { ErrorNote } from '../components/error-note.tsx';
 import { Select } from '../components/controls.tsx';
 import { fromEvents, variants, SHAPE_EVENTS, BRAIN_EVENTS } from '../signals.ts';
@@ -148,7 +149,7 @@ function Brain(): Node {
   const thinkChoices = () => Object.entries(variants()).map(([id, v]) => ({ id, title: v.title || id }));
   return (
     <section className="block">
-      <h2>Слои мозга</h2>
+      <h2>Слои мозга <PartPrice part="brain" /></h2>
       <Layers />
       <button className="btn small" id="addLayer" disabled={full}
         title={() => (full() ? `Больше ${LIMITS.hiddenLayersMax} слоёв не бывает` : `Новый слой из ${LIMITS.neuronsMin} нейронов: ${layerPrice} очков`)}
@@ -176,8 +177,22 @@ const PRICE_LIST: [number, string][] = [
   [PRICES.layer, 'второй и третий скрытый слой'],
 ];
 
+/** Части сборки: подпись, цвет полосы — глаза жёлтые (это то, чем машина смотрит), мозг синий */
+const PARTS: { key: keyof CostParts; title: string }[] = [
+  { key: 'front', title: 'глаза вперёд' },
+  { key: 'back', title: 'глаза назад' },
+  { key: 'brain', title: 'мозг' },
+];
+
+/** Сколько очков ушло на часть сборки — рядом с её заголовком */
+function PartPrice({ part }: { part: keyof CostParts }): Node {
+  const price = () => costParts(shown())[part];
+  return <span className="part-price" data-part={part}>{() => `${price()} ${plural(price(), 'очко', 'очка', 'очков')}`}</span>;
+}
+
 function Budget(): Node {
   const spent = () => cost(shown());
+  const share = (part: keyof CostParts) => () => `${(Math.min(spent(), BUDGET) / BUDGET) * (spent() ? costParts(shown())[part] / spent() : 0) * 100}%`;
   return (
     <section className="block build">
       <h2>Сборка</h2>
@@ -185,10 +200,20 @@ function Budget(): Node {
         <b id="bSpent">{spent}</b> из <span id="bBudget">{BUDGET}</span> очков{' '}
         <span className="note" id="bLeft">{() => (spent() < BUDGET ? `· свободно ${BUDGET - spent()}` : '· всё потрачено')}</span>
       </p>
+      {/* полоса из трёх частей: видно, куда ушли очки */}
       <div className="budget-bar" aria={{ ariaHidden: true }}>
-        <span id="bBar" styles={{ width: () => `${Math.min(100, (spent() / BUDGET) * 100)}%` }} />
+        {PARTS.map(({ key }) => <span data-part={key} styles={{ width: share(key) }} />)}
       </div>
+      <p className="budget-legend">
+        {PARTS.map(({ key, title }) => <span><i data-part={key} />{title} <b>{() => costParts(shown())[key]}</b></span>)}
+      </p>
       <p className="hint">Очки у всех одни. Больше глаз — дальше видно, больше нейронов — умнее, но рою дольше учиться. Всё сразу не купить: выбирай под трассу.</p>
+      <details className="prices-fold">
+        <summary>Что сколько стоит</summary>
+        <ul className="prices" id="bPrices">
+          {PRICE_LIST.map(([price, what]) => <li><b>{price}</b> {what}</li>)}
+        </ul>
+      </details>
       <ErrorNote id="bMsg" text={warning} role="status" />
     </section>
   );
@@ -201,26 +226,20 @@ export function Build(): Node {
     <>
       <Budget />
       <section className="block">
-        <h2>Глаза вперёд</h2>
+        <h2>Глаза вперёд <PartPrice part="front" /></h2>
         <Slider id="sCount" label="Сенсоров" sensor="count" min={LIMITS.sensorsMin} max={LIMITS.sensorsMax} step={1} format={(v) => `${v}`} />
         <Slider id="sSpread" label="Угол обзора" sensor="spread" min={30} max={180} step={10} format={(v) => `${v}°`} />
         <Slider id="sLength" label="Дальность" sensor="length" min={80} max={260} step={10} format={(v) => `${v} px`} />
         <p className="hint">Широкий веер видит бока, узкий — дальше по центру. Угол бесплатный.</p>
       </section>
       <section className="block">
-        <h2>Глаза назад</h2>
+        <h2>Глаза назад <PartPrice part="back" /></h2>
         <Slider id="sBack" label="Сенсоров" sensor="back" min={0} max={LIMITS.backMax} step={1} format={(v) => (v ? `${v}` : 'нет')} />
         <Slider id="sBackLength" label="Дальность" sensor="backLength" min={40} max={200} step={10} format={(v) => `${v} px`} off={noBack} />
         <Slider id="sBackSpread" label="Угол обзора" sensor="backSpread" min={10} max={180} step={10} format={(v) => `${v}°`} off={noBack} />
         <p className="hint">Видят тех, кто догоняет, — на кольце обгоняют и тебя. Узкий веер смотрит прямо назад, широкий — ещё и на соседние полосы. Угол бесплатный.</p>
       </section>
       <Brain />
-      <section className="block">
-        <h2>Цены</h2>
-        <ul className="prices" id="bPrices">
-          {PRICE_LIST.map(([price, what]) => <li><b>{price}</b> {what}</li>)}
-        </ul>
-      </section>
       <div className="pending draft" id="draftBar" hidden={() => !draft.value}>
         <p id="draftText" aria={{ role: 'status' }}>{draftText}</p>
         <div className="row">

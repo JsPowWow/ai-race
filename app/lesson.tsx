@@ -4,7 +4,7 @@
 // Тексты уроков — app/lessons.ts; здесь только вид и отметки. Урок рисуется один раз и дальше обновляется сам.
 import { mount, signal, effect } from '@reely/dommy';
 import { isPlainObject } from '@reely/basics';
-import { LESSONS, LESSONS_VERSION } from './lessons.ts';
+import { LESSONS, LESSONS_VERSION, PAGES } from './lessons.ts';
 import type { LessonTab } from './lessons.ts';
 import { stored } from './storage.ts';
 import { on } from './state.ts';
@@ -196,12 +196,31 @@ export function lessonProgress(tab: string): { done: number; total: number; reac
   return { done: doneSteps(tab).size, total: LESSONS[tab].tasks.length, reached: goal ? goal.reached : null };
 }
 
+/** Вкладка без урока, но с короткой шапкой: что это за страница (null — шапки нет) */
+const shownPage = signal<keyof typeof PAGES | null>(null);
+
+/** Шапка вкладки без урока: та же карточка, что у урока, только заголовок и пара строк */
+function PageCard({ page }: { page: keyof typeof PAGES }): Node {
+  const { title, text } = PAGES[page];
+  return (
+    <div className="lesson-card page-card">
+      <div className="lesson-head"><h1 id="lessonTitle">{title}</h1></div>
+      <p className="lesson-goal"><TextWithCode text={text} /></p>
+    </div>
+  );
+}
+
 // Сменилась вкладка — урок строится заново; внутри одной вкладки обновляются только шаги и отметки
-mount(element('#lesson'), () => <Keyed value={() => shownTab.value}>{(tab) => (tab ? <LessonCard tab={tab} /> : null)}</Keyed>);
+mount(element('#lesson'), () => (
+  <Keyed value={() => shownTab.value ?? shownPage.value}>
+    {(key) => (key && isLessonTab(key) ? <LessonCard tab={key} /> : key && key in PAGES ? <PageCard page={key as keyof typeof PAGES} /> : null)}
+  </Keyed>
+));
 
 /** Показать урок вкладки tab (у вкладки без урока — ничего) */
 export function renderLesson(tab: string): void {
   shownTab.value = isLessonTab(tab) ? tab : null;
+  shownPage.value = tab in PAGES ? (tab as keyof typeof PAGES) : null;
 }
 
 // Шаг отмечается сам, когда ученик сделал то, что в нём сказано (lessons.ts → auto). Снять отметку можно кнопкой.

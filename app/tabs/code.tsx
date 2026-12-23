@@ -318,7 +318,7 @@ mount(element('#codePanel'), () => (
       <ul className="tests" id="testList">
         <For each={() => resultsOf(file.value.id)} by={(r) => r.name}>{(result) => <TestRow result={result} />}</For>
       </ul>
-      <p className="legend"><span className="badge pass">OK</span> работает <span className="badge advice">Совет</span> можно лучше <span className="badge fail">Ошибка</span> надо чинить</p>
+      <p className="legend"><span><span className="badge pass">OK</span> работает</span> <span><span className="badge advice">Совет</span> можно лучше</span> <span><span className="badge fail">Ошибка</span> надо чинить</span></p>
     </section>
   </>
 ));

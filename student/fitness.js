@@ -26,6 +26,7 @@
 
 export function fitness(car) {
   let score = car.progress;
-  if (car.finished) score += 20000 - car.ticks; // на три круга дают меньше 20 тыс. тиков, так что бонус всегда больше нуля
+  // бонус за финиш: чем меньше тиков, тем больше (три круга — меньше 20 тыс. тиков, бонус всегда больше нуля)
+  if (car.finished) score += 20000 - car.ticks;
   return score;
 }

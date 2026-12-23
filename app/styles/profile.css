@@ -1,8 +1,25 @@
 /* «Профиль»: сборка машины за очки. Полоса бюджета — синяя, как всё про мозг. */
 .budget { margin: 0; font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .budget b { font-size: 24px; }
-.budget-bar { block-size: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
-.budget-bar span { display: block; block-size: 100%; inline-size: 0; background: var(--brain); transition: inline-size 0.2s; }
+.budget-bar { display: flex; block-size: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.budget-bar span { display: block; flex: none; block-size: 100%; inline-size: 0; transition: inline-size 0.2s; }
+/* куда ушли очки: глаза — жёлтые (ими машина смотрит), назад — тот же жёлтый бледнее, мозг — синий */
+[data-part="front"] { --part: var(--you); }
+[data-part="back"] { --part: color-mix(in srgb, var(--you) 50%, var(--surface-2)); }
+[data-part="brain"] { --part: var(--brain); }
+.budget-bar span { background: var(--part); }
+.budget-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: 13px; color: var(--muted); }
+.budget-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.budget-legend i { inline-size: 10px; block-size: 8px; border-radius: 2px; background: var(--part); }
+.budget-legend b { color: var(--ink); font-variant-numeric: tabular-nums; }
+/* цена части — у её заголовка, тем же цветом, что в полосе */
+.part-price {
+  display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 6px; padding: 2px 9px; border-radius: 999px; vertical-align: 2px;
+  font: 600 12px/1.4 var(--font); font-variant-numeric: tabular-nums; color: var(--ink-2); background: var(--surface-2);
+}
+.part-price::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--part); }
+.prices-fold summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.prices-fold[open] summary { margin-block-end: 8px; }
 .prices { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); }
 .prices b { display: inline-block; min-inline-size: 2ch; font-variant-numeric: tabular-nums; color: var(--brain-text); }
 .colors { display: flex; gap: 6px; flex-wrap: wrap; }
