@@ -68,7 +68,7 @@ const setThink = (id: string) => changeShape({ ...state.config, think: id });
 export function Recipe(): Node {
   const thinkChoices = () => Object.entries(variants()).map(([id, v]) => ({ id, title: v.title || id }));
   return (
-    <section className="block recipe">
+    <section className="block recipe" id="recipe">
       <h2>Рецепт роя</h2>
       <FitnessParts />
       <div className="field wide">

@@ -3,7 +3,7 @@
 import { carReport } from '../../engine/world/car.ts';
 import type { Car, CarReport } from '../../engine/world/car.ts';
 import type { Track } from '../../engine/world/track.ts';
-import { secs, pct } from '../format.ts';
+import { secs, pct, num } from '../format.ts';
 
 /** Машина в заезде и тот, кто её привёз */
 export type Racer<Who extends { name: string } = { name: string }> = { entrant: Who; car: Car };
@@ -50,7 +50,7 @@ export function nominations(racers: readonly Racer[], track: Track): Award[] {
   const crash = best(all.filter((x) => x.car.status === 'crashed'), (x) => x.car.crashSpeed);
   if (crash) {
     const into = crash.car.crashedInto === 'car' ? 'в машину' : 'в бордюр';
-    awards.push({ title: 'Самая эпичная авария', text: `${crash.name}: ${into} на скорости ${crash.car.crashSpeed.toFixed(1)}` });
+    awards.push({ title: 'Самая эпичная авария', text: `${crash.name}: ${into} на скорости ${num(crash.car.crashSpeed)}` });
   }
 
   const almost = best(all.filter((x) => !finished(x.car)), (x) => x.report.progressPct);

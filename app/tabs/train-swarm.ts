@@ -262,6 +262,20 @@ export function togglePick(car: Car): void {
   const now = picked.peek();
   picked.value = now.includes(car) ? now.filter((c) => c !== car) : [...now, car].slice(-train().parents);
 }
+/** Лидер: живые важнее разбившихся, дальше — кто дальше уехал */
+export const leaderOf = (cars: readonly Car[]): Car | null =>
+  cars.reduce<Car | null>((lead, c) => {
+    if (!lead) return c;
+    if (c.done !== lead.done) return c.done ? lead : c;
+    return c.bestS > lead.bestS ? c : lead;
+  }, null);
+
+/** Лидер — в родители: на телефоне машинки по 5 px, и из сотни пальцем лучшую не выбрать */
+export function pickLeader(): void {
+  const evo = currentSwarm();
+  const lead = evo && leaderOf(evo.cars);
+  if (lead && !picked.peek().includes(lead)) togglePick(lead);
+}
 export const clearPicked = (): void => {
   picked.value = [];
 };

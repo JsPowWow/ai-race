@@ -192,6 +192,8 @@ details .btn { margin-block-start: 6px; }
 .tries-title { font-size: 17px; font-weight: 700; margin: 0; }
 .tries-sub { flex: 1 1 320px; min-inline-size: 0; margin: 0; color: var(--muted); font-size: 13px; text-wrap: pretty; }
 .tries-auto { margin-inline-start: auto; }
+.tries-legend { margin: 0; color: var(--muted); font-size: 12px; text-wrap: pretty; }
+.tries-legend b { color: var(--ink); font-weight: 600; }
 .tries-duel { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
 
 .timing {

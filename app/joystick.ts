@@ -54,17 +54,21 @@ let heading: number | null = null; // куда смотрит машина на 
 let tilt = { dx: 0, dy: 0, r: 1 }; // где ручка: машина поворачивает и под неподвижным пальцем
 const marks = base.querySelector('svg');
 const hints = [...zone.querySelectorAll('.stick-hint')];
-const HINTS = { axes: ['← руль →', '↑ газ · ↓ тормоз'], aim: ['Веди пальцем', 'туда, куда ехать'] };
+const HINTS = { axes: ['← руль →', '↑ газ · ↓ тормоз'], aim: ['Веди пальцем', 'туда, куда ехать'], start: ['Старт: тяни', 'к красной стрелке'] };
+let shown: keyof typeof HINTS | null = null;
 
 /**
- * Каждый кадр: куда смотрит машина на экране (рад, y вниз) — или null в виде из машины.
+ * Каждый кадр: куда смотрит машина на экране (рад, y вниз) — или null в виде из машины; waiting — машина ждёт старта.
  * Сверху машина поворачивает к пальцу, даже если палец стоит, — поэтому пересчитываем нажатое и здесь.
  */
-export function aimStick(ahead: number | null): void {
-  const modeChanged = (heading === null) !== (ahead === null);
+export function aimStick(ahead: number | null, waiting = false): void {
+  // ждёт старта — «призрачный палец» тянет ручку вперёд: новичок толкает вверх, как газ, а машина смотрит вбок
+  base.classList.toggle('is-waiting', waiting && !steering);
   heading = ahead;
   if (marks) marks.style.rotate = ahead === null ? '' : `${(ahead + Math.PI / 2).toFixed(3)}rad`;
-  if (modeChanged) hints.forEach((h, i) => (h.textContent = HINTS[ahead === null ? 'axes' : 'aim'][i]));
+  const want = ahead === null ? 'axes' : waiting ? 'start' : 'aim';
+  if (want !== shown) hints.forEach((h, i) => (h.textContent = HINTS[want][i]));
+  shown = want;
   if (steering) pressKeys(stickKeys(tilt.dx, tilt.dy, tilt.r));
 }
 

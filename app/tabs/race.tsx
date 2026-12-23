@@ -12,7 +12,7 @@ import { secs } from '../format.ts';
 import { element } from '../dom.ts';
 import { Seg, Select, type Choice } from '../components/controls.tsx';
 import { Entrants } from './race-entrants.tsx';
-import { Board } from './race-board.tsx';
+import { Board, Awards } from './race-board.tsx';
 import './race-flaps.tsx';
 import { race, prepare, start, tickRace, speed, started } from './race-run.ts';
 import { standings } from './race-results.ts';
@@ -74,6 +74,7 @@ mount(element('#racePanel'), () => (
   </>
 ));
 mount(element('#raceToolbar'), Toolbar);
+mount(element('#raceAwards'), Awards);
 
 export const raceTab = {
   enter(): void {

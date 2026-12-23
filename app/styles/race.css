@@ -27,4 +27,11 @@
 .board .res { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .board .empty { background: transparent; color: var(--muted); grid-template-columns: 1fr; padding: 0; }
 .board .empty::before { content: none; }
-.awards { display: flex; flex-direction: column; gap: 6px; }
+.awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.race-awards h2 { margin-block-end: 10px; }
+/* победитель — жёлтым, как место на пьедестале */
+.race-awards .award[data-win="true"] { border-color: var(--you); background: color-mix(in srgb, var(--you) 10%, var(--surface-2)); }
+.race-awards .award[data-win="true"] b { color: var(--you-text); }
+
+/* телефон: табло-флапы над трассой показывают то же самое — вторая таблица внизу только удлиняет страницу */
+@media (max-width: 700px) { .race-board { display: none; } }

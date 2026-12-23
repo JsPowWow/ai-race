@@ -41,6 +41,15 @@ body:not([data-tab="teach"]) .pad { display: none; }
   transition: transform 0.12s ease-out;
 }
 .stick-base.is-gas .stick-knob { background: var(--action); }
+/* машина ждёт старта: «призрачный палец» скользит от середины к газу — засечка газа смотрит туда, куда машина */
+.stick-base .ghost { fill: var(--action); stroke: none; opacity: 0; }
+.stick-base.is-waiting .ghost { animation: stick-ghost 1.6s ease-in-out infinite; }
+@keyframes stick-ghost {
+  0%, 15% { transform: translateY(0); opacity: 0; }
+  30% { opacity: 0.9; }
+  75% { transform: translateY(-30px); opacity: 0.9; }
+  100% { transform: translateY(-30px); opacity: 0; }
+}
 .stick.on .stick-knob { transition: none; } /* под пальцем — без задержки */
 .stick-hint { position: absolute; top: 50%; translate: 0 -50%; font: 600 12px/1.2 var(--font); color: var(--muted); pointer-events: none; transition: opacity 0.2s; }
 .stick-hint:first-child { inset-inline-start: 4px; }
@@ -50,7 +59,10 @@ body:not([data-tab="teach"]) .pad { display: none; }
   .pad > .pad-steer, .pad > .pad-pedals { display: none; }
   .pad > .stick { display: block; min-block-size: 96px; }
 }
-@media (prefers-reduced-motion: reduce) { .stick-knob, .stick-hint { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .stick-knob, .stick-hint { transition: none; }
+  .stick-base.is-waiting .ghost { animation: none; opacity: 0.9; transform: translateY(-22px); }
+}
 
 /* «Вид из машины»: кнопка в правом верхнем углу трассы — тот же тёмный пластик, что табло; нажата — горит жёлтым */
 .view-switch { position: absolute; inset-inline-end: 12px; inset-block-start: 12px; z-index: 2; display: flex; gap: 8px; }

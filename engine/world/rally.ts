@@ -197,7 +197,7 @@ export function nominations<E extends Entry>(entries: E[], results: StageResults
       if (r.status === 'crashed' && (!crash || r.crashSpeed > crash.r.crashSpeed)) crash = { e, r, s };
     }
   }
-  if (crash) awards.push({ title: 'Самая эпичная авария', entry: crash.e, text: `${stageLabel(crash.s)}: ${crash.r.crashedInto === 'car' ? 'в машину' : 'в бордюр'} на скорости ${crash.r.crashSpeed.toFixed(1)}` });
+  if (crash) awards.push({ title: 'Самая эпичная авария', entry: crash.e, text: `${stageLabel(crash.s)}: ${crash.r.crashedInto === 'car' ? 'в машину' : 'в бордюр'} на скорости ${crash.r.crashSpeed.toFixed(1).replace('.', ',')}` });
 
   const iron = alive.filter((e) => Array.from({ length: STAGES }, (_, s) => resultOf(s, e)).every((r) => r.status === 'finished'));
   if (iron.length) {

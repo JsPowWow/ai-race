@@ -105,6 +105,7 @@ export function Tries({ source, empty, control, duel }: {
         </For>
         <Show when={() => !last()}><p className="timing-empty">{empty}</p></Show>
       </div>
+      <p className="tries-legend"><b>Сила</b> — очки до 100 за три трассы. Не доехал — до 50 за пройденный путь, доехал — от 50 и выше: чем быстрее, тем больше. Рядом — на сколько лучше (+) или хуже (−) твоего мозга.</p>
       <p className="sr-only" aria={{ ariaLive: 'polite' }}>{() => { const a = last(); return a ? describe(a) : ''; }}</p>
       <Show when={waiting}>
         {(offer) => (

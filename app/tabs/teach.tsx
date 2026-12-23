@@ -132,7 +132,7 @@ function drive(): void {
     ghost: ghost && { car: ghost.car, color: ghost.color(), alpha: 0.4, label: ghost.label },
   }, cockpitOn() ? 'cockpit' : 'top');
   // стик: из машины «вперёд» — всегда вверх по экрану; сверху — куда машина смотрит на экране (пол сжат по высоте)
-  aimStick(cockpitOn() ? null : Math.atan2(Math.sin(car.angle) * TILT, Math.cos(car.angle)));
+  aimStick(cockpitOn() ? null : Math.atan2(Math.sin(car.angle) * TILT, Math.cos(car.angle)), waiting);
   hearFrame(soundOn() ? {
     me: { x: car.x, y: car.y, angle: car.angle, speed: car.speed, gas: Math.min(1, car.controls.gas), done: car.done },
     others: [...(traffic ?? []), ...(ghost ? [{ x: ghost.car.x, y: ghost.car.y, speed: ghost.car.speed, loud: 0.6 }] : [])],

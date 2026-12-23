@@ -10,7 +10,7 @@ import { field, bold } from '../ui.ts';
 import { secs } from '../format.ts';
 import { element } from '../dom.ts';
 import { train } from './train-settings.ts';
-import { currentSwarm, currentTrack, pickedCars, togglePick, results, trackForGeneration, isYours, isRunning } from './train-swarm.ts';
+import { currentSwarm, currentTrack, pickedCars, togglePick, results, trackForGeneration, isYours, isRunning, leaderOf } from './train-swarm.ts';
 import { TrainToolbar, SwarmNow } from './train-controls.tsx';
 import { TrainPanel } from './train-panel.tsx';
 import { drawSwarmChart } from './train-growth.tsx';
@@ -34,14 +34,6 @@ mount(element('#trainTries'), () => (
 
 /** Как подписать твою машину: имя из «Профиля» или просто «Ты» */
 const yourName = (): string => state.profile.name.trim() || 'Ты';
-
-/** Лидер: живые важнее разбившихся, дальше — кто дальше уехал */
-const leaderOf = (cars: readonly Car[]): Car | null =>
-  cars.reduce<Car | null>((lead, c) => {
-    if (!lead) return c;
-    if (c.done !== lead.done) return c.done ? lead : c;
-    return c.bestS > lead.bestS ? c : lead;
-  }, null);
 
 /** Трасса и машина до старта. Кэш по настройкам: строить трассу и машину заново каждый кадр незачем */
 let idle: { key: string; track: Track; car: Car } | null = null;

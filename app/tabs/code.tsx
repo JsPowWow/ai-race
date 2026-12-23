@@ -12,6 +12,7 @@ import { reportGoal } from '../goals.ts';
 import { element } from '../dom.ts';
 import { indentEdit } from '../indent.ts';
 import { messageOf } from '@reely/basics';
+import { listen } from '@reely/dommy-kit';
 
 type FileMeta = (typeof FILES)[number];
 
@@ -24,6 +25,13 @@ const AFTER_APPLY: Record<string, string> = {
   mutate: 'Рой возьмёт его со следующего поколения, если в «Как меняем детей» выбран «Мой код».',
   crossover: 'Рой возьмёт его, если выбран «Мой код» и «Родителей: 2». Проверить сразу — «Скрестить» на «Гонке».',
 };
+
+/** Файлы, которые рой берёт по «Рецепту роя»: после «Применить» — ссылка туда */
+const SWARM_FILES = new Set(['fitness', 'mutate', 'crossover', 'think']);
+/** Вкладки не знают друг друга: переходим по адресу, а когда «Учится само» открылась, — к рецепту (#recipe в её панели) */
+function toRecipe(): void {
+  listen(window, 'hashchange', () => requestAnimationFrame(() => element('#recipe').scrollIntoView({ block: 'start' })), { once: true });
+}
 
 /** Здесь можно запускать свой код? (на некоторых страницах new Function запрещён) */
 const canEdit = evalAvailable();
@@ -265,6 +273,9 @@ function Buttons(): Node {
           <button className="btn primary" id="codeApply" disabled={!canEdit} onClick={apply}>Применить</button>
           <button className="btn" id="codeReset" disabled={() => !hasChanges()} onClick={() => (confirmingReset.value = true)}>Вернуть исходный</button>
           <span className="note" id="codeMsg" role="status">{message}</span>
+          <Show when={() => SWARM_FILES.has(file.value.id) && message.value.startsWith('Применено')}>
+            <a className="btn small" id="codeToRecipe" href="#train" onClick={toRecipe}>Открыть «Рецепт роя» →</a>
+          </Show>
         </div>
       )}>
       {() => (
