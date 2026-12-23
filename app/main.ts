@@ -128,6 +128,7 @@ function renderChampion(): void {
   const text = parts.map((p) => (isString(p) ? p : p.textContent)).join('');
   if (text === chipText) return; // зовём дважды в секунду — страницу трогаем, только когда текст другой
   chipText = text;
+  chip.title = text; // в шапке хвост может уйти в многоточие
   chip.replaceChildren(...parts);
 }
 on('champion', renderChampion);

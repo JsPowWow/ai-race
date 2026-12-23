@@ -78,7 +78,8 @@ function showErrors(list: (string | null)[]): void {
   errors.value = list.filter((x): x is string => !!x);
 }
 
-function addMine(): void {
+/** Твой мозг — в гонку (кнопка в списке и у «Старта», пока его там нет) */
+export function addMine(): void {
   const file = toCarFile();
   if (!file) return showBanner('Сначала обучи мозг: на «Я учу» или «Учится само»');
   showErrors([add(file, 'mine')]);

@@ -69,7 +69,7 @@ function status(): string {
   if (lesson.value) return '';
   if (stopped.value) return stopped.value;
   const samples = sampleTotal();
-  if (samples < MIN_SAMPLES) return `Нужно хотя бы ${MIN_SAMPLES} примеров в отмеченных заездах (сейчас ${samples}) — это пара заездов по «Разминке».`;
+  if (samples < MIN_SAMPLES) return `Нужно хотя бы ${MIN_SAMPLES} примеров в отмеченных заездах (сейчас ${samples}) — это около 3 секунд езды. Хороший мозг выходит из 2–3 заездов без аварий.`;
   const count = used().length;
   // про место — здесь, а не баннером поверх трассы: во время езды он мешал
   const full = sampleCount() >= MAX_SAMPLES * 0.9 ? ' Места почти нет: новые заезды вытеснят самые старые.' : '';

@@ -32,7 +32,13 @@
 .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-part); }
 .tabs button[aria-selected="true"] .n { color: var(--you-text); }
 
-.champ { margin-inline-start: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* одна строка: длинный статус («рекорд роя, поколение 79 · доезжает 3 из 3 · рой: …») не сталкивает тему вниз
+   и не заставляет страницу прыгать — хвост уходит в многоточие, целиком — в подсказке */
+.champ {
+  flex: 1 1 0; min-inline-size: 10em; text-align: end; /* уже 10em — пусть лучше уйдёт на свою строку */
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
 .champ b { color: var(--ink); font-weight: 600; }
 
 /* Переключатель темы: авто → светлая → тёмная */
@@ -54,7 +60,7 @@
   .topbar { gap: 10px; padding-block: 8px; }
   .brand { font-size: 19px; }
   .theme-toggle { margin-inline-start: auto; }
-  .champ { margin-inline-start: 0; inline-size: 100%; order: 3; }
+  .champ { flex: none; inline-size: 100%; order: 3; text-align: start; white-space: normal; }
   /* вкладки — в две строки, все на виду: прокрутку вбок новичок не находит, а «Код» и «Гонка» за краем — будто их нет.
      Кнопки растягиваются на всю строку и не ниже 40 px — пальцем попасть легко */
   .tabs { order: 2; inline-size: 100%; }

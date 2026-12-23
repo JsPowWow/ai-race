@@ -1,7 +1,7 @@
 // Цель урока 5 (#30): обогнать всех ботов на трёх трассах подряд — не перебирая их.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { winStreak, beatBots } from '../../app/tabs/race-results.ts';
+import { winStreak, beatBots, yourRace } from '../../app/tabs/race-results.ts';
 
 test('победа на новой трассе — в серию, на той же — не считается, проигрыш — серия с нуля', () => {
   let s = winStreak([], 'аня', true);
@@ -26,4 +26,29 @@ test('обогнал ботов — доехал, и ни одного бота 
   assert.equal(beatBots([racer('file', 'finished', 600), racer('mine', 'finished', 800), racer('bot', 'crashed', 0, 50)]), true);
   assert.equal(beatBots([racer('mine', 'crashed', 0, 90), racer('bot', 'crashed', 0, 50)]), false, 'не доехал — не победа');
   assert.equal(beatBots([racer('bot', 'finished', 700)]), null, 'твоего мозга нет в гонке');
+});
+
+// После гонки игрок видит себя первой карточкой итогов: место и что делать дальше (#30, проход новичка)
+const TRACK = { startS: 0, finishS: 1000 };
+const ride = (name, source, status, { finishTick = 0, bestS = 0, crashedInto = null } = {}) =>
+  ({ entrant: { name, source }, car: { status, finishTick, ticks: finishTick, bestS, crashedInto } });
+
+test('итог для тебя: место из скольких и совет по тому, как кончилась гонка', () => {
+  const bots = [ride('Торетто', 'bot', 'finished', { finishTick: 3486, bestS: 1000 }), ride('Бабушка', 'bot', 'finished', { finishTick: 4344, bestS: 1000 })];
+  const won = yourRace([ride('Ты', 'mine', 'finished', { finishTick: 3300, bestS: 1000 }), ...bots], TRACK);
+  assert.match(won.title, /^Ты — 1-й из 3$/);
+  assert.match(won.text, /55,0 с.*новую трассу/);
+
+  const late = yourRace([...bots, ride('Ты', 'mine', 'finished', { finishTick: 3606, bestS: 1000 })], TRACK);
+  assert.match(late.title, /^Ты — 2-й из 3$/);
+  assert.match(late.text, /отстал от Торетто на 2,0 с/);
+
+  const hit = yourRace([...bots, ride('Ты', 'mine', 'crashed', { bestS: 170, crashedInto: 'car' })], TRACK);
+  assert.match(hit.title, /^Ты — 3-й из 3$/);
+  assert.match(hit.text, /авария на 17%.*машин/);
+
+  const kerb = yourRace([...bots, ride('Ты', 'mine', 'crashed', { bestS: 420, crashedInto: 'wall' })], TRACK);
+  assert.match(kerb.text, /бордюр на 42%.*Микс/);
+
+  assert.equal(yourRace(bots, TRACK), null, 'твоего мозга в гонке нет — карточки нет');
 });

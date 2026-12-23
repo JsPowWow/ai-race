@@ -399,8 +399,8 @@ test('гараж: новая машина, пересесть обратно, ч
 
   await page.click('#gShelf [data-new]');
   await page.waitForFunction(() => document.querySelectorAll('#gShelf [data-car]').length === 2);
-  assert.deepEqual(await tiles(), ['Первая', 'Машина 2 *'], 'новая машина — пустая, и мы сразу в ней');
-  assert.equal(await page.inputValue('#pName'), 'Машина 2');
+  assert.deepEqual(await tiles(), ['Первая', 'Молния *'], 'новая машина — пустая, и мы сразу в ней');
+  assert.equal(await page.inputValue('#pName'), 'Молния');
 
   // черновик сборки: перед тем как пересесть, плитка спрашивает, что с ним делать
   await page.click('#addLayer');
@@ -411,15 +411,15 @@ test('гараж: новая машина, пересесть обратно, ч
   await page.click('#gShelf [data-car]:not([aria-pressed="true"])');
   await page.click('#gShelf [data-ask="drop"]');
   await page.waitForFunction(() => document.querySelector('#pName').value === 'Первая');
-  assert.deepEqual(await tiles(), ['Первая *', 'Машина 2']);
+  assert.deepEqual(await tiles(), ['Первая *', 'Молния']);
   assert.equal(await page.isVisible('#draftBar'), false);
 
   await page.click('#gDelete');
   await page.click('#gConfirm [data-ask="yes"]');
   await page.waitForFunction(() => document.querySelectorAll('#gShelf [data-car]').length === 1);
-  assert.deepEqual(await tiles(), ['Машина 2 *'], 'удалили выбранную — пересели в соседнюю');
+  assert.deepEqual(await tiles(), ['Молния *'], 'удалили выбранную — пересели в соседнюю');
   assert.equal(await page.isDisabled('#gDelete'), true, 'последнюю машину удалить нельзя');
-  assert.deepEqual(await garageFiles(page), [{ name: 'Машина 2', generation: 0, versions: 0, runs: 0 }], 'у новой машины заездов нет');
+  assert.deepEqual(await garageFiles(page), [{ name: 'Молния', generation: 0, versions: 0, runs: 0 }], 'у новой машины заездов нет');
   const { scroll, width } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: innerWidth }));
   assert.ok(scroll <= width, 'без горизонтальной прокрутки');
   await close();
@@ -747,6 +747,14 @@ test('«Код»: правки не теряются при смене вкла�
   await page.evaluate(() => document.querySelector('#codeEditor').setSelectionRange(31, 51));
   await page.keyboard.press('Tab');
   assert.equal(await page.inputValue('#codeEditor'), 'export function fitness(car) {\n  return car.progress;\n}');
+  const typed = await page.inputValue('#codeEditor');
+
+  // код, который падает при вызове, не применяется — и ошибка сказана по-человечески
+  await page.fill('#codeEditor', 'export function fitness(car) {\n  return scor;\n}');
+  await page.click('#codeApply');
+  assert.match(await page.textContent('#codeMsg'), /^Не применено: .*«scor» не найдено — опечатка/);
+  assert.doesNotMatch(await page.textContent('#fileTabs [aria-selected="true"]'), /•/, 'файл остался исходным');
+  await page.fill('#codeEditor', typed);
 
   await page.click('#codeApply');
   assert.match(await page.textContent('#codeMsg'), /^Применено/);

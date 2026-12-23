@@ -166,7 +166,9 @@ let bannerTimer = 0;
  * Короткая надпись поверх трассы. head — первое слово крупным акцентом («Авария!», «Финиш!»).
  * Встаёт сразу под табло (--below): на полосе «Я учу» она не закрывает ни машину, ни дорогу впереди
  */
-export function showBanner(text: string, ms = 1800, head = ''): void {
+/** kind 'finish' — праздничная плашка финиша (стили вкладки решают, как она выглядит) */
+export function showBanner(text: string, ms = 1800, head = '', kind: '' | 'finish' = ''): void {
+  banner.dataset.kind = kind;
   banner.replaceChildren(...(head ? [Object.assign(document.createElement('b'), { textContent: head }), ' '] : []), text);
   banner.style.setProperty('--below', `${hud.offsetTop + hud.offsetHeight + 8}px`);
   banner.hidden = false;

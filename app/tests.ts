@@ -10,7 +10,8 @@ export type { StudentFiles, FileId };
 
 /** Итог одной проверки: pass — OK, advice — совет, fail — ошибка */
 export type TestStatus = 'pass' | 'advice' | 'fail';
-export type TestResult = { name: string; status: TestStatus; msg?: string };
+/** thrown — код игрока упал с ошибкой (а не просто посчитал не то): такой код не применяем */
+export type TestResult = { name: string; status: TestStatus; msg?: string; thrown?: true };
 
 type Test<M> = { name: string; advice?: boolean; run(m: M): void };
 type Suites = { [K in FileId]: Test<StudentFiles[K]>[] };
@@ -183,6 +184,17 @@ const TESTS: Suites = {
   ],
 };
 
+/** Частые ошибки JavaScript — по-русски, с подсказкой; остальные как есть */
+export function humanError(text: string): string {
+  const notDefined = /^(\S+) is not defined$/.exec(text);
+  if (notDefined) return `имя «${notDefined[1]}» не найдено — опечатка или забыл объявить (${text})`;
+  const ofNothing = /^Cannot read properties of (undefined|null) \(reading '([^']+)'\)$/.exec(text);
+  if (ofNothing) return `нельзя взять «.${ofNothing[2]}» у ${ofNothing[1]} — значения слева от точки нет (${text})`;
+  const notFunction = /^(\S+) is not a function$/.exec(text);
+  if (notFunction) return `«${notFunction[1]}» — не функция, её нельзя вызвать (${text})`;
+  return text;
+}
+
 /** Прогнать проверки файла id на модуле mod (исходном или скомпилированном из правок) */
 export function runTests(id: string, mod: unknown): TestResult[] {
   if (!Object.hasOwn(TESTS, id)) return [];
@@ -195,8 +207,8 @@ export function runTests(id: string, mod: unknown): TestResult[] {
     } catch (e) {
       if (e instanceof Fail) return { name: t.name, status: t.advice ? 'advice' : 'fail', msg: e.message };
       const line = errorLine(e);
-      const text = messageOf(e); // игрок мог бросить и не Error: throw 'упс'
-      return { name: t.name, status: 'fail', msg: `ошибка${line ? ` в строке ${line}` : ''}: ${text}` };
+      const text = humanError(messageOf(e)); // игрок мог бросить и не Error: throw 'упс'
+      return { name: t.name, status: 'fail', msg: `ошибка${line ? ` в строке ${line}` : ''}: ${text}`, thrown: true };
     }
   });
 }

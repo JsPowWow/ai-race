@@ -4,7 +4,7 @@
 import { mount, signal, For, Show } from '@reely/dommy';
 import { pre, textarea } from '@reely/dommy';
 import { withOwner } from '@reely/signals';
-import { FILES, live, evalAvailable, getSource, originalSource, applySource, resetSource, isEdited, errorLine, beginCodeStartup, endCodeStartup } from '../student-code.ts';
+import { FILES, live, evalAvailable, getSource, originalSource, applySource, compileModule, resetSource, isEdited, errorLine, beginCodeStartup, endCodeStartup } from '../student-code.ts';
 import { runTests } from '../tests.ts';
 import type { TestResult, TestStatus } from '../tests.ts';
 import { emit, state } from '../state.ts';
@@ -212,6 +212,12 @@ function apply(): void {
   const { id } = file.value;
   try {
     beginCodeStartup(); // зависнет прямо сейчас — после перезагрузки правки отключатся
+    // код, который падает при вызове, не применяем: иначе «Применено», а рой и машина спотыкаются о него
+    const crash = runTests(id, compileModule(editor.value)).find((r) => r.thrown);
+    if (crash) {
+      message.value = `Не применено: ${crash.msg ?? 'код падает'}. Исправь и нажми «Применить» ещё раз.`;
+      return;
+    }
     applySource(id, editor.value);
     emit('did', `code:${id}`);
     codeChanged(id, `Применено. ${AFTER_APPLY[id] ?? 'Новое поколение возьмёт этот код.'}`);

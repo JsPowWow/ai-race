@@ -12,6 +12,12 @@
 .entrants .remove { border: 0; background: transparent; cursor: pointer; color: var(--muted); width: 26px; height: 26px; }
 .entrants .remove:hover { background: var(--surface-2); color: var(--bad); }
 .entrants input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--brain); cursor: pointer; }
+/* палец: галочка и «×» крупнее и дальше друг от друга — иначе легко убрать бота вместо выбора */
+@media (pointer: coarse) {
+  .entrants li { gap: 14px; padding-block: 8px; }
+  .entrants input[type="checkbox"] { width: 24px; height: 24px; }
+  .entrants .remove { width: 40px; height: 40px; font-size: 20px; }
+}
 .board { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; counter-reset: pos; }
 .board li {
   counter-increment: pos;
@@ -32,6 +38,9 @@
 /* победитель — жёлтым, как место на пьедестале */
 .race-awards .award[data-win="true"] { border-color: var(--you); background: color-mix(in srgb, var(--you) 10%, var(--surface-2)); }
 .race-awards .award[data-win="true"] b { color: var(--you-text); }
+/* ты — во всю ширину первой строкой: это главное, что хочется узнать после гонки */
+.race-awards .award[data-you="true"] { grid-column: 1 / -1; border-color: var(--you); border-width: 2px; font-size: 14px; }
+.race-awards .award[data-you="true"] b { color: var(--you-text); font-size: 16px; }
 
 /* телефон: табло-флапы над трассой показывают то же самое — вторая таблица внизу только удлиняет страницу */
 @media (max-width: 700px) { .race-board { display: none; } }

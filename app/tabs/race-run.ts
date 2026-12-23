@@ -13,7 +13,7 @@ import { startCountdown, stopCountdown, updateCountdown } from '../countdown.ts'
 import { trafficOn, showBanner } from '../stage.ts';
 import { entrants } from './race-entrants.tsx';
 import type { Entrant } from './race-entrants.tsx';
-import { standings, resultText, nominations, winStreak, beatBots } from './race-results.ts';
+import { standings, resultText, nominations, winStreak, beatBots, yourRace } from './race-results.ts';
 import type { Racer, Award } from './race-results.ts';
 import type { FlapRow } from '../components/flap-board.tsx';
 import { flipRows } from '../components/flip-rows.ts';
@@ -119,7 +119,8 @@ function finish(): void {
   publishBoard();
   publishFlaps();
   if (!race.track) return;
-  awards.value = nominations(race.cars, race.track);
+  const you = yourRace(race.cars, race.track);
+  awards.value = [...(you ? [{ ...you, you: true }] : []), ...nominations(race.cars, race.track)];
   const [winner] = standings(race.cars);
   showBanner(winner?.car.status === 'finished' ? `Победил ${winner.entrant.name}!` : 'Никто не доехал', 3000);
   streak = winStreak(streak, state.race.seed || DEFAULT_SEED, beatBots(race.cars));

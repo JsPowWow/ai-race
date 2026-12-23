@@ -80,3 +80,6 @@
 #tParts .check:has(input:disabled) { opacity: .55; cursor: default; }
 /* одна строка пояснения на всю группу — о галочке, на которую навели или которую нажали; высота не прыгает */
 .parts-hint { min-block-size: calc(3 * 1.35em); line-height: 1.35; }
+
+/* сюда ведёт ссылка с «Кода» — не прилипать к краю экрана */
+#recipe { scroll-margin-block-start: 12px; }

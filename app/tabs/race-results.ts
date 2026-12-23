@@ -8,8 +8,8 @@ import { secs, pct, num } from '../format.ts';
 /** Машина в заезде и тот, кто её привёз */
 export type Racer<Who extends { name: string } = { name: string }> = { entrant: Who; car: Car };
 
-/** Номинация под таблицей */
-export type Award = { title: string; text: string };
+/** Карточка итогов: номинация, а you — твоё место и совет */
+export type Award = { title: string; text: string; you?: boolean };
 
 const finished = (car: Car) => car.status === 'finished';
 
@@ -60,6 +60,35 @@ export function nominations(racers: readonly Racer[], track: Track): Award[] {
   const smooth = best(done, (x) => -x.report.wiggle / x.report.ticks);
   if (smooth && done.length > 1) awards.push({ title: 'Самый плавный ход', text: `${smooth.name}: меньше всех дёргал руль` });
   return awards;
+}
+
+/**
+ * Итог для тебя — первая карточка после гонки: место и что делать дальше. Проигрыш без подсказки — тупик:
+ * новичок видит номинации ботов и не знает, куда идти. null — твоего мозга в гонке не было.
+ */
+export function yourRace<R extends Racer<{ name: string; source: string }>>(
+  racers: readonly R[], track: Track,
+): Award | null {
+  const order = standings(racers);
+  const place = order.findIndex((r) => r.entrant.source === 'mine');
+  if (place === -1) return null;
+  const { car } = order[place];
+  const title = `Ты — ${place + 1}-й из ${order.length}`;
+  const done = pct(carReport(car, track).progressPct);
+  if (car.status === 'finished') {
+    const time = secs(car.finishTick ?? car.ticks);
+    if (place === 0) return { title, text: `${time} — быстрее всех! Впиши другой seed и попробуй новую трассу: победа должна быть не случайной.` };
+    const lead = order[0];
+    const gap = ((car.finishTick ?? 0) - (lead.car.finishTick ?? 0)) / 60;
+    return { title, text: `${time}, отстал от ${lead.entrant.name} на ${num(gap)} с. Мозг доезжает — научи его ехать смелее: поучи рой подольше.` };
+  }
+  if (car.status === 'crashed' && car.crashedInto === 'car') {
+    return { title, text: `авария на ${done} — мозг не умеет объезжать машины. Поучи рой с «Попутные и встречные».` };
+  }
+  if (car.status === 'crashed') {
+    return { title, text: `бордюр на ${done} — эта трасса мозгу незнакома. Поучи рой на «Микс: каждый раз новая» — он выучит дорогу вообще, а не одну трассу.` };
+  }
+  return { title, text: `не доехал, проехал ${done} — мозг ползёт или встал. Посмотри на «Экзамене», где он теряется.` };
 }
 
 /**

@@ -57,7 +57,7 @@ export const duel = fromEvents(['save', 'champion', 'config', 'car', 'reset'], (
   return `${brainText} — ${diff < 0 ? 'ты' : 'мозг'} быстрее на ${sec(Math.abs(diff))}`;
 });
 
-/** Меньше примеров — учить не на чем: это пара заездов по «Разминке» */
+/** Меньше примеров — учить не на чем: это около 3 секунд езды (60 примеров в секунду) */
 export const MIN_SAMPLES = 200;
 
 /** Сколько раз пройти по всем примерам (эпох) — простыми словами */
@@ -196,7 +196,7 @@ function summary(): string {
   const loss = losses.value.at(-1);
   if (loss === undefined) return 'Здесь появится график ошибки: чем ниже, тем точнее мозг повторяет за тобой.';
   const total = lesson.value?.total;
-  return `Эпоха ${epoch()}${total ? ` из ${total}` : ''} · ошибка ${loss.toFixed(3)} (средняя у ${TRIES} попыток)`;
+  return `Эпоха ${epoch()}${total ? ` из ${total}` : ''} · ошибка ${num(loss, 3)} (средняя у ${TRIES} попыток)`;
 }
 
 export function LearnBox(): Node {

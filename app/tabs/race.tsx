@@ -3,7 +3,7 @@
 //   race-entrants.tsx — участники: добавить, убрать, проверить чужой код, скрестить
 //   race-run.ts       — сам заезд;  race-results.ts — места и номинации;  race-board.tsx — таблица
 //   race-flaps.tsx    — табло-флапы рядом с трассой
-import { mount } from '@reely/dommy';
+import { mount, Show } from '@reely/dommy';
 import { TRAFFIC_LEVELS, type TrafficLevel } from '../../engine/world/traffic.ts';
 import { state, persist } from '../state.ts';
 import { drawScene, paintCar, paintSensors, trafficOn, setHud } from '../stage.ts';
@@ -11,7 +11,7 @@ import { field } from '../ui.ts';
 import { secs } from '../format.ts';
 import { element } from '../dom.ts';
 import { Seg, Select, type Choice } from '../components/controls.tsx';
-import { Entrants } from './race-entrants.tsx';
+import { Entrants, entrants, addMine } from './race-entrants.tsx';
 import { Board, Awards } from './race-board.tsx';
 import './race-flaps.tsx';
 import { race, prepare, start, tickRace, speed, started } from './race-run.ts';
@@ -49,7 +49,7 @@ function SecretTrack(): Node {
         <label htmlFor="rTraffic">Машины</label>
         <Select id="rTraffic" items={TRAFFIC_LEVELS} value={() => state.race.traffic} pick={(id) => change('traffic', id)} />
       </div>
-      <p className="hint">Одна и та же фраза — одна и та же трасса на любом компьютере: впиши её, и все поедут по одной дороге. На финале фразу держат в секрете до старта.</p>
+      <p className="hint">Одна и та же фраза — одна и та же трасса на любом компьютере: впиши её, и все поедут по одной дороге. На финале фразу держат в секрете до старта. Время считается в тиках (60 тиков = 1 секунда), поэтому мощность компьютера на результат не влияет.</p>
     </section>
   );
 }
@@ -58,8 +58,11 @@ function Toolbar(): Node {
   return (
     <>
       <button className="btn primary" id="rStart" onClick={start}>{() => (started.value ? 'Заново' : 'Старт гонки')}</button>
+      {/* одни боты — гонка не про тебя: кнопка рядом со стартом, а не в списке участников на два экрана ниже */}
+      <Show when={() => !entrants.value.some((e) => e.source === 'mine')}>
+        <button className="btn small" id="rAddMineNow" onClick={addMine}>+ Мой мозг в гонку</button>
+      </Show>
       <Seg label="Скорость гонки" items={SPEEDS} value={speed} pick={(x) => (speed.value = x)} />
-      <span className="note">Время считается в тиках: 60 тиков = 1 секунда, от мощности ноутбука не зависит</span>
     </>
   );
 }

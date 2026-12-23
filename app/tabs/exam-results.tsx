@@ -73,10 +73,10 @@ export function Results(): Node {
       <div className="row">
         <button className="btn primary" id="eRun" onClick={check}>Проверить мозг</button>
       </div>
-      <p className="hint">Здесь — с попутными и встречными машинами, как на гонке. На «Я учу» ты учил без них: мозг, который доезжал там, здесь может разбиться.</p>
+      <p className="hint">Здесь на каждой трассе попутные и встречные машины, как на гонке. Поэтому «Разминка» здесь труднее, чем в «Росте мозга»: мозг, который доезжал там по пустой дороге, здесь может разбиться.</p>
       <div className="table-wrap">
         <table className="results" id="examTable">
-          <thead><tr><th>Трасса</th><th>Итог</th><th className="num">Время</th></tr></thead>
+          <thead><tr><th>Трасса · везде с машинами</th><th>Итог</th><th className="num">Время</th></tr></thead>
           <tbody>
             <For each={rows} by={(row) => row.index}>
               {(row) => {

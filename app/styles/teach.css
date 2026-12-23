@@ -67,6 +67,10 @@ body:not([data-tab="teach"]) .pad { display: none; }
 /* «Вид из машины»: кнопка в правом верхнем углу трассы — тот же тёмный пластик, что табло; нажата — горит жёлтым */
 .view-switch { position: absolute; inset-inline-end: 12px; inset-block-start: 12px; z-index: 2; display: flex; gap: 8px; }
 body:not([data-tab="teach"]) .view-switch { display: none; }
+/* табло слева — до кнопок справа, дальше переносится на вторую строку (ширину кнопок меряет teach.tsx) */
+@media (min-width: 701px) {
+  body[data-tab="teach"] .hud { max-inline-size: calc(100% - 36px - var(--switch-w, 0px)); }
+}
 .view-btn {
   display: inline-flex; align-items: center; gap: 6px; min-block-size: 36px; padding: 0 12px 0 10px;
   background: var(--hud-bg); color: var(--hud-ink); border: 0; border-radius: var(--r-m);
@@ -86,6 +90,21 @@ body[data-tab="teach"] .banner {
   font: 500 13px/1.35 var(--font);
 }
 body[data-tab="teach"] .banner b { color: var(--hud-digit); font-weight: 700; }
+/* Финиш — праздник: крупная жёлтая плашка посреди дороги с клетчатым флагом сверху, время крупно */
+body[data-tab="teach"] .banner[data-kind="finish"] {
+  inset-block: 50% auto; inset-inline-start: 50%; transform: translate(-50%, -50%);
+  max-inline-size: min(440px, calc(100% - 32px)); text-align: center;
+  background: var(--you); color: var(--on-you); padding: 22px 22px 14px; overflow: hidden;
+  font: 500 14px/1.35 var(--font); box-shadow: var(--shadow-lift);
+  animation: finish-pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+body[data-tab="teach"] .banner[data-kind="finish"]::before {
+  content: ""; position: absolute; inset: 0 0 auto; block-size: 10px;
+  background: repeating-conic-gradient(var(--on-you) 0 25%, var(--you) 0 50%) 0 0 / 10px 10px;
+}
+body[data-tab="teach"] .banner[data-kind="finish"] b { display: block; margin-block-end: 4px; color: var(--on-you); font: 800 24px/1.15 var(--font); }
+@keyframes finish-pop { from { transform: translate(-50%, -50%) scale(0.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body[data-tab="teach"] .banner[data-kind="finish"] { animation: none; } }
 
 /* На десктопе трасса — полотно на всю высоту экрана под строкой шага, а не окошко 16:10 */
 @media (min-width: 1001px) {

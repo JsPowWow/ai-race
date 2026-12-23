@@ -5,11 +5,11 @@ import { cloneBrain, checkBrain } from '../../engine/net/brain.ts';
 import { sizesOf } from '../state.ts';
 import { setBrain } from '../library.ts';
 import { showBanner } from '../stage.ts';
-import { secs, pct } from '../format.ts';
+import { secs, pct, num } from '../format.ts';
 import { BrainLibrary } from '../components/brain-library.tsx';
 import { ErrorNote } from '../components/error-note.tsx';
 import { train, setTrain } from './train-settings.ts';
-import { results, pickedCars, clearPicked, errorText, currentSwarm, trackForGeneration } from './train-swarm.ts';
+import { results, pickedCars, clearPicked, errorText, currentSwarm, trackForGeneration, mutationId, OWN_MUTATION } from './train-swarm.ts';
 import { MILESTONES, moments, startReplay, stopReplay, currentReplay, type Latest } from './train-timeline.ts';
 import type { HallEntry } from '../state.ts';
 import { Recipe } from './train-recipe.tsx';
@@ -31,6 +31,14 @@ function Slider({ id, label, min, max, step, value, format, set }: SliderProps):
   );
 }
 
+/** Что значит «сила мутации» — у выбранного способа «Как меняем детей» */
+function rateHint(): string {
+  const id = mutationId(train().mutation);
+  if (id === 'noise') return 'Сила мутации — насколько сильно встряхиваем все числа ребёнка.';
+  if (id === OWN_MUTATION) return 'Сила мутации — число rate, которое получает твой mutate() из mutate.js.';
+  return 'Сила мутации — какая доля чисел у ребёнка сдвигается: 0,1 — каждое десятое.';
+}
+
 function pickedText(): string {
   if (train().parents === 1) return 'Выбрана машина вручную: она станет родителем следующего поколения.';
   const n = pickedCars().length;
@@ -43,9 +51,9 @@ function Generation(): Node {
       <h2>Поколение</h2>
       <Slider id="tPop" label="Машин" min={10} max={300} step={10} value={() => train().population} format={String}
         set={(v) => setTrain('population', v)} />
-      <Slider id="tRate" label="Сила мутации" min={0} max={0.5} step={0.01} value={() => train().rate} format={(v) => v.toFixed(2)}
+      <Slider id="tRate" label="Сила мутации" min={0} max={0.5} step={0.01} value={() => train().rate} format={(v) => num(v, 2)}
         set={(v) => setTrain('rate', v)} />
-      <p className="hint">Сила мутации — сколько чисел у детей меняется (у «Лёгкого шума» — насколько сильно).</p>
+      <p className="hint">{rateHint}</p>
       <div className="pending" id="pickedBar" hidden={() => !pickedCars().length}>
         <p id="pickedText">{pickedText}</p>
         <button className="btn small" id="pickedCancel" onClick={clearPicked}>Отменить выбор</button>

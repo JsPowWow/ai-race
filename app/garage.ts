@@ -339,7 +339,8 @@ function legacyVersions(): Version[] {
 
 function legacyCar(): { car: CarJson; versions: Version[]; runs: Run[] } {
   const saved = CAR_FIELDS.filter((key) => key !== 'profile').map((key) => [key, load<unknown>(key, null)]).filter(([, value]) => value !== null);
-  const car: CarJson = { ...blankCar(load<Partial<Profile>>('profile', {})), ...Object.fromEntries(saved) };
+  const profile = load<Partial<Profile>>('profile', {});
+  const car: CarJson = { ...blankCar({ ...profile, name: profile.name || NAMES[0] }), ...Object.fromEntries(saved) };
   return { car, versions: load<Version[] | null>('versions', null) ?? legacyVersions(), runs: legacyRuns() };
 }
 
@@ -415,11 +416,16 @@ export async function switchCar(id: string): Promise<void> {
 /** Цвет, которого ещё нет в гараже */
 const freeColor = (): string => CAR_COLORS.find((c) => !garage.cars.some((car) => car.profile.color === c)) ?? CAR_COLORS[garage.cars.length % CAR_COLORS.length];
 
+/** Имена для новых машин: «Без имени» на полке скучно, а придумать имя сразу трудно — переименовать можно в «Облике» */
+const NAMES = ['Молния', 'Шустрик', 'Комета', 'Стриж', 'Гепард', 'Искра', 'Метеор', 'Вжух', 'Торнадо', 'Ракета', 'Ёжик', 'Пуля'];
+/** Имя, которого ещё нет в гараже */
+const freeName = (): string => NAMES.find((n) => !garage.cars.some((car) => car.profile.name === n)) ?? `Машина ${garage.cars.length + 1}`;
+
 /** Новая пустая машина — и сразу в неё */
 export async function newCar(): Promise<void> {
   if (isFull()) return;
   await flush();
-  const id = await addCar({ ...blankCar({ name: `Машина ${garage.cars.length + 1}`, color: freeColor() }), runs: [] });
+  const id = await addCar({ ...blankCar({ name: freeName(), color: freeColor() }), runs: [] });
   await openCar(id);
 }
 

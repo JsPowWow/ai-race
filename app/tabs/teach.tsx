@@ -2,7 +2,8 @@
 // Панель справа и полоска под трассой — на @reely/dommy (#20): «Мои заезды» и обучение (teach-runs, teach-learn),
 // блок «Мозг» с «Историей» и «Мозг под микроскопом» (network-editor). Трасса — холст: машину двигает
 // и рисует кадровый цикл (frame), он же учит мозг по эпохе за кадр.
-import { mount, signal } from '@reely/dommy';
+import { mount, signal, effect } from '@reely/dommy';
+import { size } from '@reely/dommy-kit';
 import type { Track } from '../../engine/world/track.ts';
 import { Car, carReport } from '../../engine/world/car.ts';
 import type { CarStatus } from '../../engine/world/car.ts';
@@ -35,6 +36,8 @@ import { TILT } from '../../engine/core/tilt.ts';
 
 /** После финиша или аварии машина постоит столько (мс) — видно, чем кончилось, — и поедет заново */
 const RESTART_DELAY = 1100;
+/** Доехал — пауза подольше: финиш — главная награда урока, её надо успеть увидеть */
+const FINISH_DELAY = 2600;
 
 const mode = signal<Mode>('me');
 let track: Track;
@@ -52,18 +55,23 @@ const microscope = createMicroscope({
   onEdit: () => (mode.peek() === 'brain' ? resetCar() : setMode('brain')), // поправил вес — смотри, как мозг едет теперь
 });
 
-mount(element('#teachView'), () => (
-  <>
-    <TakeShortcut source="teach" className="view-btn take-now" />
-    <button className="view-btn" id="dSeat" title="Кто рулит: ты или мозг"
-      aria={{ ariaLabel: 'Едет мозг', ariaPressed: () => mode.value === 'brain' }}
-      onClick={() => setMode(mode.peek() === 'brain' ? 'me' : 'brain')}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 12v8M12 12 5.5 9M12 12l6.5-3" /></svg>
-      <span>Едет мозг</span>
-    </button>
-    <SoundSwitch /><ViewSwitch />
-  </>
-));
+mount(element('#teachView'), () => {
+  // табло над трассой не должно залезать под кнопки справа: оставляем ему место слева от них (CSS берёт --switch-w)
+  const box = size(element('#teachView'));
+  effect(() => element('#viewport').style.setProperty('--switch-w', `${Math.ceil(box.value.width)}px`));
+  return (
+    <>
+      <TakeShortcut source="teach" className="view-btn take-now" />
+      <button className="view-btn" id="dSeat" title="Кто рулит: ты или мозг"
+        aria={{ ariaLabel: 'Едет мозг', ariaPressed: () => mode.value === 'brain' }}
+        onClick={() => setMode(mode.peek() === 'brain' ? 'me' : 'brain')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 12v8M12 12 5.5 9M12 12l6.5-3" /></svg>
+        <span>Едет мозг</span>
+      </button>
+      <SoundSwitch /><ViewSwitch />
+    </>
+  );
+});
 mount(element('#teachToolbar'), () => <DriveBar mode={() => mode.value} onMode={setMode} onRestart={resetCar} />);
 mount(element('#teachTries'), () => (
   <Tries source="teach" empty="Научи мозг на своих заездах: новый вариант проедет контрольный заезд против твоего мозга, и будет видно, стал ли он лучше."
@@ -113,7 +121,7 @@ function drive(): void {
   const waiting = mode.peek() === 'me' && car.ticks === 0 && !(c.gas || c.brake || c.left || c.right);
   if (car.done) {
     if (!restartAt) {
-      restartAt = performance.now() + RESTART_DELAY;
+      restartAt = performance.now() + (car.status === 'finished' ? FINISH_DELAY : RESTART_DELAY);
       finishRun();
     } else if (performance.now() > restartAt) resetCar();
   } else if (!waiting) {
@@ -185,6 +193,8 @@ const RESULT_TEXT: Partial<Record<CarStatus, string>> = { crashed: 'Авария
 
 function finishRun({ interrupted = false } = {}): void {
   const status: RunStatus = interrupted || car.status === 'driving' ? 'stopped' : car.status;
+  // лучший прежний финиш на этой трассе с тем же трафиком — до того, как этот заезд попадёт в список
+  const best = Math.min(...runs.filter((r) => r.status === 'finished' && r.trackName === track.name && r.traffic === state.drive.traffic).map((r) => r.ticks));
   const saved = recording ? addRun(recording, {
     trackName: track.name, traffic: state.drive.traffic, status,
     progressPct: carReport(car, track).progressPct, ticks: car.ticks,
@@ -192,12 +202,17 @@ function finishRun({ interrupted = false } = {}): void {
   recording = null;
   if (saved && typeof saved !== 'string' && runs.filter((r) => r.status === 'finished').length >= 2) emit('did', 'runs'); // 2 чистых заезда — шаг 1 урока
   if (interrupted) return;
-  const head = car.status === 'finished' ? `Финиш! ${secs(car.finishTick ?? car.ticks)}.` : RESULT_TEXT[car.status] ?? '';
+  const finished = car.status === 'finished';
+  const time = secs(car.finishTick ?? car.ticks);
+  const record = finished && mode.peek() === 'me' && Number.isFinite(best) && (car.finishTick ?? car.ticks) < best;
+  const head = !finished ? RESULT_TEXT[car.status] ?? ''
+    : mode.peek() === 'brain' ? `Мозг доехал сам! ${time}`
+    : `Финиш! ${time}${record ? ' · Новый рекорд!' : ''}`;
   const examples = (n: number) => `${n} ${plural(n, 'пример', 'примера', 'примеров')}`;
   // после аварии последнюю секунду не учим (keptFromRun) — поэтому примеров меньше, чем было «запись N» на табло
   const cut = car.status === 'crashed' ? ' — секунду перед аварией мозг не увидит' : '';
   const note = !saved ? '' : typeof saved === 'string' ? saved : `Заезд записан: ${examples(saved.packed.length)}${cut}`;
-  showBanner(note, RESTART_DELAY + 400, head);
+  showBanner(note, (finished ? FINISH_DELAY : RESTART_DELAY) + 400, head, finished ? 'finish' : '');
 }
 
 // ── реакция на перемены ──

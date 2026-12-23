@@ -32,7 +32,7 @@ export function Awards(): Node {
         <h2>Итоги гонки</h2>
         <div className="awards" id="rAwards">
           <For each={awards} by={(award) => award.title}>
-            {(award) => <div className="award" data-win={() => String(award().title === 'Победитель')}><b>{() => award().title}</b>{() => award().text}</div>}
+            {(award) => <div className="award" data-win={() => String(award().title === 'Победитель')} data-you={() => String(!!award().you)}><b>{() => award().title}</b>{() => award().text}</div>}
           </For>
         </div>
       </section>
