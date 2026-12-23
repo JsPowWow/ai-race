@@ -1,10 +1,42 @@
-// Попытки под трассой (#24): лента вердиктов — ▲ лучше, ▼ хуже, = так же — и карточка «Взять»,
-// когда новый вариант лучше твоего мозга. Одна на вкладку, без окон поверх страницы. Данные — app/variants.ts.
+// «Рост мозга» под трассой (#24, #30): хронометраж, как табло времён в автогонках. Столбцы — три трассы
+// контрольного заезда (одна мерка на весь сайт, app/variants.ts), строки — твой мозг и попытки, новые сверху.
+// Ячейка — время финиша или «сход» с пройденной долей; зелёная — лучше твоего мозга на этой трассе, красная — хуже.
+// По строке видно, кто принёс вариант (ты или рой) и что он дал; вариант лучше — «Взять» прямо в его строке.
 import { For, Show } from '@reely/dommy';
-import { autoTake, dismiss, feed, offer, take, type Attempt, type Source } from '../variants.ts';
+import { autoTake, dismiss, feed, offer, take, yourControl, CONTROL_NAMES, type Attempt, type LegMark, type Source } from '../variants.ts';
+import { fromEvents } from '../signals.ts';
+import { num, pct } from '../format.ts';
 
 const WORDS: Record<Attempt['mark'], string> = { better: 'лучше', worse: 'хуже', same: 'так же', first: 'первый мозг' };
-const describe = (a: Attempt) => `${a.label}: ${a.mark === 'first' ? a.text : `${WORDS[a.mark]} — ${a.text}`}. Контрольный: ${a.result}${a.taken ? '. Взят' : ''}`;
+const WHO: Record<Source, string> = { teach: 'ты', train: 'рой' };
+/** Сколько попыток на табло: последние, остальное — в «Истории» мозга */
+const ROWS = 6;
+
+/** Сила 0…1 → очки 0…100: одно число, которое растёт вместе с мозгом */
+const points = (power: number): number => Math.round(power * 100);
+
+/** Твой мозг на контрольном: пересчитываем, когда он сменился */
+const yours = fromEvents(['champion', 'config', 'car', 'reset'], () => yourControl());
+
+/** Ячейка трассы: «22,3 с» или «сход 40%» */
+const cellText = (leg: LegMark): string => (leg.seconds === null ? `сход ${pct(leg.progress * 100)}` : `${num(leg.seconds)} с`);
+/** Лучше или хуже твоего мозга на этой трассе (разница меньше очка — так же) */
+function cellMark(leg: LegMark, base: LegMark | undefined): string {
+  if (!base) return 'first';
+  const diff = points(leg.power) - points(base.power);
+  return diff > 0 ? 'better' : diff < 0 ? 'worse' : 'same';
+}
+
+/** «поколение 25» … «поколение 36» → «поколения 25–36»; разные подписи — последняя и «×N» */
+function labelOf(a: Attempt): string {
+  if (a.count === 1 || !a.from) return a.label;
+  const first = a.from.match(/^(.*?)(\d+)$/), last = a.label.match(/^(.*?)(\d+)$/);
+  if (first && last && first[1] === last[1]) return `${first[1].replace(/поколение /, 'поколения ')}${first[2]}–${last[2]}`;
+  return `${a.label} ×${a.count}`;
+}
+
+const describe = (a: Attempt) =>
+  `${labelOf(a)}: ${a.mark === 'first' ? a.text : `${WORDS[a.mark]} — ${a.text}`}. Контрольный: ${a.result}${a.taken ? '. Взят' : ''}`;
 
 export function Tries({ source, empty, control, duel }: {
   source: Source;
@@ -15,45 +47,62 @@ export function Tries({ source, empty, control, duel }: {
   /** На каких трассах контрольный заезд — словами */
   control: () => string;
 }): Node {
-  const list = () => feed(source);
-  const last = () => list().at(-1);
+  const list = () => feed(source).slice(-ROWS).reverse();
   const waiting = () => offer(source);
+  const last = () => feed(source).at(-1);
   return (
     <>
       <div className="tries-head">
-        <h2 className="tries-title">Попытки</h2>
-        <ol className="tries-marks" aria={{ ariaLabel: 'Попытки по порядку, последняя справа' }}>
-          <For each={list} by={(a) => a.id}>
-            {(a) => (
-              <li className="try-mark" data-mark={() => a().mark} data-taken={() => String(a().taken)} title={() => describe(a())}>
-                <span className="sr-only">{() => describe(a())}</span>
-              </li>
-            )}
-          </For>
-        </ol>
-        <p className="tries-last" aria={{ ariaLive: 'polite' }}>
-          {() => {
-            const a = last();
-            if (!a) return empty;
-            if (waiting()?.attempt === a) return ''; // то же самое написано в карточке ниже
-            return `${a.label} — ${a.mark === 'first' ? a.text : `${WORDS[a.mark]}: ${a.text}`}`;
-          }}
-        </p>
+        <h2 className="tries-title">Рост мозга</h2>
+        <p className="tries-sub">{() => `Каждый новый вариант проезжает контрольный заезд — ${control()} — и сравнивается с твоим мозгом`}</p>
         <label className="check tries-auto">
           <input type="checkbox" id={`${source}AutoTake`} checked={autoTake} onChange={(e) => (autoTake.value = e.currentTarget.checked)} />
           Брать лучшее само
         </label>
       </div>
-      <Show when={() => duel?.()}>
-        {(text) => <p className="tries-duel" id={`${source}Duel`}>{text}</p>}
-      </Show>
+      <div className="timing" role="table" aria={{ ariaLabel: 'Рост мозга: твой мозг и попытки на трассах контрольного заезда' }}>
+        <div className="timing-row timing-heads" role="row">
+          <span className="timing-who" role="columnheader">Вариант</span>
+          {CONTROL_NAMES.map((name) => <span className="timing-cell" role="columnheader">{name}</span>)}
+          <span className="timing-power" role="columnheader">Сила</span>
+        </div>
+        <div className="timing-row timing-yours" role="row">
+          <span className="timing-who" role="rowheader"><b>Твой мозг</b></span>
+          <Show when={yours} fallback={() => <span className="timing-none" role="cell">Мозга пока нет — первый вариант станет твоим сразу</span>}>
+            {(now) => (
+              <>
+                {now().legs.map((leg) => <span className="timing-cell" role="cell" data-done={String(leg.seconds !== null)}>{cellText(leg)}</span>)}
+                <PowerCell power={now().power} />
+              </>
+            )}
+          </Show>
+        </div>
+        <For each={list} by={(a) => a.id}>
+          {(a) => (
+            <div className="timing-row" role="row" data-mark={() => a().mark} data-taken={() => String(a().taken)}
+              data-offer={() => String(waiting()?.attempt === a())} title={() => describe(a())}>
+              <span className="timing-who" role="rowheader">
+                <span className="who-chip" data-who={source}>{WHO[source]}</span>
+                <span className="try-mark" data-mark={() => a().mark} aria={{ ariaHidden: true }} />
+                <span className="timing-label">{() => labelOf(a())}</span>
+                <Show when={() => a().taken}>{() => <span className="taken-chip">взят</span>}</Show>
+              </span>
+              {a().legs.map((leg, i) => (
+                <span className="timing-cell" role="cell" data-done={String(leg.seconds !== null)} data-vs={cellMark(leg, a().baseLegs?.[i])}>{cellText(leg)}</span>
+              ))}
+              <PowerCell power={a().power} base={a().base} mark={a().mark} />
+            </div>
+          )}
+        </For>
+        <Show when={() => !last()}>{() => <p className="timing-empty">{empty}</p>}</Show>
+      </div>
+      <p className="sr-only" aria={{ ariaLive: 'polite' }}>{() => { const a = last(); return a ? describe(a) : ''; }}</p>
       <Show when={waiting}>
         {(offer) => (
           <div className="offer" aria={{ role: 'group', ariaLabel: 'Новый вариант лучше твоего мозга' }}>
-            <span className="try-mark" data-mark="better" aria={{ ariaHidden: true }} />
             <p className="offer-text">
-              <b>Новый вариант лучше твоего мозга: {() => offer().attempt.text}</b>
-              <span className="offer-note">{() => `${offer().attempt.label} · контрольный: ${offer().attempt.result} · ${control()}`}</span>
+              <b>{() => `${labelOf(offer().attempt)}: лучше твоего мозга — ${offer().attempt.text}`}</b>
+              <span className="offer-note">{() => `сила ${points(offer().attempt.power)} против ${points(offer().attempt.base ?? 0)} у твоего мозга`}</span>
             </p>
             <div className="offer-actions">
               <button className="btn brain" onClick={() => take(source)}>Взять</button>
@@ -62,6 +111,24 @@ export function Tries({ source, empty, control, duel }: {
           </div>
         )}
       </Show>
+      <Show when={() => duel?.()}>
+        {(text) => <p className="tries-duel" id={`${source}Duel`}>{text}</p>}
+      </Show>
     </>
+  );
+}
+
+/** Сила: очки и полоска; у попытки — ещё засечка, где был твой мозг, и разница */
+function PowerCell({ power, base = null, mark }: { power: number; base?: number | null; mark?: Attempt['mark'] }): Node {
+  const diff = base === null ? null : points(power) - points(base);
+  // вердикт считает секунды, очки — округлены: «лучше» на доли очка — всё равно «+», а не пусто
+  const delta = diff === null || mark === 'same' || mark === 'first' ? null
+    : diff !== 0 ? (diff > 0 ? `+${diff}` : String(diff)) : mark === 'better' ? '+<1' : '−<1';
+  return (
+    <span className="timing-power" role="cell">
+      <span className="power-bar" data-base={String(base !== null)} styles={{ '--p': power.toFixed(3), '--b': (base ?? 0).toFixed(3) }} aria={{ ariaHidden: true }} />
+      <b className="power-num">{String(points(power))}</b>
+      {delta && <span className="power-delta" data-up={String(delta.startsWith('+'))}>{delta}</span>}
+    </span>
   );
 }

@@ -5,9 +5,9 @@
 // Вкладки друг друга не знают: обе зовут propose() отсюда и рисуют ленту попыток компонентом components/tries.tsx.
 import { signal } from '@reely/dommy';
 import { cloneBrain, type Brain } from '../engine/net/brain.ts';
-import { controlRun, verdict, controlText, type ControlLeg, type ControlResult, type Mark } from '../engine/course/control.ts';
+import { controlRun, verdict, controlText, controlPower, legPower, type ControlLeg, type ControlResult, type Mark } from '../engine/course/control.ts';
 import { getTrainingTrack, type Track } from '../engine/world/track.ts';
-import { withTraffic } from '../engine/world/traffic.ts';
+import { withTraffic, type TrafficLevel } from '../engine/world/traffic.ts';
 import { state, thinkFn, on, type Shape } from './state.ts';
 import { setBrain } from './library.ts';
 import { stored } from './storage.ts';
@@ -17,8 +17,28 @@ export type Source = 'teach' | 'train';
 /** Вариант мозга: сам мозг, его форма и как его назвать в «Истории» */
 export type Variant = { brain: Brain; config: Shape; by: Source; note: string };
 
-/** Попытка в ленте: чем кончилась. 'first' — мозга не было, вариант стал первым */
-export type Attempt = { id: number; mark: Mark | 'first'; text: string; result: string; label: string; taken: boolean };
+/**
+ * Попытка в ленте: чем кончилась. 'first' — мозга не было, вариант стал первым.
+ * power — сила варианта на контрольном (0…1, controlPower), base — сила твоего мозга в тот момент (мозга нет — null):
+ * по ним рисуется лестница прогресса
+ */
+export type Attempt = {
+  id: number; mark: Mark | 'first'; text: string; result: string; label: string; taken: boolean;
+  power: number; base: number | null;
+  /** По трассам контрольного: сила варианта и доехал ли */
+  legs: LegMark[];
+  /** Твой мозг в тот момент по тем же трассам — с ним сравниваем ячейки (мозга не было — null) */
+  baseLegs: LegMark[] | null;
+  /** Первая из схлопнутых подряд — её подпись («поколение 25»), чтобы показать «поколения 25–36» */
+  from?: string;
+  /** Сколько таких подряд: рой каждое поколение приносит «лучше» того же твоего мозга — это одна строка, а не десять */
+  count: number;
+};
+
+/** Трасса контрольного на табло: сила 0…1, время финиша (не доехал — null) и какую долю проехал */
+export type LegMark = { power: number; seconds: number | null; progress: number };
+const legMarks = (result: ControlResult, tracks: readonly Track[]): LegMark[] =>
+  result.legs.map((leg, i) => ({ power: legPower(leg, tracks[i]), seconds: leg.seconds, progress: leg.progress }));
 
 /** Вариант, который лучше твоего, ждёт «Взять» */
 export type Offer = Variant & { attempt: Attempt };
@@ -36,23 +56,29 @@ export const offer = (source: Source): Offer | null => offers.value[source];
 
 // ── контрольный заезд ──
 
-/** Вторая трасса контрольного — не та, на которой учились: так видно, умеет ли мозг ездить, а не только заучил */
-const SECOND = ['snake', 'warmup'];
-
-/** Трассы контрольного: трасса урока (серия знаков 0) и вторая, с тем же трафиком */
-export function controlTracks(lesson: Track): Track[] {
-  const second = SECOND.find((id) => id !== lesson.id) ?? SECOND[0];
-  return [lesson, withTraffic(getTrainingTrack(second), lesson.trafficLevel)];
-}
-
-/** Трассы контрольного словами: «трассы «Разминка» и «Змейка»» */
-export const controlNames = (lesson: Track): string => `трассы «${controlTracks(lesson).map((t) => t.name).join('» и «')}»`;
+/**
+ * Мерка мозга — одна на весь сайт: те же три трассы на «Я учу» и в рое, что бы ты ни выбрал для езды.
+ * Так «лучше» значит одно и то же везде, а по трассам видно, где мозг вырос: «Разминка» — цель урока 1,
+ * «Змейка» — трасса, которой не учили, «Змейка» с машинами — цель урока 2
+ */
+const CONTROL: { id: string; traffic: TrafficLevel; name: string }[] = [
+  { id: 'warmup', traffic: 'none', name: 'Разминка' },
+  { id: 'snake', traffic: 'none', name: 'Змейка' },
+  { id: 'snake', traffic: 'all', name: 'Змейка с машинами' },
+];
+let built: Track[] | null = null;
+/** Трассы контрольного (строятся один раз) */
+export const controlTracks = (): Track[] => (built ??= CONTROL.map((c) => withTraffic(getTrainingTrack(c.id), c.traffic)));
+/** Трассы контрольного — короткими именами, по порядку */
+export const CONTROL_NAMES = CONTROL.map((c) => c.name);
+/** Трассы контрольного словами: «трассы «Разминка», «Змейка» и «Змейка с машинами»» */
+export const controlNames = (): string => `трассы «${CONTROL_NAMES.slice(0, -1).join('», «')}» и «${CONTROL_NAMES.at(-1)}»`;
 
 const tracksKey = (tracks: readonly Track[]) => tracks.map((t) => `${t.id}|${t.trafficLevel ?? 'none'}`).join();
 const drive = (brain: Brain, config: Shape, tracks: readonly Track[]): ControlResult =>
   controlRun(tracks, { brain: cloneBrain(brain), think: thinkFn(config.think), sensors: config.sensors });
 
-/** Твой мозг на контрольном: считаем раз на трассы, пока мозг тот же (сменился — кэш чистит on('champion')) */
+/** Твой мозг на трассах: считаем раз, пока мозг тот же (сменился — кэш чистит on('champion')) */
 let yours = new Map<string, ControlResult>();
 function yourResult(tracks: readonly Track[]): ControlResult | null {
   if (!state.champion) return null;
@@ -62,8 +88,15 @@ function yourResult(tracks: readonly Track[]): ControlResult | null {
   return result;
 }
 
-/** Твой мозг на трассе урока — первая трасса контрольного (null — мозга нет) */
-export const yourLessonLeg = (lesson: Track): ControlLeg | null => yourResult(controlTracks(lesson))?.legs[0] ?? null;
+/** Твой мозг на контрольном: сила, по трассам и как проехал (мозга нет — null) */
+export function yourControl(): { power: number; legs: LegMark[]; result: ControlResult } | null {
+  const tracks = controlTracks();
+  const result = yourResult(tracks);
+  return result && { power: controlPower(result, tracks), legs: legMarks(result, tracks), result };
+}
+
+/** Твой мозг на трассе, где ты ездишь (для «ты против мозга»; мозга нет — null) */
+export const yourLessonLeg = (lesson: Track): ControlLeg | null => yourResult([lesson])?.legs[0] ?? null;
 
 // ── предложить и взять ──
 
@@ -75,13 +108,13 @@ const lastBrain: Record<Source, string> = { teach: '', train: '' };
  * Учитель принёс вариант: контрольный заезд, строка в ленте, а если лучше — карточка «Взять»
  * (или сразу «Взять», если стоит галочка). Тот же мозг, что и в прошлый раз, — ничего не делаем, вернём null.
  */
-export function propose(variant: Variant, lesson: Track, label: string): Attempt | null {
+export function propose(variant: Variant, label: string): Attempt | null {
   const source = variant.by;
   const json = JSON.stringify(variant.brain);
   // тот же, что в прошлый раз, или просто твой мозг (рой начал с него) — сравнивать не с чем
   if (json === lastBrain[source] || (state.champion && json === JSON.stringify(state.champion))) return null;
   lastBrain[source] = json;
-  const tracks = controlTracks(lesson);
+  const tracks = controlTracks();
   const before = yourResult(tracks);
   const now = drive(variant.brain, variant.config, tracks);
   const judged = before && verdict(now, before);
@@ -92,10 +125,25 @@ export function propose(variant: Variant, lesson: Track, label: string): Attempt
     result: controlText(now),
     label,
     taken: false,
+    power: controlPower(now, tracks),
+    base: before && controlPower(before, tracks),
+    legs: legMarks(now, tracks),
+    baseLegs: before && legMarks(before, tracks),
+    count: 1,
   };
-  feeds.update((all) => ({ ...all, [source]: [...all[source], attempt].slice(-FEED_SIZE) }));
+  // тот же вердикт против того же твоего мозга — обновляем последнюю строку, а не добавляем такую же
+  const prev = feeds.peek()[source].at(-1);
+  const offered = offers.peek()[source]?.attempt;
+  const repeat = prev && !prev.taken && prev.mark === attempt.mark && prev.mark !== 'first' && prev.base === attempt.base
+    && !(prev === offered && attempt.power <= offered.power); // строку с вариантом посильнее, который ждёт «Взять», не трогаем
+  if (repeat) Object.assign(attempt, { count: prev.count + 1, from: prev.from ?? prev.label });
+  feeds.update((all) => ({ ...all, [source]: [...(repeat ? all[source].slice(0, -1) : all[source]), attempt].slice(-FEED_SIZE) }));
   if (attempt.mark === 'first' || (attempt.mark === 'better' && autoTake.peek())) return takeVariant(variant, attempt);
-  if (attempt.mark === 'better') offers.update((all) => ({ ...all, [source]: { ...variant, attempt } }));
+  // ждёт «Взять» вариант посильнее — его и оставляем: рой может принести «лучше твоего», но слабее прежнего предложения
+  const waiting = offers.peek()[source];
+  if (attempt.mark === 'better' && !(waiting && waiting.attempt.power >= attempt.power)) {
+    offers.update((all) => ({ ...all, [source]: { ...variant, attempt } }));
+  }
   return attempt;
 }
 

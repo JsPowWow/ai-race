@@ -179,7 +179,7 @@ export function endGeneration(): void {
     state.generation = evo.generation;
     emit('generation');
     const brain = cloneBrain(best);
-    propose({ brain, config: state.config, by: 'train', note: `рой, поколение ${evo.generation}` }, trackForGeneration(0), `поколение ${evo.generation}`);
+    propose({ brain, config: state.config, by: 'train', note: `рой, поколение ${evo.generation}` }, `поколение ${evo.generation}`);
     if (now.id === 'snake') emit('did', 'train:snake'); // шаг 1 урока 2 — рой учится на «Змейке»
     if (isMaze(now) && forksPassed(now, parentCar.bestS) >= 2) emit('did', 'train:maze'); // шаг 3 — рой проехал развилку хотя бы на двух кругах
     saveOften();

@@ -183,16 +183,21 @@ test('«Я учу»: заезд с другими глазами виден, о�
   assert.match(await page.textContent('#netNote'), /поправлен руками/);
   assert.match(await page.textContent('.library .history summary'), /История · 1/, 'обученный мозг до правки — в «Истории»');
 
-  // #24: первый мозг сразу твой — в ленте попыток он синий и взят
-  const marks = page.locator('#teachTries .tries-marks .try-mark');
-  assert.equal(await marks.count(), 1);
-  assert.deepEqual(await marks.first().evaluate((el) => [el.dataset.mark, el.dataset.taken]), ['first', 'true']);
+  // #24: первый мозг сразу твой — на табло «Рост мозга» он первой строкой и взят; строка «Твой мозг» — с силой
+  const rows = page.locator('#teachTries .timing-row[data-mark]');
+  assert.equal(await rows.count(), 1);
+  assert.deepEqual(await rows.first().evaluate((el) => [el.dataset.mark, el.dataset.taken]), ['first', 'true']);
+  assert.match(await page.textContent('#teachTries .timing-yours'), /Твой мозг.*\d/);
   // учим ещё раз: мозг уже есть — выученное только вариант, мозг меняется по «Взять»
   assert.ok(!(await page.isChecked('#teachAutoTake')), '«Брать лучшее само» выключено');
   await page.click('#teachGo');
-  await page.waitForFunction(() => document.querySelectorAll('#teachTries .tries-marks .try-mark').length === 2, null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll('#teachTries .timing-row[data-mark]').length === 2, null, { timeout: 10000 });
   assert.match(await page.textContent('#champChip'), /поправлен руками/, 'сам вариант мозг не меняет');
-  if (!(await page.isVisible('#teachTries .offer'))) assert.match(await page.textContent('#teachTries .tries-last'), /учёба на 1 заезде — (хуже|так же)/);
+  if (!(await page.isVisible('#teachTries .offer'))) {
+    const newest = rows.first(); // новые сверху
+    assert.match(await newest.textContent(), /учёба на 1 заезде/);
+    assert.match(await newest.getAttribute('data-mark'), /worse|same/);
+  }
   else {
     await page.click('#teachTries .offer button:has-text("Взять")');
     assert.match(await page.textContent('#champChip'), /твои заезды/, '«Взять» — и вариант стал твоим мозгом');
@@ -206,15 +211,15 @@ test('«Учится само»: рой приносит варианты, тв�
   const { page, problems, close } = await openPage(SCREENS[0]);
   await page.goto(`${base}#train`);
   await page.waitForFunction(() => document.body.dataset.tab === 'train');
-  assert.match(await page.textContent('#trainTries .tries-last'), /Нажми «Старт»/);
+  assert.match(await page.textContent('#trainTries .timing-empty'), /Нажми «Старт»/);
   await page.click('.toolbar[data-for="train"] button:has-text("Турбо")');
   await page.click('#tToggle');
-  await page.waitForFunction(() => document.querySelectorAll('#trainTries .tries-marks .try-mark').length >= 3, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll('#trainTries .timing-row[data-mark]').length >= 2, null, { timeout: 30000 });
   await page.click('#tToggle');
-  const marks = page.locator('#trainTries .tries-marks .try-mark');
-  // мозга не было — первый вариант роя сразу твой, дальше — только сравнение
-  assert.deepEqual(await marks.first().evaluate((el) => [el.dataset.mark, el.dataset.taken]), ['first', 'true']);
-  assert.equal(await page.locator('#trainTries .try-mark[data-taken="true"]').count(), 1, 'без «Взять» больше ничего не взято');
+  const rows = page.locator('#trainTries .timing-row[data-mark]');
+  // мозга не было — первый вариант роя сразу твой (самая нижняя строка: новые сверху), дальше — только сравнение
+  assert.deepEqual(await rows.last().evaluate((el) => [el.dataset.mark, el.dataset.taken]), ['first', 'true']);
+  assert.equal(await page.locator('#trainTries .timing-row[data-taken="true"]').count(), 1, 'без «Взять» больше ничего не взято');
   assert.match(await page.textContent('#champChip'), /рой, поколение 1(?!\d)/);
   await page.waitForFunction(() => document.querySelectorAll('#trainFlaps .flap-row.you').length === 1, null, { timeout: 5000 }); // твой мозг едет рядом с роем
   if (await page.isVisible('#trainTries .offer')) {

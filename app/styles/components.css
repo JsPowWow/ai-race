@@ -183,31 +183,92 @@ details .btn { margin-block-start: 6px; }
   .flap-tile.turn-a, .flap-tile.turn-b { animation: none; }
 }
 
-/* Попытки под трассой (#24, app/components/tries.tsx): лента вердиктов и карточка «Взять».
-   Значки нарисованы CSS: ▲ лучше — зелёный, ▼ хуже — красный, = так же — серый, ● первый мозг — синий. */
+/* «Рост мозга» под трассой (#24, #30, app/components/tries.tsx): хронометраж мозга, как табло времён на гонках.
+   Тёмный пластик, как табло-флапы: столбцы — три трассы контрольного, строки — твой мозг и попытки.
+   Ячейка лучше твоего мозга — зелёная, хуже — красная; сила — очки 0…100 и полоска с засечкой «где был мозг». */
 .tries { gap: 10px; padding-block: 12px; }
-.tries-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.tries-title { font-size: 15px; font-weight: 600; margin: 0; }
-.tries-marks { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.tries-last { flex: 1 1 220px; min-inline-size: 0; margin: 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tries-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.tries-title { font-size: 17px; font-weight: 700; margin: 0; }
+.tries-sub { flex: 1 1 320px; min-inline-size: 0; margin: 0; color: var(--muted); font-size: 13px; text-wrap: pretty; }
 .tries-auto { margin-inline-start: auto; }
 .tries-duel { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
 
-.try-mark {
-  display: inline-grid; place-items: center; flex: none;
-  inline-size: 22px; block-size: 22px; border-radius: var(--r-s);
-  background: var(--surface-2); color: var(--muted);
+.timing {
+  display: grid; gap: 2px; padding: 6px; border-radius: var(--r-m);
+  background: var(--hud-panel); color: var(--hud-ink); box-shadow: var(--shadow-part);
+  font-variant-numeric: tabular-nums;
 }
+.timing-row {
+  display: grid; grid-template-columns: minmax(150px, 1.4fr) repeat(3, minmax(0, 1fr)) minmax(118px, 0.9fr);
+  align-items: center; gap: 2px; min-block-size: 36px;
+  border-radius: var(--r-s); background: var(--hud-tile-low);
+}
+.timing-row > * { padding: 6px 10px; }
+.timing-heads { min-block-size: 0; background: none; color: var(--hud-muted); font-size: 12px; font-weight: 500; }
+.timing-heads > * { padding-block: 2px 4px; }
+.timing-yours { background: var(--hud-tile); box-shadow: inset 3px 0 var(--hud-brain); }
+.timing-yours .timing-cell, .timing-yours b { color: var(--hud-ink); font-weight: 600; }
+.timing-who { display: flex; align-items: center; gap: 8px; min-inline-size: 0; font-size: 13px; }
+.timing-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timing-cell { font-family: var(--mono); font-size: 13px; color: var(--hud-muted); white-space: nowrap; }
+.timing-cell[data-vs="better"] { color: var(--hud-up); }
+.timing-cell[data-vs="worse"] { color: var(--hud-down); }
+.timing-cell[data-vs="same"] { color: var(--hud-ink); }
+.timing-none, .timing-empty { grid-column: 2 / -1; color: var(--hud-muted); font-size: 13px; }
+.timing-empty { margin: 0; padding: 10px; }
+
+.who-chip {
+  flex: none; padding: 1px 6px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; line-height: 16px;
+  background: var(--you); color: var(--on-you);
+}
+.who-chip[data-who="train"] { background: var(--brain); color: var(--on-brain); }
+.taken-chip { flex: none; color: var(--hud-digit); font-size: 12px; font-weight: 600; }
+/* вариант, который ждёт «Взять», — подсвечен; взятый — жёлтая засечка: этот мозг стал твоим */
+.timing-row[data-offer="true"] {
+  background: color-mix(in srgb, var(--hud-up) 14%, var(--hud-tile-low));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hud-up) 55%, transparent);
+}
+.timing-row[data-taken="true"] { box-shadow: inset 3px 0 var(--hud-digit); }
+
+.timing-power { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; }
+.power-bar {
+  position: relative; block-size: 6px; border-radius: 3px;
+  background: linear-gradient(to right, var(--hud-brain) calc(var(--p) * 100%), var(--hud-tile) 0);
+}
+/* засечка: сила твоего мозга, когда пришёл вариант, — видно, на сколько он выше или ниже */
+.power-bar[data-base="true"]::after {
+  content: ""; position: absolute; inset-block: -3px; inset-inline-start: calc(var(--b) * 100%);
+  inline-size: 2px; background: var(--hud-ink); border-radius: 1px;
+}
+.power-num { font-family: var(--mono); font-size: 14px; color: var(--hud-ink); min-inline-size: 2ch; text-align: end; }
+.timing-yours .power-num { color: var(--hud-digit); font-size: 16px; }
+.power-delta { font-family: var(--mono); font-size: 12px; color: var(--hud-down); min-inline-size: 3ch; }
+.power-delta[data-up="true"] { color: var(--hud-up); }
+
+/* Значки вердикта нарисованы CSS: ▲ лучше — зелёный, ▼ хуже — красный, = так же — серый, ● первый мозг — синий */
+.try-mark { display: inline-grid; place-items: center; flex: none; inline-size: 16px; block-size: 16px; color: var(--hud-muted); }
 .try-mark::before { content: ""; inline-size: 10px; block-size: 9px; background: currentColor; }
-.try-mark[data-mark="better"] { color: var(--good); }
+.try-mark[data-mark="better"] { color: var(--hud-up); }
 .try-mark[data-mark="better"]::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.try-mark[data-mark="worse"] { color: var(--bad); }
+.try-mark[data-mark="worse"] { color: var(--hud-down); }
 .try-mark[data-mark="worse"]::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .try-mark[data-mark="same"]::before { block-size: 8px; clip-path: polygon(0 0, 100% 0, 100% 30%, 0 30%, 0 70%, 100% 70%, 100% 100%, 0 100%); }
-.try-mark[data-mark="first"] { color: var(--brain-text); }
+.try-mark[data-mark="first"] { color: var(--hud-brain); }
 .try-mark[data-mark="first"]::before { inline-size: 8px; block-size: 8px; border-radius: 50%; }
-/* взятый вариант — жёлтая рамка «ты»: этот мозг стал твоим */
-.try-mark[data-taken="true"] { box-shadow: inset 0 0 0 2px var(--you); }
+
+@media (max-width: 700px) {
+  /* узко: подпись — отдельной строкой над ячейками */
+  .timing-row { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(72px, auto); }
+  .timing-who { grid-column: 1 / -1; padding-block-end: 0; }
+  .timing-heads .timing-who { display: none; }
+  .timing-row > * { padding-inline: 8px; }
+  .timing-cell { font-size: 12px; }
+  .timing-heads .timing-cell { white-space: normal; font-size: 11px; line-height: 1.2; }
+  .timing-power { grid-template-columns: auto auto; }
+  .power-bar { display: none; }
+  .timing-none { grid-column: 1 / -1; }
+}
 
 .offer {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 12px;
@@ -215,7 +276,6 @@ details .btn { margin-block-start: 6px; }
   background: color-mix(in srgb, var(--brain) 7%, var(--surface));
   animation: offer-in 0.25s ease-out;
 }
-.offer .try-mark { background: var(--surface); }
 .offer-text { display: grid; gap: 2px; flex: 1 1 260px; min-inline-size: 0; margin: 0; font-size: 14px; }
 .offer-text b { font-weight: 600; }
 .offer-note { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }

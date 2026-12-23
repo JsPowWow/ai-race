@@ -28,7 +28,7 @@ mount(element('#swarmNow'), () => <SwarmNow />);
 mount(element('#trainPanel'), () => <TrainPanel />);
 mount(element('#trainTries'), () => (
   <Tries source="train" empty="Нажми «Старт»: после каждого поколения лучший роя едет контрольный заезд против твоего мозга."
-    control={() => controlNames(trackForGeneration(0))} />
+    control={controlNames} />
 ));
 
 /** Как подписать твою машину: имя из «Профиля» или просто «Ты» */

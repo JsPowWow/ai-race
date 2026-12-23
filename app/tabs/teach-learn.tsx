@@ -140,7 +140,7 @@ export function trainStep(): Learned | null {
     config: { ...state.config, think: TEACH_THINK },
     by: 'teach',
     note: now.fresh ? `обучен на ${runs}` : `${base} + твои заезды`,
-  }, lessonTrack(), `учёба на ${runs}`);
+  }, `учёба на ${runs}`);
   const repeats = `Мозг повторяет тебя в ${match}% примеров`;
   if (!attempt) return { text: `${repeats}. Едет так же, как твой`, taken: false };
   if (attempt.mark === 'first') return { text: `${repeats} и едет сам${switched ? `, думает теперь «${titleOf(TEACH_THINK)}»` : ''}`, taken: true };

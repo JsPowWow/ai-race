@@ -57,6 +57,20 @@ function drive(track: Track, driver: Driver): ControlLeg {
 const legScore = (leg: ControlLeg, track: Track): number =>
   leg.seconds ?? (maxTicksFor(track) / TICKS_PER_SECOND) * (2 - leg.progress);
 
+/**
+ * Сила на одной трассе контрольного, 0…1 — чтобы прогресс можно было нарисовать. Не доехал — половина пройденной
+ * доли (до 0,5), доехал — от 0,5 до 1, чем быстрее, тем больше. Любой финиш сильнее любого схода.
+ */
+export function legPower(leg: Pick<ControlLeg, 'seconds' | 'progress'>, track: Track): number {
+  if (leg.seconds === null) return Math.max(0, Math.min(1, leg.progress)) / 2;
+  return 0.5 + Math.max(0, 1 - leg.seconds / (maxTicksFor(track) / TICKS_PER_SECOND)) / 2;
+}
+
+/** Сила на всём контрольном — средняя по трассам */
+export function controlPower(result: { legs: Pick<ControlLeg, 'seconds' | 'progress'>[] }, tracks: readonly Track[]): number {
+  return result.legs.reduce((sum, leg, i) => sum + legPower(leg, tracks[i]), 0) / Math.max(1, result.legs.length);
+}
+
 /** ▲ лучше, ▼ хуже, = так же */
 export type Mark = 'better' | 'worse' | 'same';
 export type Verdict = { mark: Mark; text: string };

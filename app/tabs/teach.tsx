@@ -56,7 +56,7 @@ mount(element('#teachView'), () => <><SoundSwitch /><ViewSwitch /></>);
 mount(element('#teachToolbar'), () => <DriveBar mode={() => mode.value} onMode={setMode} onRestart={resetCar} />);
 mount(element('#teachTries'), () => (
   <Tries source="teach" empty="Научи мозг на своих заездах: новый вариант проедет контрольный заезд против твоего мозга, и будет видно, стал ли он лучше."
-    control={() => controlNames(lessonTrack())} duel={duel} />
+    control={controlNames} duel={duel} />
 ));
 mount(element('#teachPanel'), () => (
   <>
