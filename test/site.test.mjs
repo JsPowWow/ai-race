@@ -573,6 +573,20 @@ test('титульная — карта пути: у урока видно ша�
   assert.deepEqual(problems, []);
 });
 
+test('титульная — финал курса вживую: стая едет, табло-флапы с лидерами, пока раздел на экране (#30)', async () => {
+  const { page, problems, close } = await openPage(SCREENS[1]);
+  await page.goto(`${base}#intro`);
+  await page.waitForFunction(() => document.body.dataset.tab === 'intro');
+  assert.match(await page.textContent('#introFinalCount'), /^$|Едут 40/, 'пока раздел не виден — гонка стоит');
+  await page.locator('.intro-final').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => /доехали|сош/.test(document.querySelector('#introFinalCount')?.textContent ?? '') && !/Едут 40 /.test(document.querySelector('#introFinalCount')?.textContent ?? ''), null, { timeout: 15000 });
+  assert.equal(await page.locator('#introFlaps .flap-row:not(.flap-head)').count(), 6, 'шесть строк табло');
+  assert.match(await page.textContent('#introFlaps .flap-row[data-rank="1"] .sr-only >> nth=1'), /^[a-z]+-[a-z]+$/, 'лидер подписан логином');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await close();
+  assert.deepEqual(problems, []);
+});
+
 test('«Экзамен»: чемпион едет по всем трассам, строку можно выбрать, логин GitHub выправляется по регистру', async () => {
   const { page, problems, close } = await openPage(SCREENS[0]);
   await page.route('https://api.github.com/**', (r) => r.fulfill({ json: { login: 'octocat', name: 'The Octocat', avatar_url: 'https://avatars.githubusercontent.com/u/583231?v=4' } }));

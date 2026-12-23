@@ -19,6 +19,7 @@ import { bytes, plural } from '../format.ts';
 import { lessonProgress } from '../lesson.tsx';
 import { LESSONS } from '../lessons.ts';
 import { $$ } from '../ui.ts';
+import { introFinal } from './intro-final.tsx';
 
 const DEMO_SEED = 'витрина';
 const DEMO_SPEED = 3; // тиков за кадр
@@ -166,6 +167,7 @@ export const introTab = {
   frame() {
     drawDemo();
     drawBrain();
+    introFinal.frame();
   },
 };
 

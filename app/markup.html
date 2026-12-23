@@ -120,6 +120,29 @@
     </div>
   </section>
 
+  <section class="intro-block intro-final" aria-labelledby="introFinalTitle">
+    <div class="final-head">
+      <span class="tag race">Финал</span>
+      <h2 id="introFinalTitle">Гонка всего курса</h2>
+      <p>В конце курса машины всего потока выходят на одну трассу — секретную, её не видел никто. Сотни участников, три этапа, суперфинал первой десятки и трансляция на большом экране. <b>Твоя машина — одна из этих точек.</b></p>
+    </div>
+    <div class="final-show">
+      <figure class="final-screen">
+        <canvas id="introFinal" class="final-track" aria-label="Сорок машин едут одну трассу, первая тройка подписана"></canvas>
+        <canvas id="introFinalStrip" class="final-strip" aria-hidden="true"></canvas>
+        <figcaption><span id="introFinalCount" class="final-count"></span><span>Здесь 40 выдуманных участников — боты с чуть разными весами. Жёлтые точки едут, зелёные доехали, серые сошли.</span></figcaption>
+      </figure>
+      <!-- табло-флапы: app/tabs/intro-final.tsx -->
+      <div class="flap-board final-flaps" id="introFlaps"></div>
+    </div>
+    <ul class="final-facts">
+      <li><b>Секретные трассы</b><span>Их строят из фразы, которую куратор назовёт только после гонки. Заучить трассу нельзя — можно только научиться ездить.</span></li>
+      <li><b>Три этапа и суперфинал</b><span>В зачёт — сумма времени. Не доехал — штраф, но из сошедших выше тот, кто проехал дальше.</span></li>
+      <li><b>Номинации</b><span>Победитель, быстрее всех на этапе, самая эпичная авария, самый плавный ход и «чуть-чуть не хватило».</span></li>
+      <li><b>Всё честно</b><span>Файл сдаётся запечатанным — чужие веса не подсмотреть. После гонки любой повторит свой заезд у себя.</span></li>
+    </ul>
+  </section>
+
   <div class="intro-cta">
     <button class="btn primary big" data-start>Поехали</button>
     <span class="note" id="introNext">Начнём с урока 1 — «Я учу»</span>

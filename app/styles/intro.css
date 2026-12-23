@@ -92,13 +92,41 @@
 .intro-garage b { color: var(--ink); }
 .intro-cta { justify-content: center; padding-block: 8px; }
 
+/* финал курса — как кадр трансляции: тёмный пульт, на нём трасса со стаей, полоса прогресса и табло-флапы */
+.intro-final { gap: 18px; }
+.final-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 12px; }
+.final-head .tag.race { background: var(--action); color: var(--on-action); }
+.final-head h2 { font: 800 clamp(22px, 2.6vw, 32px)/1.1 var(--font); letter-spacing: -0.02em; }
+.final-head p { grid-column: 1 / -1; margin: 0; max-inline-size: 78ch; font-size: 16px; line-height: 1.55; color: var(--ink-2); }
+.final-head b { color: var(--ink); }
+.final-show {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start;
+  padding: 12px; border-radius: var(--r-l); background: var(--hud-panel); box-shadow: var(--shadow-lift);
+}
+.final-screen { margin: 0; display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+.final-screen .final-track { display: block; inline-size: 100%; aspect-ratio: 16 / 9; background: var(--board); border-radius: var(--r-m); }
+.final-strip { display: block; inline-size: 100%; block-size: 44px; }
+.final-screen figcaption { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; line-height: 1.45; color: var(--hud-muted); }
+.final-count { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--hud-ink); }
+.final-flaps { padding: 4px 2px; box-shadow: none; }
+.final-facts { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px; }
+.final-facts li { display: flex; flex-direction: column; gap: 4px; padding-inline-start: 12px; border-inline-start: 3px solid var(--action); }
+.final-facts b { font: 700 15px/1.25 var(--font); color: var(--ink); }
+.final-facts span { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+@media (max-width: 1100px) {
+  .final-show { grid-template-columns: minmax(0, 1fr); }
+  .final-flaps { justify-self: center; }
+  .final-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 1100px) { .intro-path { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .intro-hero, .intro-pair, .brain-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) {
   .intro { padding-block: 20px 36px; gap: 16px; }
   .intro-lead { font-size: 16px; }
   .intro-block { padding: 16px; }
-  .intro-learn, .intro-path { grid-template-columns: minmax(0, 1fr); }
+  .intro-learn, .intro-path, .final-facts { grid-template-columns: minmax(0, 1fr); }
+  .final-show { padding: 8px; }
   .btn.primary.big { inline-size: 100%; }
   .brain-stand canvas { block-size: 150px; }
 }
