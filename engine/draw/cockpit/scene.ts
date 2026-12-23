@@ -14,9 +14,10 @@ import { toneOf, tonesOf } from '../greens.ts';
 import { local } from '../../core/tilt.ts';
 import { drawCockpitCar } from './car.ts';
 import { tint, clearOf } from '../../core/paint.ts';
-import { rays, type BodyKind } from '../../world/car.ts';
+import { rays, CAR, type BodyKind } from '../../world/car.ts';
 import { VEHICLES, type TrafficSpot } from '../../world/traffic.ts';
 import { trafficBody, isGlass } from '../bodies.ts';
+import { beamOf, lightsOn, BEAM } from '../headlights.ts';
 
 type Ctx = CanvasRenderingContext2D;
 type P3 = Point & { z: number };
@@ -252,6 +253,20 @@ function airOf(p: Palette, horizon: number, far: number, near: number): Air | nu
   return air;
 }
 
+/** Свет фар на асфальте (ночью): трапеция на столе, к дальнему краю тает. Складывается со светом соседей */
+function headBeam(ctx: Ctx, v: View, car: Point & { angle: number }, size: { length: number; width: number }, color: string): void {
+  if (visible(v, car.x, car.y, BEAM.reach + size.length) === null) return;
+  const b = beamOf(car, size.length, size.width);
+  const pts = clipNear(v, flat(b.quad, 0.1));
+  const to = project(v, b.to.x, b.to.y, 0);
+  if (pts.length < 3 || !to) return; // светит назад, на камеру — пятна не видно
+  const from = project(v, b.from.x, b.from.y, 0) ?? pts[0];
+  const glow = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
+  glow.addColorStop(0, color); glow.addColorStop(1, clearOf(color));
+  ctx.beginPath(); addPoly(ctx, pts);
+  ctx.fillStyle = glow; ctx.fill();
+}
+
 /** Софтбокс фотостудии: мягкое светлое пятно на стене над горизонтом — за трассой глубина, а не чёрная дыра */
 function softbox(ctx: Ctx, W: number, horizon: number, color: string): void {
   const r = W * 0.75;
@@ -304,6 +319,14 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   fillFlats(ctx, v, g.checker.filter((c) => c.dark), p.checkDark, 0.3);
   // туман у горизонта: дальняя дорога растворяется в столе
   if (air) ctx.drawImage(air.fog, 0, 0, 1, air.fog.height, 0, v.horizon - 1, W, air.fog.height);
+  // ночью у машин горят фары: пятна света на асфальте — до всего высокого, чтобы лечь под машины
+  if (lightsOn(p.headlight)) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const o of scene.traffic ?? []) headBeam(ctx, v, o, VEHICLES[o.kind], p.headlight);
+    if (!scene.me.car.done) headBeam(ctx, v, scene.me.car, CAR, p.headlight);
+    ctx.restore();
+  }
 
   // всё, у чего есть высота, — по глубине
   const items: Item[] = [];

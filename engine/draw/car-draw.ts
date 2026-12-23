@@ -3,6 +3,8 @@
 import { CAR, wheelAngle, rays, type Car, type BodyKind } from '../world/car.ts';
 import { VEHICLES, type TrafficSpot } from '../world/traffic.ts';
 import { bodyOf, trafficBody, axleOf, isGlass, type Body } from './bodies.ts';
+import { beamOf, lightsOn } from './headlights.ts';
+import { clearOf } from '../core/paint.ts';
 import type { Point } from '../world/track.ts';
 import { RISE, lift, local, prism, cap } from '../core/tilt.ts';
 import { getPalette, UI_FONT, type Camera, type Palette } from './render.ts';
@@ -301,6 +303,18 @@ function numberSpot(car: CarView, c: Cut): Point {
   return lift(q.x, q.y, c.roof + 0.4);
 }
 
+/** Свет фар на асфальте перед машиной (ночью — в тёмной теме): складывается со светом соседей */
+function beam(ctx: Ctx, car: CarView, c: Cut, color: string): void {
+  const b = beamOf(car, c.L, c.W);
+  const from = lift(b.from.x, b.from.y, 0), to = lift(b.to.x, b.to.y, 0);
+  const glow = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
+  glow.addColorStop(0, color); glow.addColorStop(1, clearOf(color));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  fillPoly(ctx, lifted(b.quad, 0), glow);
+  ctx.restore();
+}
+
 /**
  * Слот-кар под наклоном: литой корпус с бликом сверху слева, круглые колёса, кабина со стеклом, белый круг под номер.
  * Кузов — из выкройки (bodies.ts). Разбитая — серая. Колёса повёрнуты рулём, при тормозе горят стоп-сигналы — видно, что делает водитель
@@ -316,6 +330,7 @@ export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = nul
     polyPath(ctx, outline(car, c.box, 1.35)); ctx.closePath();
     ctx.lineWidth = 3; ctx.strokeStyle = p.you; ctx.stroke();
   }
+  if (!car.done && alpha > 0.5 && lightsOn(p.headlight)) beam(ctx, car, c, p.headlight);
   shadow(ctx, car, c);
   drawWheels(ctx, car, c, false);
   const base = outline(car, c.base), top = outline(car, c.top);
@@ -438,6 +453,8 @@ export function drawSensors(ctx: Ctx, car: CarView, sensors = car.sensors): void
 export function drawTraffic(ctx: Ctx, traffic: TrafficSpot[] | null | undefined): void {
   if (!traffic) return;
   const p = getPalette();
+  // сначала свет фар всех машин, потом сами машины: пятно ложится на асфальт, а не на крышу соседа
+  if (lightsOn(p.headlight)) for (const o of traffic) beam(ctx, o, cutOf(trafficBody(o), VEHICLES[o.kind]), p.headlight);
   for (const o of traffic) {
     const color = o.oncoming ? p.trafficOncoming : p.traffic;
     const c = cutOf(trafficBody(o), VEHICLES[o.kind]);
