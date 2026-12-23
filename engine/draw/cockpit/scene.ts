@@ -30,7 +30,8 @@ type Kerb = { a: Point; b: Point; red: boolean; end: { a: boolean; b: boolean } 
 /** Несколько блоков бордюра подряд: рисуются одним куском — несколько заливок вместо сотни */
 type KerbRun = { blocks: Kerb[]; x: number; y: number; reach: number; pieces: KerbRun[] };
 /** Что рисовать по глубине: f — расстояние вперёд от камеры, haze — во сколько раз тоньше для него туман */
-type Item = { f: number; haze: number; draw: () => void };
+/** Что встаёт в очередь по глубине. near — у высокого декора: глубина его ближней точки, у самой камеры он тает (seeThrough) */
+type Item = { f: number; haze: number; draw: (c: Ctx) => void; near?: number };
 
 /** Машина в виде из машины: какая, каким цветом, прозрачность и подпись над ней («мозг», «ты») */
 export type CockpitCar = { car: CarView; color: string; body?: BodyKind | null; alpha?: number; label?: string | null };
@@ -146,6 +147,35 @@ function visible(v: View, x: number, y: number, pad: number, haze = 1): number |
 
 /** Туман: чем ближе к краю дальности, тем прозрачнее — дальнее не выскакивает из ниоткуда */
 const fade = (v: View, f: number): number => Math.max(0, Math.min(1, (v.range - f) / (v.range * 0.3)));
+
+/**
+ * Дом, дерево или щит между камерой и своей машиной (камера — в CHASE.back позади) закрыл бы полкадра:
+ * чем ближе к камере, тем прозрачнее, но совсем не пропадает — видно, мимо чего едешь
+ */
+const seeThrough = (f: number): number => Math.max(0.25, Math.min(1, (f - CHASE.back * 0.2) / (CHASE.back * 0.65)));
+
+/** Слой для полупрозрачного декора: дом рисуется целиком, потом кладётся с прозрачностью — без просвечивающих стен */
+const ghostLayers = new WeakMap<object, Ctx>();
+
+function ghost(ctx: Ctx, alpha: number, draw: (c: Ctx) => void): void {
+  const { width, height } = ctx.canvas;
+  if (typeof OffscreenCanvas !== 'function') { ctx.globalAlpha = alpha; draw(ctx); return; }
+  let g = ghostLayers.get(ctx.canvas);
+  if (!g || g.canvas.width !== width || g.canvas.height !== height) {
+    g = new OffscreenCanvas(width, height).getContext('2d') as unknown as Ctx; // рисует так же, как обычный холст
+    ghostLayers.set(ctx.canvas, g);
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, width, height);
+  g.setTransform(ctx.getTransform());
+  g.globalAlpha = 1;
+  draw(g);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(g.canvas, 0, 0);
+  ctx.restore();
+}
 
 function addPoly(path: Path2D | Ctx, pts: ScreenPoint[]): void {
   if (pts.length < 3) return;
@@ -368,9 +398,14 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
 
   // всё, у чего есть высота, — по глубине
   const items: Item[] = [];
-  const add = (x: number, y: number, pad: number, draw: () => void, haze = 1): void => {
+  const add = (x: number, y: number, pad: number, draw: (c: Ctx) => void, haze = 1): void => {
     const f = visible(v, x, y, pad, haze);
     if (f !== null) items.push({ f, haze, draw });
+  };
+  const addTall = (x: number, y: number, pad: number, draw: (c: Ctx) => void, haze = 1, ends: Point[] = []): void => {
+    const n = items.length;
+    add(x, y, pad, draw, haze);
+    if (items.length > n) items[n].near = Math.min(items[n].f, ...ends.map((e) => toCamera(v, e.x, e.y, 0).f));
   };
   if (hilly) {
     const skids = skidLevels(track);
@@ -379,7 +414,7 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
       // кусок — раньше всего, что на нём стоит: по дальнему краю и ещё на бордюр дальше
       const a = track.center[slice.from], b = track.center[slice.to];
       const f = Math.max(toCamera(v, a.x, a.y, 0).f, toCamera(v, b.x, b.y, 0).f) + KERB.dash;
-      items.push({ f, haze: 1, draw: () => roadSlice(ctx, v, track, slice, p) });
+      items.push({ f, haze: 1, draw: (c) => roadSlice(c, v, track, slice, p) });
     }
   }
   // кусок бордюра встаёт в очередь по своей середине: машина у его дальнего конца оказалась бы под ним
@@ -390,23 +425,31 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   ];
   for (const run of g.kerbs) {
     const crowded = movers.some((m) => Math.abs(m.x - run.x) < run.reach + m.r + 20 && Math.hypot(m.x - run.x, m.y - run.y) < run.reach + m.r + 20);
-    for (const piece of crowded && run.pieces.length ? run.pieces : [run]) add(piece.x, piece.y, piece.reach, () => kerbs(ctx, v, piece, p));
+    for (const piece of crowded && run.pieces.length ? run.pieces : [run]) add(piece.x, piece.y, piece.reach, (c) => kerbs(c, v, piece, p));
   }
-  for (const t of trees) add(t.x, t.y, t.r * 2, () => tree(ctx, v, t, p));
-  for (const t of bushes) add(t.x, t.y, t.r, () => tree(ctx, v, t, p));
+  for (const t of trees) addTall(t.x, t.y, t.r * 2, (c) => tree(c, v, t, p));
+  for (const t of bushes) add(t.x, t.y, t.r, (c) => tree(c, v, t, p));
   // многоэтажки видно из-за тумана: окраина на горизонте. По глубине дом стоит ближней к камере точкой —
   // иначе длинный дом, чья середина дальше дерева у его края, нарисовался бы поверх этого дерева
   for (const h of houses) {
     const tall = h.style === 'panel' ? 1.8 : 1, at = nearestOf(v, h);
-    add(at.x, at.y, Math.max(h.w, h.d), () => house(ctx, v, h, p), tall);
+    addTall(at.x, at.y, Math.max(h.w, h.d), (c) => house(c, v, h, p), tall);
   }
-  for (const o of props) if (o.kind !== 'pond' && o.kind !== 'bed') add(o.x, o.y, propSize(o), () => drawProp(ctx, v, o, p, tick));
+  for (const o of props) {
+    if (o.kind === 'pond' || o.kind === 'bed') continue;
+    const draw = (c: Ctx): void => drawProp(c, v, o, p, tick);
+    if (o.kind === 'billboard' && o.size !== 'banner') {
+      const half = SIZE.boards[o.size].w / 2; // длинный щит у дороги: ближний край бывает у самой камеры, а середина — далеко
+      addTall(o.x, o.y, propSize(o), draw, 1, [local(o, -half, 0), local(o, half, 0)]);
+    } else if (o.kind === 'stand' || o.kind === 'windmill' || o.kind === 'lamp') addTall(o.x, o.y, propSize(o), draw);
+    else add(o.x, o.y, propSize(o), draw);
+  }
   track.islands.forEach((island, i) => {
-    cones(track, island, freeSide(track, i, tick), (x, y) => add(x, y, 6, () => cone(ctx, v, x, y, p)));
+    cones(track, island, freeSide(track, i, tick), (x, y) => add(x, y, 6, (c) => cone(c, v, x, y, p)));
     const { x, y } = signSpot(track, island.sign);
-    add(x, y, 20, () => sign(ctx, v, x, y, signShows(track, i, tick), p));
+    add(x, y, 20, (c) => sign(c, v, x, y, signShows(track, i, tick), p));
     const works = worksSigns(track, i)[freeSide(track, i, tick) !== island.side ? 0 : 1];
-    add(works.x, works.y, 20, () => worksSign(ctx, v, works.x, works.y, p));
+    add(works.x, works.y, 20, (c) => worksSign(c, v, works.x, works.y, p));
   });
   // машина встаёт в очередь ближним к камере углом, а не серединой: иначе у длинного автобуса кусок дороги
   // на «Горках» под кормой или бордюр рядом с ней оказались бы «ближе» и легли бы поверх
@@ -417,7 +460,7 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   };
   for (const o of scene.traffic ?? []) {
     const before = items.length;
-    add(o.x, o.y, VEHICLES[o.kind].length * 0.7, () => vehicle(ctx, v, o, p));
+    add(o.x, o.y, VEHICLES[o.kind].length * 0.7, (c) => vehicle(c, v, o, p));
     if (items.length > before) byNearCorner(o.poly);
   }
   // соперник между камерой и своей машиной (в гонке машины едут сквозь друг друга) — прозрачный и без подписи:
@@ -427,12 +470,13 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
     if (!rival) continue;
     const near = toCamera(v, rival.car.x, rival.car.y, 0).f < meF;
     const look = near ? { ...rival, alpha: (rival.alpha ?? 1) * 0.35, label: null } : rival;
-    add(rival.car.x, rival.car.y, 30, () => carShape(ctx, v, look, p, dpr));
+    add(rival.car.x, rival.car.y, 30, (c) => carShape(c, v, look, p, dpr));
   }
   items.sort((a, b) => b.f - a.f);
   for (const item of items) {
-    ctx.globalAlpha = fade(v, item.f / item.haze);
-    item.draw();
+    const alpha = fade(v, item.f / item.haze), see = item.near === undefined ? 1 : seeThrough(item.near);
+    if (see < 1) ghost(ctx, alpha * see, item.draw);
+    else { ctx.globalAlpha = alpha; item.draw(ctx); }
   }
   ctx.globalAlpha = 1;
   if (hilly) decals();

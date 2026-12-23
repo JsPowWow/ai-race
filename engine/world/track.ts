@@ -47,7 +47,7 @@ export type Track = Road & {
 const branchAt = (track: Track, k: number): Branch => track.roads[k] as Branch; // roads[0] — само кольцо, дальше — только вторые пути
 
 export const LANES = 3;          // сколько полос
-export const LANE_WIDTH = 56;    // ширина полосы, px (машина — 24 px)
+export const LANE_WIDTH = 64;    // ширина полосы, px: машина — 24 px, автобус — 27, обгонять есть где
 export const TRACK_WIDTH = LANES * LANE_WIDTH;
 export const LAPS = 3;           // сколько кругов в заезде
 const SPACING = 14;          // шаг между точками центральной линии, px

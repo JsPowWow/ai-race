@@ -27,8 +27,12 @@ const RECIPES = [
   {
     name: 'Торетто', color: '#1c7ed6', body: 'sport', think: 'smooth',
     sensors: { count: 7, spread: 120, length: 180 }, hidden: [8],
-    generations: 80, population: 60, rate: 0.1, fitness: bySpeed,
-    tracksFor: (g) => [training('snake', 'same'), training('hairpin', 'same'), random(`bot-t-${g}`, 'same'), random(`bot-t2-${g}`)],
+    generations: 120, population: 60, rate: 0.1, fitness: bySpeed,
+    // сначала попутные, потом и встречные на половине трасс: только с попутными он не доезжал гонку со встречными
+    tracksFor: (g) => {
+      const traffic = g < 40 ? 'same' : 'all';
+      return [training('snake', 'same'), training('hairpin', traffic), random(`bot-t-${g}`, 'same'), random(`bot-t2-${g}`, traffic)];
+    },
   },
   {
     name: 'Бабушка', color: '#2f9e44', body: 'minivan', think: 'smooth',

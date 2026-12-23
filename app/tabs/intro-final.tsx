@@ -36,15 +36,18 @@ const B = ['fox', 'coder', 'cat', 'driver', 'bot', 'moose', 'panda', 'wolf', 'du
 
 type Racer = { nick: string; color: string; brain: Brain; sensors: ReturnType<typeof parseCarFile>['sensors']; think: (typeof thinkVariants)[keyof typeof thinkVariants]['think'] };
 
+// Дедушка учился на одной трассе — на секретной он сходит на старте, и треть поля стояла бы у черты
+const FIELD = BOTS.filter((bot) => bot.name !== 'Дедушка');
+
 /** Участники: бот игры, а веса чуть встряхнуты — как у игроков, которые учили каждый по-своему */
 function makeRacers(): Racer[] {
   const rnd = mulberry32(hashString(SEED));
   const pick = <T,>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)];
   const used = new Set<string>();
   return Array.from({ length: RACERS }, (_, i) => {
-    const bot = parseCarFile(BOTS[i % BOTS.length]);
-    const rate = 0.02 + rnd() * 0.25;
-    const shake = (w: number) => (rnd() < rate ? w + (rnd() - 0.5) * 0.8 : w);
+    const bot = parseCarFile(FIELD[i % FIELD.length]);
+    const rate = 0.02 + rnd() * 0.12;
+    const shake = (w: number) => (rnd() < rate ? w + (rnd() - 0.5) * 0.4 : w);
     const brain = cloneBrain(bot.brain);
     for (const layer of brain.layers) {
       layer.weights = layer.weights.map((row) => row.map(shake));

@@ -150,7 +150,7 @@ test('декора в меру: лес вокруг, но не стена', () =
 });
 
 test('лес у стенда повторяется без шва: на стыке деревья не налезают, к дороге не подходят', () => {
-  const period = 2400, width = 168;
+  const period = 2400, width = 192;
   const { trees, houses } = stripScenery(period, width);
   assert.deepEqual(stripScenery(period, width).trees, trees, 'каждый раз тот же лес');
   const all = [...trees.map((t) => ({ ...t, k: 0.85 })), ...houses.map((h) => ({ x: h.x, y: h.y, r: houseRadius(h), k: 1 }))];
