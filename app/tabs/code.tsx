@@ -7,7 +7,8 @@ import { withOwner } from '@reely/signals';
 import { FILES, live, evalAvailable, getSource, originalSource, applySource, resetSource, isEdited, errorLine, beginCodeStartup, endCodeStartup } from '../student-code.ts';
 import { runTests } from '../tests.ts';
 import type { TestResult, TestStatus } from '../tests.ts';
-import { emit } from '../state.ts';
+import { emit, state } from '../state.ts';
+import { reportGoal } from '../goals.ts';
 import { element } from '../dom.ts';
 import { indentEdit } from '../indent.ts';
 import { messageOf } from '@reely/basics';
@@ -53,6 +54,28 @@ const hasChanges = () => !!checks.value[file.value.id]?.edited || text.value !==
 /** Проверить все файлы заново (при запуске и после каждой правки) */
 export function runAllTests(): void {
   checks.value = Object.fromEntries(FILES.map((f) => [f.id, { results: runTests(f.id, live[f.id as keyof typeof live]), edited: isEdited(f.id) }]));
+  reportCodeGoal();
+}
+
+// ── цель урока 3: рой учится по твоему коду ──
+
+/**
+ * Три условия цели: fitness.js штрафует за вилянье (совет проверки стал OK), в «Рецепте роя» отмечен «Мой вариант»
+ * и выбран «Мой код». Рецепт меняют на «Учится само» — поэтому пересчитываем и при входе на вкладку
+ */
+function reportCodeGoal(): void {
+  const wiggle = resultsOf('fitness').find((r) => r.name === 'Не хвалит за вилянье')?.status === 'pass';
+  const parts = [
+    { ok: wiggle, todo: 'штраф за вилянье в fitness.js' },
+    { ok: state.train.ownFitness, todo: '«Мой вариант» в «Рецепте роя»' },
+    { ok: state.train.mutation === 'own', todo: '«Мой код» в «Как меняем детей»' },
+  ];
+  const left = parts.filter((p) => !p.ok).map((p) => p.todo);
+  reportGoal('code', {
+    share: (parts.length - left.length) / parts.length,
+    text: left.length ? `Осталось: ${left.join(', ')}` : 'Цель достигнута: рой учится по твоему коду — засечка на «Как растёт рой» покажет, с какого поколения',
+    reached: !left.length,
+  });
 }
 
 // ── редактор ──
@@ -302,6 +325,7 @@ mount(element('#codePanel'), () => (
 
 export const codeTab = {
   enter() {
+    reportCodeGoal(); // рецепт роя могли поменять на «Учится само»
     // вернулись на вкладку — всё как было: неприменённые правки, курсор, прокрутка. Заново — только если файл поменялся без нас
     const { id } = file.value;
     if (editor.value !== (drafts.get(id) ?? getSource(id))) openFile(file.value);

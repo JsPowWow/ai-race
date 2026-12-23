@@ -683,6 +683,8 @@ test('«Код»: правки не теряются при смене вкла�
   await page.waitForFunction(() => document.body.dataset.tab === 'code');
   const source = await page.inputValue('#codeEditor');
   assert.equal(await page.isDisabled('#codeReset'), true, 'файл исходный — возвращать нечего');
+  // цель урока 3: что осталось, чтобы рой учился по твоему коду
+  assert.match(await page.textContent('#lesson .goal-meter'), /Осталось: штраф за вилянье в fitness\.js, «Мой вариант».*«Мой код»/);
 
   // неприменённая правка переживает уход на другую вкладку и другой файл
   await page.fill('#codeEditor', `${source}\n// моя правка`);
