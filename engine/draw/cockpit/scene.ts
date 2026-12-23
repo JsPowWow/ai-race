@@ -806,7 +806,15 @@ function drawFlatProp(ctx: Ctx, v: View, o: Prop, p: Palette): void {
     face(ctx, v, flat(ring(o.rx, o.ry, o.angle), 0.1), p.water);
   } else if (o.kind === 'bed') {
     face(ctx, v, flat(ring(o.r, o.r, 0)), p.soil);
-  } else face(ctx, v, flat(rect(o, -o.w / 2, o.w / 2, -o.d / 2, o.d / 2)), p.pad);
+  } else {
+    const w = o.w / 2, d = o.d / 2;
+    face(ctx, v, flat(rect(o, -w, w, -d, d)), p.pad);
+    // разметка стоянки, как сверху: белые черты между машинками
+    for (let k = 0; k <= o.cars.length; k++) {
+      const u = (k - o.cars.length / 2) * 20;
+      face(ctx, v, flat(rect(o, u - 0.6, u + 0.6, d - 32, d - 3), 0.1), p.marking);
+    }
+  }
 }
 
 /** Всё высокое хозяйство трассы — простыми брусками и картонками */
@@ -825,18 +833,36 @@ function drawProp(ctx: Ctx, v: View, o: Prop, p: Palette, tick: number): void {
     case 'paddock': {
       const crowd = [p.crowd1, p.crowd2, p.crowd3, p.crowd4];
       for (const c of o.cars) {
-        const base = rect(c, -9, 9, -5, 5);
-        block(ctx, v, base, 0, 6, crowd[c.c] ?? p.house, crowd[c.c] ?? p.house);
+        const color = crowd[c.c] ?? p.house; // как сверху: кузов и кабина с тёмным стеклом
+        block(ctx, v, rect(c, -10, 10, -5.5, 5.5), 0, 6, color, color);
+        block(ctx, v, rect(c, -6, 3, -4.5, 4.5), 6, 9.5, p.roof2, color);
       }
       return;
     }
     case 'tires': {
-      const b = billboard(v, o.x, o.y, 0), t = billboard(v, o.x, o.y, o.rings * 3.4);
+      // стопка шин — цилиндр, как сверху: бока одним контуром, стыки шин — дужками, сверху кольцо с дыркой
+      const ring = (z: number): { x: number; y: number; rx: number; ry: number } | null => {
+        const c = billboard(v, o.x, o.y, z), far = project(v, o.x + v.cos * o.r, o.y + v.sin * o.r, z);
+        return c && { x: c.x, y: c.y, rx: o.r * c.k, ry: far ? Math.max(0.5, c.y - far.y) : o.r * c.k * 0.3 };
+      };
+      const b = ring(0), t = ring(o.rings * 3.4);
       if (!b || !t) return;
       ctx.fillStyle = p.tire;
-      ctx.beginPath(); ctx.roundRect(b.x - o.r * b.k, t.y - o.r * 0.4 * b.k, o.r * 2 * b.k, b.y - t.y + o.r * 0.4 * b.k, o.r * 0.4 * b.k); ctx.fill();
-      ctx.strokeStyle = 'rgb(255 255 255 / 0.12)'; ctx.lineWidth = Math.max(1, 0.6 * b.k);
-      for (let k = 1; k < o.rings; k++) { const y = b.y - (b.y - t.y) * (k / o.rings); ctx.beginPath(); ctx.moveTo(b.x - o.r * b.k, y); ctx.lineTo(b.x + o.r * b.k, y); ctx.stroke(); }
+      ctx.beginPath();
+      ctx.moveTo(t.x - t.rx, t.y); ctx.lineTo(b.x - b.rx, b.y);
+      ctx.ellipse(b.x, b.y, b.rx, b.ry, 0, Math.PI, 0, true); // низ — нижняя дуга, она ближе к камере
+      ctx.lineTo(t.x + t.rx, t.y); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgb(255 255 255 / 0.14)'; ctx.lineWidth = Math.max(1, (0.6 * b.rx) / o.r);
+      ctx.beginPath();
+      for (let k = 1; k < o.rings; k++) {
+        const q = ring(k * 3.4);
+        if (q) { ctx.moveTo(q.x + q.rx, q.y); ctx.ellipse(q.x, q.y, q.rx, q.ry, 0, 0, Math.PI); }
+      }
+      ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(t.x, t.y, t.rx, t.ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgb(255 255 255 / 0.1)'; ctx.fill(); // верх к свету
+      ctx.fillStyle = 'rgb(0 0 0 / 0.55)';
+      ctx.beginPath(); ctx.ellipse(t.x, t.y, t.rx * 0.45, t.ry * 0.45, 0, 0, Math.PI * 2); ctx.fill();
       return;
     }
     case 'chevron': board(ctx, v, o, SIZE.chevron.w, 6, 18, p.kerb2, () => {
