@@ -28,7 +28,7 @@ type Flat = { pts: Point[]; x: number; y: number; dark?: boolean };
 /** Блок бордюра: отрезок a–b по краю дороги, красный или белый; end — блок с краю бордюра, у него виден торец */
 type Kerb = { a: Point; b: Point; red: boolean; end: { a: boolean; b: boolean } };
 /** Несколько блоков бордюра подряд: рисуются одним куском — несколько заливок вместо сотни */
-type KerbRun = { blocks: Kerb[]; x: number; y: number; reach: number };
+type KerbRun = { blocks: Kerb[]; x: number; y: number; reach: number; pieces: KerbRun[] };
 /** Что рисовать по глубине: f — расстояние вперёд от камеры, haze — во сколько раз тоньше для него туман */
 type Item = { f: number; haze: number; draw: () => void };
 
@@ -38,7 +38,7 @@ export type CockpitCar = { car: CarView; color: string; body?: BodyKind | null; 
 export type CockpitScene = { me: CockpitCar; ghost?: CockpitCar | null; others?: readonly CockpitCar[]; traffic?: TrafficSpot[] | null; tick?: number; dpr?: number };
 
 const KERB = { h: 6, w: 7, dash: 16 }; // бордюр: высота, ширина, длина блока — как в виде сверху
-const DASH = 20, GAP = 28, LINE = 2.6, EDGE_INSET = 12; // пунктир и сплошная — как в render.ts
+const DASH = 20, GAP = 28, LINE = 2.6, EDGE_INSET = 8; // пунктир и сплошная — как в render.ts
 const CAR_H = { floor: 2, label: 27 }; // днище машин потока над асфальтом; подпись призрака — над крышей
 const LIGHT = { x: -0.55, y: -0.83 }; // свет сверху слева, как у теней трассы
 
@@ -127,10 +127,12 @@ function groundOf(track: Track): Ground {
 }
 const kerbOf = (a: Point, b: Point, red: boolean): Kerb => ({ a, b, red, end: { a: false, b: false } });
 
-function runOf(blocks: Kerb[]): KerbRun {
+/** Кусок бордюра; pieces — он же поблочно: рядом с машиной каждый блок спорит по глубине сам за себя */
+function runOf(blocks: Kerb[], whole = true): KerbRun {
   const first = blocks[0].a, last = blocks[blocks.length - 1].b;
   const x = (first.x + last.x) / 2, y = (first.y + last.y) / 2;
-  return { blocks, x, y, reach: Math.hypot(last.x - first.x, last.y - first.y) / 2 + 10 };
+  const pieces = whole && blocks.length > 1 ? blocks.map((k) => runOf([k], false)) : [];
+  return { blocks, x, y, reach: Math.hypot(last.x - first.x, last.y - first.y) / 2 + 10, pieces };
 }
 
 // ── рисование ──
@@ -380,7 +382,16 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
       items.push({ f, haze: 1, draw: () => roadSlice(ctx, v, track, slice, p) });
     }
   }
-  for (const run of g.kerbs) add(run.x, run.y, run.reach, () => kerbs(ctx, v, run, p));
+  // кусок бордюра встаёт в очередь по своей середине: машина у его дальнего конца оказалась бы под ним
+  // (на входе в поворот бордюр «наезжал» на машину) — рядом с машинами он встаёт поблочно
+  const movers = [
+    ...(scene.traffic ?? []).map((o) => ({ x: o.x, y: o.y, r: VEHICLES[o.kind].length / 2 })),
+    ...[scene.ghost, ...(scene.others ?? [])].flatMap((c) => (c ? [{ x: c.car.x, y: c.car.y, r: CAR.length / 2 }] : [])),
+  ];
+  for (const run of g.kerbs) {
+    const crowded = movers.some((m) => Math.abs(m.x - run.x) < run.reach + m.r + 20 && Math.hypot(m.x - run.x, m.y - run.y) < run.reach + m.r + 20);
+    for (const piece of crowded && run.pieces.length ? run.pieces : [run]) add(piece.x, piece.y, piece.reach, () => kerbs(ctx, v, piece, p));
+  }
   for (const t of trees) add(t.x, t.y, t.r * 2, () => tree(ctx, v, t, p));
   for (const t of bushes) add(t.x, t.y, t.r, () => tree(ctx, v, t, p));
   // многоэтажки видно из-за тумана: окраина на горизонте. По глубине дом стоит ближней к камере точкой —
@@ -397,7 +408,18 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
     const works = worksSigns(track, i)[freeSide(track, i, tick) !== island.side ? 0 : 1];
     add(works.x, works.y, 20, () => worksSign(ctx, v, works.x, works.y, p));
   });
-  for (const o of scene.traffic ?? []) add(o.x, o.y, VEHICLES[o.kind].length * 0.7, () => vehicle(ctx, v, o, p));
+  // машина встаёт в очередь ближним к камере углом, а не серединой: иначе у длинного автобуса кусок дороги
+  // на «Горках» под кормой или бордюр рядом с ней оказались бы «ближе» и легли бы поверх
+  const byNearCorner = (poly: number[]): void => {
+    const item = items.at(-1);
+    if (!item) return;
+    for (let i = 0; i < poly.length; i += 2) item.f = Math.min(item.f, Math.max(v.near, toCamera(v, poly[i], poly[i + 1], 0).f));
+  };
+  for (const o of scene.traffic ?? []) {
+    const before = items.length;
+    add(o.x, o.y, VEHICLES[o.kind].length * 0.7, () => vehicle(ctx, v, o, p));
+    if (items.length > before) byNearCorner(o.poly);
+  }
   // соперник между камерой и своей машиной (в гонке машины едут сквозь друг друга) — прозрачный и без подписи:
   // иначе он закрыл бы свою машину, а его подпись улетела бы вверх кадра
   const meF = toCamera(v, scene.me.car.x, scene.me.car.y, 0).f;

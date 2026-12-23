@@ -389,6 +389,8 @@ function place(track: Track): Scenery {
       if (Math.abs(Math.cos(at.angle)) < 0.7) break;
       const first = ad(ADS);
       const live = ads() < 0.55 ? { ads: [first, ad(ADS), ad(ADS)], phase: Math.floor(ads() * AD_CYCLE) } : undefined;
+      // щит за щитом — один закроет другой (и сверху, и из машины): рядом встают только соседи по ряду
+      if (props.some((o) => o.kind === 'billboard' && Math.hypot(o.x - at.x, o.y - at.y) < (SIZE.boards[o.size].w + w) / 2 + 4)) break;
       if (!put({ kind: 'billboard', x: at.x, y: at.y, angle: Math.cos(at.angle) < 0 ? at.angle + Math.PI : at.angle, ad: first, size, ...(live && { live }) })) break; // надпись читается слева направо
       n++;
     }
@@ -529,6 +531,12 @@ function place(track: Track): Scenery {
   grow(rand3, trees, houses, room);
   // живой щит сверху рисуется поверх готовой картинки — если перед ним что-то стоит, оно бы оказалось под щитом
   for (const o of props) if (o.kind === 'billboard' && o.live && covered(o, trees, bushes, houses, props)) delete o.live;
+  // хоть один живой щит на круге — их ждут: первый открытый оживает, если жребий не оживил ни одного
+  const boardsHere = props.filter((o) => o.kind === 'billboard');
+  if (!boardsHere.some((o) => o.live)) {
+    const open = boardsHere.find((o) => !covered(o, trees, bushes, houses, props));
+    if (open) open.live = { ads: [open.ad, ad(ADS.filter((a) => a !== open.ad)), ad(ADS.filter((a) => a !== open.ad))], phase: Math.floor(ads() * AD_CYCLE) };
+  }
   return { trees, houses, bushes, props };
 
   function addTree(tree: Tree): void {

@@ -102,7 +102,7 @@ function polyPath(ctx: Ctx, pts: Point[]): void {
 }
 
 /** Сплошные линии края: чуть внутри от обочины, как на настоящей дороге */
-const EDGE_INSET = 12;
+const EDGE_INSET = 8; // ближе к бордюру — крайней полосе просторнее (машина потока не жмётся к линии)
 const edgeLines = new WeakMap<Road, Point[][]>();
 function edgesOf(road: Road, width: number): Point[][] {
   let edges = edgeLines.get(road);
