@@ -13,7 +13,7 @@ import { getPalette, UI_FONT, type Camera, type Palette } from './render.ts';
 
 type Ctx = CanvasRenderingContext2D;
 /** Что нужно, чтобы нарисовать машину: где она и (если есть) что делает. Подходит и Car, и запись заезда */
-export type CarView = Pick<Car, 'x' | 'y' | 'angle'> & Partial<Pick<Car, 'status' | 'done' | 'controls' | 'steer' | 'speed' | 'rayT' | 'sensors' | 'roll' | 'ticks'>>;
+export type CarView = Pick<Car, 'x' | 'y' | 'angle'> & Partial<Pick<Car, 'status' | 'done' | 'controls' | 'steer' | 'speed' | 'rayT' | 'sensors' | 'roll' | 'ticks' | 'air'>>;
 /** Машина в стае финала: только место, цвет и прозрачность */
 export type PackCar = { x: number; y: number; angle: number; color: string; alpha?: number };
 

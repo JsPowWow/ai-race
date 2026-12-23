@@ -3,6 +3,7 @@
 // Расставляется из seed трассы: у всех игроков на одной трассе один и тот же лес.
 import { hashString, mulberry32, type Random } from '../core/utils.ts';
 import { worksSigns, type Track, type Point, type Road } from './track.ts';
+import { onBank } from './hills.ts';
 import { local, RISE } from '../core/tilt.ts';
 
 /** Дерево: ёлка (ярусы конусов), круглое (пышная крона) или низкий куст. r — радиус кроны, h — высота до макушки, px */
@@ -293,6 +294,7 @@ function place(track: Track): Scenery {
     roadDistance(lines, x, y, edge + r + CELL) >= edge + r &&
     signs.every((s) => Math.hypot(s.x - x, s.y - y) >= SIGN_CLEAR + r) &&
     works.every((s) => Math.hypot(s.x - x, s.y - y) >= WORKS_CLEAR + r) &&
+    !onBank(track, x, y, r) && // на «Горках» откосы насыпей — чистая трава
     isFree(taken, x, y, r);
   /** Поставить предмет, если всё его место свободно */
   const put = (o: Prop): boolean => {

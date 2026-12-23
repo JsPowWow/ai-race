@@ -19,7 +19,7 @@ function lensView(turn: number, width: number, height: number): View {
   const carY = height * 0.6;
   return {
     x, y, angle: turn, z: LENS.height, cos: Math.cos(turn), sin: Math.sin(turn),
-    focal, cx: width / 2, horizon: carY - (LENS.height / LENS.distance) * focal, near: 4, range: 1000,
+    focal, cx: width / 2, horizon: carY - (LENS.height / LENS.distance) * focal, near: 4, range: 1000, ground: null,
   };
 }
 

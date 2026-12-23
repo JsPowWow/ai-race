@@ -5,6 +5,8 @@ import { drawSkids } from './skids-draw.ts';
 import { pasteGround, type View } from './track-cache.ts';
 import { TILT, RISE, lift } from '../core/tilt.ts';
 import { mulberry32 } from '../core/utils.ts';
+import { tint } from '../core/paint.ts';
+import { banksOfTrack } from './cockpit/banks.ts';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -21,7 +23,7 @@ export function cssColor(name: string): string {
 }
 
 /** Цвета холста — из CSS-переменных, для текущей темы */
-export type Palette = Record<'board' | 'road' | 'roadEdge' | 'skid' | 'marking' | 'kerb' | 'kerb2' | 'sign' | 'signOff' | 'slow' | 'checkLight' | 'checkDark' | 'you' | 'ray' | 'rayHit' | 'traffic' | 'trafficOncoming' | 'trafficEdge' | 'crashed' | 'tree' | 'tree2' | 'house' | 'roof' | 'roof2' | 'panel' | 'window' | 'sky' | 'sky2' | 'skyGlow' | 'vignette' | 'headlight' | 'brakeGlow' | 'spark', string> & DecorPalette;
+export type Palette = Record<'board' | 'road' | 'roadEdge' | 'skid' | 'marking' | 'kerb' | 'kerb2' | 'sign' | 'signOff' | 'slow' | 'checkLight' | 'checkDark' | 'you' | 'ray' | 'rayHit' | 'traffic' | 'trafficOncoming' | 'trafficEdge' | 'crashed' | 'tree' | 'tree2' | 'house' | 'roof' | 'roof2' | 'panel' | 'window' | 'sky' | 'sky2' | 'skyGlow' | 'vignette' | 'headlight' | 'brakeGlow' | 'spark' | 'bank', string> & DecorPalette;
 /** Цвета остального декора: паддок, трибуны, зрители и цветы, шины, щиты, вода, кусты, фонари */
 type DecorPalette = Record<'pad' | 'stand' | 'crowd1' | 'crowd2' | 'crowd3' | 'crowd4' | 'tire' | 'bill' | 'billInk' | 'lightOff' | 'water' | 'waterEdge' | 'bush' | 'soil' | 'lamp' | 'treeWarm' | 'treeCool', string>;
 
@@ -34,7 +36,7 @@ export function readPalette(): Palette {
     kerb: v('--kerb'), kerb2: v('--kerb-2'), sign: v('--sign'), signOff: v('--sign-off'), slow: v('--slow'), checkLight: v('--check-light'), checkDark: v('--check-dark'),
     you: v('--you'), ray: v('--ray'), rayHit: v('--ray-hit'),
     traffic: v('--traffic'), trafficOncoming: v('--traffic-oncoming'), trafficEdge: v('--traffic-edge'), crashed: v('--crashed'),
-    tree: v('--tree'), tree2: v('--tree-2'), house: v('--house'), roof: v('--roof'), roof2: v('--roof-2'), panel: v('--panel'), window: v('--window'), sky: v('--sky'), sky2: v('--sky-2'), skyGlow: v('--sky-glow'), vignette: v('--vignette'), headlight: v('--headlight'), brakeGlow: v('--brake-glow'), spark: v('--spark'),
+    tree: v('--tree'), tree2: v('--tree-2'), house: v('--house'), roof: v('--roof'), roof2: v('--roof-2'), panel: v('--panel'), window: v('--window'), sky: v('--sky'), sky2: v('--sky-2'), skyGlow: v('--sky-glow'), vignette: v('--vignette'), headlight: v('--headlight'), brakeGlow: v('--brake-glow'), spark: v('--spark'), bank: v('--bank'),
     pad: v('--pad'), stand: v('--stand'), crowd1: v('--crowd-1'), crowd2: v('--crowd-2'), crowd3: v('--crowd-3'), crowd4: v('--crowd-4'), tire: v('--tire'), bill: v('--bill'), billInk: v('--bill-ink'),
     lightOff: v('--light-off'), water: v('--water'), waterEdge: v('--water-edge'), bush: v('--bush'), soil: v('--soil'), lamp: v('--lamp'), treeWarm: v('--tree-warm'), treeCool: v('--tree-cool'),
   };
@@ -147,9 +149,24 @@ export function drawTrack(ctx: Ctx, track: Track, cam: Camera, tick = 0): void {
 }
 
 /** Всё, что от тика не зависит: асфальт, разметка, бордюры, декор. tick = null — декор без лопастей ветряков */
+/** «Горки» сверху: травяные откосы насыпей по бокам дороги — к свету светлее, от света темнее */
+function drawBanks(ctx: Ctx, track: Track, p: Palette): void {
+  const paths = new Map<string, Path2D>();
+  for (const band of banksOfTrack(track)) {
+    const color = tint(p.bank, band.dark, band.shine) ?? p.bank;
+    let path = paths.get(color);
+    if (!path) paths.set(color, (path = new Path2D()));
+    path.moveTo(band.pts[0].x, band.pts[0].y);
+    for (const q of band.pts) path.lineTo(q.x, q.y);
+    path.closePath();
+  }
+  for (const [color, path] of paths) { ctx.fillStyle = color; ctx.fill(path); }
+}
+
 function drawGround(ctx: Ctx, track: Track, cam: View, p: Palette, tick: number | null): void {
   const px = 1 / cam.scale;
   const roads = track.roads;
+  if (track.hills) drawBanks(ctx, track, p);
   // тень: трасса лежит на столе
   ctx.save();
   ctx.translate(0, 5);

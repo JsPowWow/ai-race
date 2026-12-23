@@ -2,7 +2,8 @@
 // Сначала всё плоское (асфальт одним путём — без швов между кусками, разметка, черта), потом туман у горизонта,
 // потом всё, у чего есть высота (бордюры, лес, дома, машины), — от дальнего к ближнему, как художник. Последними — лучи и своя машина.
 // Камера и проекция — engine/draw/cockpit/camera.ts. Что не видно (позади, дальше тумана, сбоку от обзора), не рисуем вовсе.
-import { clipNear, project, toCamera, type View, type ScreenPoint } from './camera.ts';
+import { clipNear, project, toCamera, CHASE, type View, type ScreenPoint } from './camera.ts';
+import { slicesOf, type Slice } from './banks.ts';
 import { getPalette, signFace, worksFace, UI_FONT, type Palette } from '../render.ts';
 import type { CarView } from '../car-draw.ts';
 import { pointAt, freeSide, signShows, worksSigns, type Track, type Branch, type Point, type RoadPoint, type Island } from '../../world/track.ts';
@@ -314,7 +315,7 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   const W = ctx.canvas.width, H = ctx.canvas.height, tick = scene.tick ?? 0, dpr = scene.dpr ?? 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // фон фотостудии: стол уходит вдаль и сливается со стеной — игрушка на столе, а не небо над полем
-  const y = (d: number): number => v.horizon + (v.z / d) * v.focal; // где на экране земля на расстоянии d
+  const y = (d: number): number => v.horizon + (CHASE.height / d) * v.focal; // где на экране земля на расстоянии d
   const air = airOf(p, v.horizon, y(v.range * 0.85), y(v.range * 0.45));
   if (air) ctx.drawImage(air.sky, 0, 0, 1, air.sky.height, 0, 0, W, v.horizon + 1);
   softbox(ctx, W, v.horizon, p.skyGlow);
@@ -324,36 +325,44 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   const { trees, houses, bushes, props } = sceneryOf(track);
   // плоское: пруды, площадки, клумбы — под дорогой их не бывает, порядок между ними не важен
   for (const o of props) drawFlatProp(ctx, v, o, p);
-  fillRibbons(ctx, v, g.road, p.road, 0, 40);
-  skidLevels(track).forEach((pieces, k) => { // следы шин — как сверху: под разметкой
-    ctx.globalAlpha = (k + 1) / LEVELS;
-    fillFlats(ctx, v, pieces, p.skid, 0, 10);
-  });
-  ctx.globalAlpha = 1;
-  track.islands.forEach((island, i) => zone(ctx, v, track, island, freeSide(track, i, tick), p));
-  fillFlats(ctx, v, g.marks, p.marking, 0.2);
-  fillRibbons(ctx, v, g.edges, p.marking, 0.2);
-  fillFlats(ctx, v, g.checker.filter((c) => !c.dark), p.checkLight, 0.3);
-  fillFlats(ctx, v, g.checker.filter((c) => c.dark), p.checkDark, 0.3);
+  // на горках дорога не плоская: её куски идут в общий список по глубине (вершина закрывает то, что за ней)
+  const hilly = !!track.hills;
+  if (!hilly) {
+    fillRibbons(ctx, v, g.road, p.road, 0, 40);
+    skidLevels(track).forEach((pieces, k) => { // следы шин — как сверху: под разметкой
+      ctx.globalAlpha = (k + 1) / LEVELS;
+      fillFlats(ctx, v, pieces, p.skid, 0, 10);
+    });
+    ctx.globalAlpha = 1;
+    track.islands.forEach((island, i) => zone(ctx, v, track, island, freeSide(track, i, tick), p));
+    fillFlats(ctx, v, g.marks, p.marking, 0.2);
+    fillRibbons(ctx, v, g.edges, p.marking, 0.2);
+    fillFlats(ctx, v, g.checker.filter((c) => !c.dark), p.checkLight, 0.3);
+    fillFlats(ctx, v, g.checker.filter((c) => c.dark), p.checkDark, 0.3);
+  }
   // туман у горизонта: дальняя дорога растворяется в столе
   if (air) ctx.drawImage(air.fog, 0, 0, 1, air.fog.height, 0, v.horizon - 1, W, air.fog.height);
-  // следы шин своей машины в заносе — на асфальте, под всем высоким
+  // следы шин своей машины, свет фар и стоп-сигналов — на асфальте. На ровной трассе — под всем высоким,
+  // на горках — после кусков дороги (иначе асфальт лёг бы поверх)
   const toView: ToCanvas = (x, y, z) => { const q = project(v, x, y, z); return q && { x: q.x, y: q.y, k: v.focal / q.f }; };
   const trail = marksOf(scene.me.car);
-  paintTreads(ctx, trail, toView, p.skid);
-  // ночью у машин горят фары: пятна света на асфальте — до всего высокого, чтобы лечь под машины
-  if (lightsOn(p.headlight)) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const o of scene.traffic ?? []) headBeam(ctx, v, o, VEHICLES[o.kind], p.headlight);
-    for (const c of [scene.me, ...(scene.others ?? [])]) if (!c.car.done) headBeam(ctx, v, c.car, CAR, p.headlight);
-    ctx.restore();
-  }
-  // стоп-сигналы: тормозит машина впереди — позади неё красное пятно (днём тоже), ночью задние фонари тлеют у всех.
-  // У своей нет: она у самой камеры, пятно ушло бы за кадр клином — свой тормоз видно по фонарям на корме
-  const night = lightsOn(p.headlight);
-  if (night) for (const o of scene.traffic ?? []) tailPool(ctx, v, o, VEHICLES[o.kind], p, night);
-  for (const c of [scene.ghost, ...(scene.others ?? [])]) if (c && (c.alpha ?? 1) > 0.5) tailPool(ctx, v, c.car, CAR, p, night);
+  const decals = (): void => {
+    paintTreads(ctx, trail, toView, p.skid);
+    // ночью у машин горят фары: пятна света на асфальте — до всего высокого, чтобы лечь под машины
+    if (lightsOn(p.headlight)) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const o of scene.traffic ?? []) headBeam(ctx, v, o, VEHICLES[o.kind], p.headlight);
+      for (const c of [scene.me, ...(scene.others ?? [])]) if (!c.car.done) headBeam(ctx, v, c.car, CAR, p.headlight);
+      ctx.restore();
+    }
+    // стоп-сигналы: тормозит машина впереди — позади неё красное пятно (днём тоже), ночью задние фонари тлеют у всех.
+    // У своей нет: она у самой камеры, пятно ушло бы за кадр клином — свой тормоз видно по фонарям на корме
+    const night = lightsOn(p.headlight);
+    if (night) for (const o of scene.traffic ?? []) tailPool(ctx, v, o, VEHICLES[o.kind], p, night);
+    for (const c of [scene.ghost, ...(scene.others ?? [])]) if (c && (c.alpha ?? 1) > 0.5) tailPool(ctx, v, c.car, CAR, p, night);
+  };
+  if (!hilly) decals();
 
   // всё, у чего есть высота, — по глубине
   const items: Item[] = [];
@@ -361,6 +370,16 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
     const f = visible(v, x, y, pad, haze);
     if (f !== null) items.push({ f, haze, draw });
   };
+  if (hilly) {
+    const skids = skidLevels(track);
+    for (const slice of slicesOf(track, { marks: g.marks, checker: g.checker, skids })) {
+      if (visible(v, slice.x, slice.y, slice.reach) === null) continue;
+      // кусок — раньше всего, что на нём стоит: по дальнему краю и ещё на бордюр дальше
+      const a = track.center[slice.from], b = track.center[slice.to];
+      const f = Math.max(toCamera(v, a.x, a.y, 0).f, toCamera(v, b.x, b.y, 0).f) + KERB.dash;
+      items.push({ f, haze: 1, draw: () => roadSlice(ctx, v, track, slice, p) });
+    }
+  }
   for (const run of g.kerbs) add(run.x, run.y, run.reach, () => kerbs(ctx, v, run, p));
   for (const t of trees) add(t.x, t.y, t.r * 2, () => tree(ctx, v, t, p));
   for (const t of bushes) add(t.x, t.y, t.r, () => tree(ctx, v, t, p));
@@ -394,10 +413,48 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
     item.draw();
   }
   ctx.globalAlpha = 1;
+  if (hilly) decals();
   beams(ctx, v, scene.me.car, p, dpr);
   carShape(ctx, v, scene.me, p, dpr);
   if (sceneryMoves()) paintSparks(ctx, trail, toView, p.spark);
   vignette(ctx, W, H, p.vignette);
+}
+
+/** Кусок дороги на горках: откосы насыпи, асфальт, следы шин, разметка, сплошные и черта — всё по своей высоте */
+function roadSlice(ctx: Ctx, v: View, track: Track, slice: Slice, p: Palette): void {
+  const { from, to } = slice;
+  const banks = new Map<string, Path2D>();
+  for (const band of slice.banks) {
+    const color = tint(p.bank, band.dark, band.shine) ?? p.bank;
+    let path = banks.get(color);
+    if (!path) banks.set(color, (path = new Path2D()));
+    addPoly(path, clipNear(v, flat(band.pts)));
+  }
+  for (const [color, path] of banks) { ctx.fillStyle = color; ctx.fill(path); }
+  const ribbon = (a: Point[], b: Point[], z: number, path: Path2D): void => {
+    const pts: P3[] = [];
+    for (let i = from; i <= to; i++) pts.push({ x: a[i].x, y: a[i].y, z });
+    for (let i = to; i >= from; i--) pts.push({ x: b[i].x, y: b[i].y, z });
+    addPoly(path, clipNear(v, pts));
+  };
+  const road = new Path2D();
+  ribbon(track.left, track.right, 0, road);
+  ctx.fillStyle = p.road; ctx.fill(road);
+  const alpha = ctx.globalAlpha;
+  slice.skids.forEach((pieces, k) => {
+    if (!pieces.length) return;
+    ctx.globalAlpha = (alpha * (k + 1)) / LEVELS;
+    fillFlats(ctx, v, pieces, p.skid, 0, 10);
+  });
+  ctx.globalAlpha = alpha;
+  fillFlats(ctx, v, slice.marks, p.marking, 0.2);
+  const edges = new Path2D();
+  for (const e of groundOf(track).edges.slice(0, 2)) ribbon(e.a, e.b, 0.2, edges);
+  ctx.fillStyle = p.marking; ctx.fill(edges);
+  if (slice.checker.length) {
+    fillFlats(ctx, v, slice.checker.filter((c) => !c.dark), p.checkLight, 0.3);
+    fillFlats(ctx, v, slice.checker.filter((c) => c.dark), p.checkDark, 0.3);
+  }
 }
 
 /**

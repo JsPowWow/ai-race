@@ -2,7 +2,8 @@
 import { Camera, fitCanvas, clear, drawTrack, cssColor } from '../engine/draw/render.ts';
 import { drawTraffic, drawCar, drawSensors, drawPack, type CarView, type CarLook, type PackCar } from '../engine/draw/car-draw.ts';
 import { TILT } from '../engine/core/tilt.ts';
-import { Chase, viewOf, CHASE } from '../engine/draw/cockpit/camera.ts';
+import { Chase, viewOf, CHASE, type Ground } from '../engine/draw/cockpit/camera.ts';
+import { groundAt } from '../engine/world/hills.ts';
 import { drawCockpit, type CockpitScene } from '../engine/draw/cockpit/scene.ts';
 import { drawDash, type DashColors, type DashPlace } from '../engine/draw/cockpit/dash.ts';
 import { setSceneryMotion } from '../engine/draw/scenery-draw.ts';
@@ -84,6 +85,14 @@ export function drawScene(track: Track, { camera = 'fit', follow = null, traffic
 }
 
 const chase = new Chase();
+const grounds = new WeakMap<Track, Ground>();
+/** Высота стола на трассе с горками (одна функция на трассу); у плоской — null */
+function groundOf(track: Track): Ground | null {
+  if (!track.hills) return null;
+  let g = grounds.get(track);
+  if (!g) grounds.set(track, (g = (x, y) => groundAt(track, x, y)));
+  return g;
+}
 /** Откуда смотреть на заезд: сверху, камерой за машиной, — или из машины (#25) */
 export type RideView = 'top' | 'cockpit';
 
@@ -97,8 +106,9 @@ export function drawRide(track: Track, scene: CockpitScene, view: RideView = 'to
   if (view === 'cockpit') {
     fitViewport(track, 'follow');
     setStageLabel('Трасса, вид из машины');
-    chase.follow(me.car, calm.value ? CHASE.calm : CHASE.smooth, calm.value); // меньше движения — камера поворачивает мягче
-    drawCockpit(ctx, track, viewOf(chase, canvas), { ...scene, dpr });
+    const ground = groundOf(track);
+    chase.follow(me.car, calm.value ? CHASE.calm : CHASE.smooth, calm.value, ground); // меньше движения — камера поворачивает мягче
+    drawCockpit(ctx, track, viewOf(chase, canvas, ground), { ...scene, dpr });
     drawDash(ctx, track, { me: { ...me.car, speed: me.car.done ? 0 : me.car.speed }, ghost: ghost?.car, others: scene.others, traffic }, dashPlace(), { ...dashColors(), you: me.color, ghost: ghost?.color ?? '' }, dpr);
     return;
   }

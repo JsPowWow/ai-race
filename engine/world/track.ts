@@ -2,6 +2,7 @@
 import { hashString, clamp, segmentT, mulberry32 } from '../core/utils.ts';
 import { drawRing, randomRing, SIGN_GAP, ZONE, type Point, type Side, type Command, type Ring } from './turtle.ts';
 import type { Traffic, TrafficLevel, TrafficSpot } from './traffic.ts';
+import { heightsOf, type Hill } from './hills.ts';
 
 export type { Point, Side, Command } from './turtle.ts';
 
@@ -38,6 +39,8 @@ export type Track = Road & {
   traffic?: Traffic | null; trafficLevel?: TrafficLevel;
   /** Трафик по тикам, посчитанный один раз на всех участников финала (trafficSnapshot в rally.ts) */
   timeline?: (TrafficSpot[] | null)[];
+  /** Горки (hills.ts): высота кольца в каждой точке центральной линии. Нет — трасса плоская */
+  hills?: Float32Array;
 };
 
 /** Второй путь острова номер k (k ≥ 1) в track.roads */
@@ -192,9 +195,9 @@ function makeWalls(roads: Road[], hw: number): Point[][] {
  * branches — вторые пути островов: начинаются и кончаются на кольце. side — куда от развилки уходит само кольцо.
  */
 /** Из чего собрать трассу: кольцо черепашки, имя и (по желанию) число кругов, ширина, полосы */
-export type TrackPlan = Partial<Ring> & Pick<Ring, 'points'> & { name: string; id?: string; laps?: number; width?: number; lanes?: number };
+export type TrackPlan = Partial<Ring> & Pick<Ring, 'points'> & { name: string; id?: string; laps?: number; width?: number; lanes?: number; hills?: readonly Hill[] };
 
-export function buildTrack({ name, id, points, branches = [], laps = LAPS, width = TRACK_WIDTH, lanes = LANES }: TrackPlan): Track {
+export function buildTrack({ name, id, points, branches = [], laps = LAPS, width = TRACK_WIDTH, lanes = LANES, hills }: TrackPlan): Track {
   const main = makeRoad(closeUp(resample(points, SPACING)), width, lanes, true);
   const roads: [Road, ...Branch[]] = [main];
   const islands: Island[] = [];
@@ -232,6 +235,7 @@ export function buildTrack({ name, id, points, branches = [], laps = LAPS, width
     startS: START_S,
     finishS: laps * main.total, // финиш — та же черта, что и старт, после последнего круга
     bbox: { minX, minY, maxX, maxY },
+    ...(hills?.length ? { hills: heightsOf(main.center.length, main.cum, main.total, hills) } : {}),
   };
 }
 
@@ -405,7 +409,7 @@ export function castSegment(track: Track, x1: number, y1: number, x2: number, y2
 // Программы для черепашки (см. drawRing в turtle.ts). Прямые 'fit' черепашка подгоняет сама, чтобы кольцо замкнулось.
 
 /** Трасса урока: программа для черепашки; полос и кругов — как у всех, если не сказано иначе */
-export type TrainingTrack = { id: string; name: string; program: Command[]; maze?: boolean; lanes?: number; laps?: number };
+export type TrainingTrack = { id: string; name: string; program: Command[]; maze?: boolean; lanes?: number; laps?: number; hills?: Hill[] };
 
 export const TRAINING_TRACKS: TrainingTrack[] = [
   {
@@ -465,6 +469,17 @@ export const DRIVE_TRACKS: TrainingTrack[] = [
       ['line', 600], ['arc', -70, 230], ['arc', 140, 230], ['arc', -70, 230], ['line', 200], ['arc', 90, 260],
       ['line', 900], ['arc', -180, 200], ['arc', 180, 200], ['line', 200], ['arc', 90, 260],
     ],
+  },
+  {
+    // дорога на насыпях: в горку газуешь, с горки несёт быстрее максимума — а за вершиной поворот
+    id: 'hills', name: 'Горки', laps: 2,
+    program: [
+      ['fit', 900], ['arc', 90, 380],
+      ['fit', 500], ['arc', 90, 300],
+      ['line', 600], ['arc', -60, 300], ['arc', 60, 300], ['line', 500], ['arc', 90, 340],
+      ['line', 500], ['arc', 45, 320], ['arc', -45, 320], ['line', 300], ['arc', 90, 340],
+    ],
+    hills: [[0.12, 520, 46], [0.27, 300, 22], [0.5, 640, 60], [0.72, 360, 34], [0.86, 260, 18]],
   },
 ];
 

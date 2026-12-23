@@ -16,35 +16,46 @@ export const CHASE = {
   calm: 0.05,   // то же, если в системе просили меньше движения
   rush: 14,     // на полном газу обзор шире на столько градусов: обочины бегут быстрее — чувствуется скорость
   shake: 7,     // встряска при аварии: на сколько px прыгает горизонт в первый миг
+  pitch: 0.6,   // на «Горках» камера наклоняется вслед за дорогой — на такую долю уклона: подъём виден стеной, но не закрывает небо
 };
 
-/** Где камера на столе и куда смотрит. fov — обзор, градусы (нет — CHASE.fov); bob — сдвиг горизонта, px экрана */
-export type Pose = Point & { angle: number; fov?: number; bob?: number };
+/**
+ * Где камера на столе и куда смотрит. fov — обзор, градусы (нет — CHASE.fov); bob — сдвиг горизонта, px экрана;
+ * lift — на сколько камера поднялась вместе с дорогой (горки), pitch — наклон взгляда: больше нуля — смотрим в горку
+ */
+export type Pose = Point & { angle: number; fov?: number; bob?: number; lift?: number; pitch?: number };
+/** Высота стола в точке (горки, engine/world/hills.ts): по ней поднимается всё, что стоит в этой точке */
+export type Ground = (x: number, y: number) => number;
 /**
  * Всё, что нужно для проекции: камера, её оси и экран.
  * focal — сколько пикселей экрана на «шаг вбок на шаг вперёд», cx — середина экрана, horizon — где горизонт
  */
-export type View = Pose & { z: number; cos: number; sin: number; focal: number; cx: number; horizon: number; near: number; range: number };
+export type View = Pose & { z: number; cos: number; sin: number; focal: number; cx: number; horizon: number; near: number; range: number; ground: Ground | null };
 /** Точка в осях камеры: f — вперёд, s — вправо, u — вверх от камеры */
 export type CamPoint = { f: number; s: number; u: number };
 /** Точка на экране и её глубина f (для сортировки: дальнее рисуем первым) */
 export type ScreenPoint = Point & { f: number };
 
-export function viewOf(pose: Pose, { width, height }: { width: number; height: number }): View {
+/** ground — высота стола (только на трассе с горками): без неё всё стоит на ровном столе */
+export function viewOf(pose: Pose, { width, height }: { width: number; height: number }, ground: Ground | null = null): View {
   const focal = width / 2 / Math.tan(((pose.fov ?? CHASE.fov) * Math.PI) / 360);
   // Своя машина — у нижнего края, горизонт — где получится: на широком экране выше, на телефоне ниже середины
   const carY = height * 0.82, carDepth = CHASE.back;
-  const horizon = Math.max(height * 0.2, Math.min(height * 0.5, carY - (CHASE.height / carDepth) * focal)) + (pose.bob ?? 0);
+  const horizon = Math.max(height * 0.2, Math.min(height * 0.5, carY - (CHASE.height / carDepth) * focal))
+    + (pose.bob ?? 0) + (pose.pitch ?? 0) * focal;
   return {
-    ...pose, z: CHASE.height, cos: Math.cos(pose.angle), sin: Math.sin(pose.angle),
-    focal, cx: width / 2, horizon, near: CHASE.near, range: CHASE.range,
+    ...pose, z: CHASE.height + (pose.lift ?? 0), cos: Math.cos(pose.angle), sin: Math.sin(pose.angle),
+    focal, cx: width / 2, horizon, near: CHASE.near, range: CHASE.range, ground,
   };
 }
 
-/** Точка трассы (x, y на столе, z — высота) → оси камеры. «Вправо» — по ходу машины: y трассы растёт вниз экрана */
+/**
+ * Точка трассы (x, y на столе, z — высота над столом в этой точке) → оси камеры. «Вправо» — по ходу машины: y трассы растёт вниз экрана.
+ * На горках стол в точке приподнят (v.ground) — вместе с ним поднимается всё, что на нём стоит
+ */
 export function toCamera(v: View, x: number, y: number, z: number): CamPoint {
   const dx = x - v.x, dy = y - v.y;
-  return { f: dx * v.cos + dy * v.sin, s: -dx * v.sin + dy * v.cos, u: z - v.z };
+  return { f: dx * v.cos + dy * v.sin, s: -dx * v.sin + dy * v.cos, u: z + (v.ground ? v.ground(x, y) : 0) - v.z };
 }
 
 /** Точка в осях камеры → экран. Только для точек перед камерой (f ≥ near) */
@@ -86,7 +97,7 @@ const turn = (a: number, b: number): number => Math.atan2(Math.sin(a - b), Math.
  * машина не убегает из кадра и не наезжает на камеру.
  */
 export class Chase {
-  x = 0; y = 0; angle = 0; fov = CHASE.fov; bob = 0;
+  x = 0; y = 0; angle = 0; fov = CHASE.fov; bob = 0; lift = 0; pitch = 0;
   private last: Point | null = null;
   private crashed = false;
   private shake = 0; // 1 — в миг удара, дальше гаснет
@@ -94,9 +105,9 @@ export class Chase {
 
   /**
    * Новый кадр. smooth — какую долю пути до нужного места камера проходит за кадр.
-   * calm — человек просил меньше движения: без встряски и без «дыхания» обзора
+   * calm — человек просил меньше движения: без встряски и без «дыхания» обзора. ground — высота стола (горки)
    */
-  follow(car: Pose & { speed?: number; status?: string }, smooth = CHASE.smooth, calm = false): void {
+  follow(car: Pose & { speed?: number; status?: string }, smooth = CHASE.smooth, calm = false, ground: Ground | null = null): void {
     this.frame++;
     // обзор шире на скорости, догоняет плавно — как будто вжимает в кресло
     const fast = Math.max(0, Math.min(1, (car.speed ?? 0) / CAR.maxSpeed));
@@ -119,5 +130,10 @@ export class Chase {
     // смотрим на точку впереди машины: камера поворачивает к ней сама, без рывка
     const aheadX = car.x + Math.cos(car.angle) * CHASE.ahead, aheadY = car.y + Math.sin(car.angle) * CHASE.ahead;
     this.angle = Math.atan2(aheadY - this.y, aheadX - this.x);
+    // горки: камера едет по дороге вверх-вниз и смотрит вдоль неё. Подъём догоняет быстро — иначе камера нырнёт в склон
+    const lift = ground ? ground(this.x, this.y) : 0;
+    const pitch = ground ? ((ground(aheadX, aheadY) - lift) / Math.hypot(aheadX - this.x, aheadY - this.y)) * CHASE.pitch : 0;
+    this.lift = jumped ? lift : Math.max(lift, this.lift + (lift - this.lift) * 0.5);
+    this.pitch = jumped ? pitch : this.pitch + (pitch - this.pitch) * (calm ? 0.05 : 0.15);
   }
 }

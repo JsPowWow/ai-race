@@ -3,6 +3,7 @@ import { hasSome } from '@reely/basics';
 import { clamp, lerp, segmentT } from '../core/utils.ts';
 import { castSegment, projectProgress, pointAt, signAt, zoneAt, freeSide, SLOW_SPEED, type Track, type Side } from './track.ts';
 import { trafficAt, type TrafficSpot } from './traffic.ts';
+import { slopeAt, airAt, HILL_PULL, OVERSPEED, AIR } from './hills.ts';
 import { BUTTONS, NOTES, type Brain } from '../net/brain.ts';
 
 /** Сенсоры: сколько лучей вперёд, угол веера (°), дальность (px); по желанию — лучи назад */
@@ -105,6 +106,10 @@ export class Car {
   /** Пробег со знаком (назад — минус): по нему крутятся колёса на рисунке, на заезд не влияет */
   roll: number;
   crashSpeed: number; crashedInto: 'car' | 'wall' | null; topSpeed: number; finishTick: number | null;
+  /** Уклон под колёсами по ходу машины (на «Горках»): больше нуля — в горку. На плоской трассе всегда 0 */
+  hill: number;
+  /** На вершине горки на скорости машина легчает: 0 — прижата к дороге, 1 — почти в воздухе, руль слушается хуже */
+  air: number;
 
   /** Без brain машиной управляют руками (controls) */
   constructor(track: Track, { brain = null, think = null, sensors = DEFAULT_SENSORS }: Driver = {}) {
@@ -146,6 +151,8 @@ export class Car {
     this.crashedInto = null;
     this.topSpeed = 0;
     this.finishTick = null;
+    this.hill = 0;
+    this.air = 0;
   }
 
   get done(): boolean {
@@ -176,6 +183,10 @@ export class Car {
       for (let i = 0; i < NOTES; i++) this.notes[i] = safe(out[BUTTONS.length + i]);
     }
 
+    if (track.hills) {
+      this.hill = slopeAt(track, this.s) * Math.cos(this.angle - pointAt(track, this.s).angle);
+      this.air = airAt(track, this.s, this.speed);
+    }
     this.move();
 
     const hitWall = this.hitsWall(track);
@@ -219,9 +230,12 @@ export class Car {
 
   move(): void {
     const c = this.controls;
-    this.speed += CAR.accel * safe(c.gas);
+    const was = this.speed;
+    const pull = -HILL_PULL * this.hill; // с горки толкает вперёд, в горку — назад
+    this.speed += CAR.accel * safe(c.gas) + pull;
     this.speed -= CAR.brake * safe(c.brake);
-    this.speed = clamp(this.speed, -CAR.reverseMax, CAR.maxSpeed);
+    // газ разгоняет до maxSpeed; с горки может нести и быстрее, а внизу лишнее съедает трение — без рывка
+    this.speed = clamp(this.speed, -CAR.reverseMax, Math.max(CAR.maxSpeed, Math.min(CAR.maxSpeed * OVERSPEED, was + Math.max(0, pull))));
     if (this.slow) this.speed = clamp(this.speed, -SLOW_SPEED, Math.max(SLOW_SPEED, this.speed - CAR.slowDown));
     if (this.speed > 0) this.speed = Math.max(0, this.speed - CAR.friction - CAR.coast * (1 - safe(c.gas)));
     else if (this.speed < 0) this.speed = Math.min(0, this.speed + CAR.friction);
@@ -232,7 +246,7 @@ export class Car {
     const rate = outward ? CAR.steerRate : CAR.centerRate;
     this.steer += clamp(steer - this.steer, -rate, rate);
     const before = this.angle;
-    this.angle += this.speed * this.steer * maxCurve(this.speed); // задним ходом дуга та же, но поворот в другую сторону — как у машины
+    this.angle += this.speed * this.steer * maxCurve(this.speed) * (1 - AIR.slip * this.air); // задним ходом дуга та же, но поворот в другую сторону — как у машины
     this.wiggle += Math.abs(steer - this.prevSteer);
     this.prevSteer = steer;
 

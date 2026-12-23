@@ -17,6 +17,7 @@ type Face = { pts: P3[]; color: string; glass?: boolean };
 const L = CAR.length / 2, W = CAR.width / 2;
 /** Колесо — как в виде сверху: радиус, ширина, где по бокам (чуть торчит из-под корпуса) */
 const TYRE = { r: 4.6, w: 3.6, at: W + 0.2, sides: 16 };
+const AIR_LIFT = 6; // на сколько px поднимается машина, когда на вершине горки почти взлетает (Car.air)
 const RUBBER = '#18191d', SIDEWALL = '#2c2e34', RIM = '#cdd2d9', HUB = '#6f7680';
 const TRIM = 'rgb(30 32 37)', GLASS = 'rgb(34 44 58)';
 /** Солнце сверху слева — как у теней трассы */
@@ -51,7 +52,8 @@ function sectionsOf(plan: Body): Section[] {
 export function drawCockpitCar(ctx: Ctx, v: View, car: CarView, color: string, p: Palette, alpha = 1, kind: BodyKind | null = null): void {
   const plan = bodyOf(kind);
   const paint = car.status === 'crashed' ? p.crashed : color;
-  const at = (u: number, w: number, z: number): P3 => local(car, u, w, z);
+  const up = (car.air ?? 0) * AIR_LIFT; // на вершине горки кузов приподнимается на подвеске, тень остаётся на дороге
+  const at = (u: number, w: number, z: number): P3 => local(car, u, w, z + up);
   // где камера относительно машины: справа или слева от её боков — так решаем, какие колёса закрыты корпусом
   const camW = -(v.x - car.x) * Math.sin(car.angle) + (v.y - car.y) * Math.cos(car.angle);
   const behind = (v.x - car.x) * Math.cos(car.angle) + (v.y - car.y) * Math.sin(car.angle) < 0; // камера за кормой (в витрине — бывает и спереди)
@@ -59,7 +61,7 @@ export function drawCockpitCar(ctx: Ctx, v: View, car: CarView, color: string, p
   const spin = -(car.roll ?? 0) / TYRE.r; // колесо катится без проскальзывания
   const wheels = [-1, 1].map((side) => ({
     near: side * camW > W, // камера с этого боку — колёса поверх корпуса
-    list: [1, -1].map((sign) => wheel(car, (sign * WHEELBASE) / 2, side, sign > 0 ? steer : 0, spin, Math.abs(car.speed ?? 0))),
+    list: [1, -1].map((sign) => wheel(car, (sign * WHEELBASE) / 2, side, sign > 0 ? steer : 0, spin, Math.abs(car.speed ?? 0), up)),
   }));
 
   const was = ctx.globalAlpha;
@@ -148,8 +150,8 @@ function bed(ctx: Ctx, v: View, at: (u: number, w: number, z: number) => P3, pla
  * Колесо — многогранный цилиндр: протектор полосками, боковины, светлый диск со спицами.
  * Полоски протектора и спицы крутятся по пробегу; на большой скорости спицы смазываются, как в виде сверху.
  */
-function wheel(car: CarView, u: number, side: number, turn: number, spin: number, speed: number): Face[] {
-  const c = local(car, u, side * TYRE.at, TYRE.r);
+function wheel(car: CarView, u: number, side: number, turn: number, spin: number, speed: number, up = 0): Face[] {
+  const c = local(car, u, side * TYRE.at, TYRE.r + up);
   const a = car.angle + turn;
   const fwd = { x: Math.cos(a), y: Math.sin(a) }, axle = { x: -Math.sin(a), y: Math.cos(a) };
   const half = TYRE.w / 2;
