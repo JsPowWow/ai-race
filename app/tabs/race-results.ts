@@ -1,6 +1,6 @@
 // «Гонка», итоги: кто за кем, что писать в таблице и кому какая номинация.
 // Только расчёт — без страницы: его легко читать и проверять отдельно.
-import { carReport } from '../../engine/world/car.ts';
+import { carReport, kmh } from '../../engine/world/car.ts';
 import type { Car, CarReport } from '../../engine/world/car.ts';
 import type { Track } from '../../engine/world/track.ts';
 import { secs, pct, num } from '../format.ts';
@@ -50,7 +50,7 @@ export function nominations(racers: readonly Racer[], track: Track): Award[] {
   const crash = best(all.filter((x) => x.car.status === 'crashed'), (x) => x.car.crashSpeed);
   if (crash) {
     const into = crash.car.crashedInto === 'car' ? 'в машину' : 'в бордюр';
-    awards.push({ title: 'Самая эпичная авария', text: `${crash.name}: ${into} на скорости ${num(crash.car.crashSpeed)}` });
+    awards.push({ title: 'Самая эпичная авария', text: `${crash.name}: ${into} на ${kmh(crash.car.crashSpeed)} км/ч` });
   }
 
   const almost = best(all.filter((x) => !finished(x.car)), (x) => x.report.progressPct);

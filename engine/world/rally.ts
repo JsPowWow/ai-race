@@ -3,7 +3,7 @@
 // Машины участников друг друга не видят (мешают только бордюры и трафик), поэтому каждый заезд
 // считается отдельно — хоть 500 участников, хоть 1000. Считаем заранее, а на стриме показываем запись.
 // Всё детерминировано: одна секретная фраза + один файл = один и тот же результат на любом компьютере.
-import { Car, maxTicksFor, type CarStatus, type Driver } from './car.ts';
+import { Car, maxTicksFor, kmh, type CarStatus, type Driver } from './car.ts';
 import { generateTrack, type Track } from './track.ts';
 import { withTraffic, trafficAt, type TrafficSpot } from './traffic.ts';
 import { clamp } from '../core/utils.ts';
@@ -197,7 +197,7 @@ export function nominations<E extends Entry>(entries: E[], results: StageResults
       if (r.status === 'crashed' && (!crash || r.crashSpeed > crash.r.crashSpeed)) crash = { e, r, s };
     }
   }
-  if (crash) awards.push({ title: 'Самая эпичная авария', entry: crash.e, text: `${stageLabel(crash.s)}: ${crash.r.crashedInto === 'car' ? 'в машину' : 'в бордюр'} на скорости ${crash.r.crashSpeed.toFixed(1).replace('.', ',')}` });
+  if (crash) awards.push({ title: 'Самая эпичная авария', entry: crash.e, text: `${stageLabel(crash.s)}: ${crash.r.crashedInto === 'car' ? 'в машину' : 'в бордюр'} на ${kmh(crash.r.crashSpeed)} км/ч` });
 
   const iron = alive.filter((e) => Array.from({ length: STAGES }, (_, s) => resultOf(s, e)).every((r) => r.status === 'finished'));
   if (iron.length) {

@@ -2,8 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chase, CHASE } from '../../engine/draw/cockpit/camera.ts';
-import { KMH_PER_SPEED } from '../../engine/draw/cockpit/dash.ts';
-import { CAR } from '../../engine/world/car.ts';
+import { CAR, KMH_PER_SPEED } from '../../engine/world/car.ts';
 
 /** Проехать n кадров прямо на скорости speed; crashAt — на каком кадре авария */
 function ride(n, { speed = CAR.maxSpeed, crashAt = -1, calm = false } = {}) {

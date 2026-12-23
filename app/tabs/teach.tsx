@@ -5,7 +5,7 @@
 import { mount, signal, effect } from '@reely/dommy';
 import { size } from '@reely/dommy-kit';
 import type { Track } from '../../engine/world/track.ts';
-import { Car, carReport, skidOf } from '../../engine/world/car.ts';
+import { Car, carReport, skidOf, kmh } from '../../engine/world/car.ts';
 import type { CarStatus } from '../../engine/world/car.ts';
 import { sampleOf, worthLearning } from '../../engine/learn/imitation.ts';
 import type { Sample } from '../../engine/learn/imitation.ts';
@@ -34,7 +34,6 @@ import { ViewSwitch, cockpitOn } from '../components/view-switch.tsx';
 import { hearFrame } from '../engine-sound.ts';
 import { aimStick } from '../joystick.ts';
 import { TILT } from '../../engine/core/tilt.ts';
-import { KMH_PER_SPEED } from '../../engine/draw/cockpit/dash.ts';
 
 /** После финиша или аварии машина постоит столько (мс) — видно, чем кончилось, — и поедет заново */
 const RESTART_DELAY = 1100;
@@ -162,7 +161,7 @@ function drive(): void {
   } : null);
   setHud([
     me ? (recording ? `<b class="rec">запись</b> ${recording.length}` : 'рулишь <b class="word">ты</b>') : 'рулит <b class="word">мозг</b>',
-    !cockpitOn() && field('скорость', `${Math.round(Math.max(0, car.speed) * KMH_PER_SPEED)} км/ч`), // из машины — спидометр
+    !cockpitOn() && field('скорость', `${kmh(car.speed)} км/ч`), // из машины — спидометр
     lapText(track, car.bestS),
     field('пройдено', pct(carReport(car, track).progressPct)),
     field('время', secs(car.ticks)),

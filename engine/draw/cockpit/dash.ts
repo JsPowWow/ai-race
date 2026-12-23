@@ -3,7 +3,7 @@
 // и что за поворот дальше. Карта стоит на месте (север сверху), крутится только стрелка твоей машины.
 // Поверх трассы — всегда тёмное, как табло: цвета даёт страница (токены --hud-*).
 import type { Point, Track } from '../../world/track.ts';
-import { CAR } from '../../world/car.ts';
+import { CAR, kmh } from '../../world/car.ts';
 import { MONO_FONT, UI_FONT } from '../render.ts';
 
 export type DashColors = { bg: string; ink: string; muted: string; digit: string; you: string; ghost: string };
@@ -17,8 +17,6 @@ export type DashScene = {
 /** Где приборка на холсте, px холста: середина круга и его радиус */
 export type DashPlace = { x: number; y: number; r: number };
 
-/** Машина 44 px ≈ 4,4 м: px за тик × 60 тиков → м/с, × 3,6 → км/ч. Полный газ (5 px/тик) — 108 км/ч */
-export const KMH_PER_SPEED = 0.1 * 60 * 3.6;
 /** Дуга спидометра: от левого низа через верх к правому низу, как у настоящего */
 const ARC_FROM = Math.PI * 0.75, ARC_SPAN = Math.PI * 1.5;
 
@@ -115,11 +113,11 @@ export function drawDash(ctx: CanvasRenderingContext2D, track: Track, scene: Das
   ctx.restore();
 
   // цифры скорости — в разрыве дуги снизу
-  const kmh = Math.round(Math.max(0, scene.me.speed ?? 0) * KMH_PER_SPEED);
+  const speed = kmh(scene.me.speed ?? 0);
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = c.digit;
   ctx.font = `600 ${15 * dpr}px ${MONO_FONT}`;
-  ctx.fillText(String(kmh), x, y + r - 3 * dpr);
+  ctx.fillText(String(speed), x, y + r - 3 * dpr);
   ctx.fillStyle = c.muted;
   ctx.font = `500 ${9 * dpr}px ${UI_FONT}`;
   ctx.fillText('км/ч', x, y + r + 8 * dpr);

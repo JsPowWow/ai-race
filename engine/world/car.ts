@@ -42,6 +42,11 @@ export const CAR = {
   slowDown: 0.3,   // так быстро тормозит, заехав в медленную зону
 };
 
+/** Машина 44 px ≈ 4,4 м: px за тик × 60 тиков → м/с, × 3,6 → км/ч. Полный газ (5 px/тик) — 108 км/ч */
+export const KMH_PER_SPEED = 0.1 * 60 * 3.6;
+/** Скорость для людей: целые км/ч, задний ход — ноль */
+export const kmh = (speed: number): number => Math.round(Math.max(0, speed) * KMH_PER_SPEED);
+
 /** Кривизна дуги при руле до упора на скорости speed: на сколько радиан поворачиваем за пиксель пути */
 export const maxCurve = (speed: number): number => Math.min(1 / CAR.minRadius, CAR.grip / (speed * speed || 1e-9));
 
