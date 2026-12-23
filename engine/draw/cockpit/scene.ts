@@ -902,12 +902,18 @@ function drawProp(ctx: Ctx, v: View, o: Prop, p: Palette, tick: number): void {
       ctx.beginPath(); ctx.moveTo(b.x - 9 * k, b.y); ctx.lineTo(b.x + 9 * k, b.y); ctx.lineTo(hub.x + 4 * k, hub.y); ctx.lineTo(hub.x - 4 * k, hub.y); ctx.closePath();
       ctx.fillStyle = p.house; ctx.fill(); ctx.fillStyle = 'rgb(0 0 0 / 0.1)'; ctx.fill();
       const turn = o.phase + (sceneryMoves() ? tick * 0.035 : 0), L = (SIZE.windmill - 2) * k;
-      ctx.strokeStyle = p.roof2; ctx.lineWidth = Math.max(1, 3 * k); ctx.lineCap = 'round';
+      // лопасти — светлые паруса, как сверху: к концу шире, по ветру сдвинуты вбок
+      ctx.beginPath();
       for (let i = 0; i < 4; i++) {
-        const a = turn + (i * Math.PI) / 2;
-        ctx.beginPath(); ctx.moveTo(hub.x, hub.y); ctx.lineTo(hub.x + Math.cos(a) * L, hub.y + Math.sin(a) * L); ctx.stroke();
+        const a = turn + (i * Math.PI) / 2, cu = Math.cos(a), cz = Math.sin(a), nu = -cz, nz = cu;
+        const at = (u: number, n: number): void => ctx.lineTo(hub.x + (cu * u + nu * n) * k, hub.y + (cz * u + nz * n) * k);
+        ctx.moveTo(hub.x + nu * 1.2 * k, hub.y + nz * 1.2 * k);
+        at(L / k, 3.2); at(L / k, -0.6); at(0, -1.2);
+        ctx.closePath();
       }
-      ctx.lineCap = 'butt';
+      ctx.fillStyle = p.house; ctx.fill();
+      ctx.strokeStyle = 'rgb(0 0 0 / 0.3)'; ctx.lineWidth = Math.max(0.7, 0.7 * k); ctx.stroke();
+      ctx.beginPath(); ctx.arc(hub.x, hub.y, 2.4 * k, 0, Math.PI * 2); ctx.fillStyle = p.roof2; ctx.fill();
       return;
     }
     default: return;
