@@ -54,6 +54,7 @@ export function drawCockpitCar(ctx: Ctx, v: View, car: CarView, color: string, p
   const at = (u: number, w: number, z: number): P3 => local(car, u, w, z);
   // где камера относительно машины: справа или слева от её боков — так решаем, какие колёса закрыты корпусом
   const camW = -(v.x - car.x) * Math.sin(car.angle) + (v.y - car.y) * Math.cos(car.angle);
+  const behind = (v.x - car.x) * Math.cos(car.angle) + (v.y - car.y) * Math.sin(car.angle) < 0; // камера за кормой (в витрине — бывает и спереди)
   const steer = car.done ? 0 : wheelAngle(car.steer ?? 0, car.speed ?? 0);
   const spin = -(car.roll ?? 0) / TYRE.r; // колесо катится без проскальзывания
   const wheels = [-1, 1].map((side) => ({
@@ -68,10 +69,13 @@ export function drawCockpitCar(ctx: Ctx, v: View, car: CarView, color: string, p
   const rings = sectionsOf(plan);
   solid(ctx, v, body(at, rings, paint));
   if (plan.bed !== undefined) bed(ctx, v, at, plan);
-  // антикрыло — за кабиной: камера всегда сзади, поэтому сначала кабина, потом крыло поверх
+  // антикрыло — за кабиной: камера сзади — сначала кабина, потом крыло поверх; спереди (витрина) — наоборот
+  const wing = plan.wing ? slab(at, -L, -L + 3.6, W - 1, plan.deck + 3, plan.deck + 4.4, paint) : null;
+  if (wing && !behind) solid(ctx, v, wing);
   solid(ctx, v, cabin(at, plan, paint));
-  if (plan.wing) solid(ctx, v, slab(at, -L, -L + 3.6, W - 1, plan.deck + 3, plan.deck + 4.4, paint));
-  lamps(ctx, v, at, rings[0], p, (car.controls?.brake ?? 0) > 0);
+  if (wing && behind) solid(ctx, v, wing);
+  if (behind) lamps(ctx, v, at, rings[0], p, (car.controls?.brake ?? 0) > 0); // задние фонари видно только сзади
+  else headlamps(ctx, v, at, rings[rings.length - 1]);
   for (const side of wheels) if (side.near) for (const w of side.list) solid(ctx, v, w);
   ctx.globalAlpha = was;
 }
@@ -173,6 +177,16 @@ function lamps(ctx: Ctx, v: View, at: (u: number, w: number, z: number) => P3, s
   if (!facing(v, [at(u, -1, 0), at(u, 1, 0), at(u, 0, 1)], at(0, 0, 6))) return;
   for (const side of [-1, 1]) quad(side * 3.2, side * (s.hw - 0.6), s.belt - 2.6, s.belt - 0.4, braking ? p.kerb : p.lightOff);
   quad(-2.4, 2.4, s.low + 0.6, s.low + 2.6, '#e8e8e2');
+}
+
+/** Фары на носу: видны, только если камера спереди — в витрине «Профиля» */
+function headlamps(ctx: Ctx, v: View, at: (u: number, w: number, z: number) => P3, s: Section): void {
+  const u = L + 0.05;
+  if (!facing(v, [at(u, 1, 0), at(u, -1, 0), at(u, 0, 1)], at(0, 0, 6))) return;
+  for (const side of [-1, 1]) {
+    const w0 = side * 3, w1 = side * (s.hw - 0.8), z0 = s.belt - 2.4, z1 = s.belt - 0.4;
+    fill(ctx, v, [at(u, w0, z0), at(u, w1, z0), at(u, w1, z1), at(u, w0, z1)], 'rgb(255 247 214)', 0);
+  }
 }
 
 /** Выпуклое тело: только грани к камере, со светом от солнца; стёкла с бликом */

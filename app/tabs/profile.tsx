@@ -14,6 +14,7 @@ import { liveBrain } from '../brain-board/live.ts';
 import { element } from '../dom.ts';
 import { Garage } from './profile-garage.tsx';
 import { Look } from './profile-look.tsx';
+import { paintShowroom } from './profile-showroom.tsx';
 import { Build, draft, shown, champion } from './profile-build.tsx';
 
 mount(element('#profilePanel'), () => (
@@ -51,6 +52,7 @@ export const profileTab = {
     car.step(track, Infinity, trafficOn(track, car.ticks));
     drawRide(track, { me: { car, color: state.profile.color, body: state.profile.body }, traffic: trafficOn(track, car.ticks), tick: car.ticks });
     showBrain();
+    paintShowroom();
     const readings = car.readings.map((v) => v.toFixed(2));
     const front = car.sensors.count;
     setHud([

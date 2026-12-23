@@ -4,6 +4,7 @@ import { NAME_MAX } from '../../engine/course/car-file.ts';
 import { fromEvents } from '../signals.ts';
 import { Seg } from '../components/controls.tsx';
 import type { BodyKind } from '../../engine/world/car.ts';
+import { Showroom } from './profile-showroom.tsx';
 
 /** Кузова — только облик: размер у всех один, в заезде ничего не меняется */
 const BODY_TITLES: { id: BodyKind; title: string }[] = [
@@ -29,6 +30,7 @@ export function Look(): Node {
   return (
     <section className="block">
       <h2>Облик</h2>
+      <Showroom />
       <div className="field">
         <label htmlFor="pName">Имя машины</label>
         <input type="text" id="pName" maxLength={NAME_MAX} placeholder="Например, Торетто"
