@@ -9,6 +9,7 @@ import { StageFlaps } from '../components/stage-flaps.tsx';
 import { state } from '../state.ts';
 import { element } from '../dom.ts';
 import { num } from '../format.ts';
+import { train } from './train-settings.ts';
 import { rivalInfo } from './train-rivals.tsx';
 import { isYours } from './train-swarm.ts';
 import type { Replay } from './train-timeline.ts';
@@ -63,8 +64,13 @@ let frames = 0;
 export function updateTrainFlaps(evo: Evolution | null, lead: Car | null, generation: number): void {
   if (frames++ % EVERY_FRAMES) return;
   if (!evo) {
-    rows.value = [];
-    title.value = 'Рой';
+    // до старта табло не пустое: кто выйдет на трассу — рой и твой мозг рядом
+    const me = state.profile, n = train().population; // на табло 12 букв на имя: «Рой × 100»
+    rows.value = [
+      { id: 'lead', color: me.color, rank: 1, cells: { place: '1', name: `Рой × ${n}`, lap: '—', result: 'СТАРТ' } },
+      ...(state.champion ? [{ id: 'you', color: me.color, you: true, rank: 2, cells: { place: '2', name: me.name.trim() || 'Ты', lap: '—', result: 'ЖДЁТ' } }] : []),
+    ];
+    title.value = generation ? `Поколение ${generation + 1}` : 'Рой ждёт старта';
     return;
   }
   const me = state.profile;

@@ -56,6 +56,7 @@
 .step-text { max-inline-size: 72ch; line-height: 1.45; }
 .step-action { display: block; font-size: 18px; font-weight: 600; color: var(--ink); }
 .step-detail { display: block; margin-block-start: 2px; font-size: 14px; color: var(--muted); }
+.step-more { display: none; padding: 0; border: 0; background: none; color: var(--brain-text); font: 500 13px/1.4 var(--font); cursor: pointer; }
 .lesson-step.is-done .step-num { background: var(--surface-2); color: var(--good); }
 .lesson-step.is-done .step-action { color: var(--muted); }
 /* «Готово» — контурная деталь: заметнее обычной кнопки, но сплошная заливка остаётся только у «Газа» */
@@ -88,6 +89,9 @@
   /* на телефоне номер шага уже виден в кружках — плитку убираем, «Готово» встаёт рядом с текстом */
   .lesson-step { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
   .step-num { display: none; }
+  /* пояснение — две строки, остальное по «Подробнее» */
+  .lesson-step[data-more="false"] .step-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .step-more:not([hidden]) { display: inline; margin-block-start: 2px; }
   .step-done { padding-inline: 14px; }
   .step-action { font-size: 16px; }
 }

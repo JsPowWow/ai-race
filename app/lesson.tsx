@@ -76,13 +76,19 @@ function Step({ tab }: { tab: LessonTab }): Node {
   const step = () => stepToShow(tab);
   const task = () => splitTask(LESSONS[tab].tasks[step()]);
   const isDone = () => doneSteps(tab).has(step());
+  // на телефоне пояснение шага — две строки и «Подробнее»: иначе урок занимает больше половины первого экрана
+  const more = signal(false);
   return (
-    <div className={() => (isDone() ? 'lesson-step is-done' : 'lesson-step')}>
+    <div className={() => (isDone() ? 'lesson-step is-done' : 'lesson-step')} data-more={() => String(more.value)}>
       <span className="step-num" aria={{ ariaHidden: true }}>{() => step() + 1}</span>
       <p className="step-text">
         <span className="step-action"><TextWithCode text={() => task().action} /></span>
         {' '}
         <span className="step-detail" hidden={() => !task().detail}><TextWithCode text={() => task().detail} /></span>
+        <button type="button" className="step-more" hidden={() => !task().detail} aria={{ ariaExpanded: more }}
+          onClick={() => more.update((open) => !open)}>
+          {() => (more.value ? 'Свернуть' : 'Подробнее')}
+        </button>
       </p>
       <button type="button" className="btn step-done" aria={{ ariaPressed: isDone }}
         onClick={() => toggleDone(tab, step())}>

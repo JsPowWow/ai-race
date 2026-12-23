@@ -153,7 +153,7 @@ details .btn { margin-block-start: 6px; }
 }
 .flap-title { block-size: var(--flap-row); display: flex; align-items: center; color: var(--hud-digit); }
 .flap-row { display: flex; align-items: center; gap: 6px; block-size: var(--flap-row); padding-inline: 4px; border-radius: var(--r-s); }
-.flap-head { font: 500 10px/1 var(--mono); letter-spacing: 0.06em; color: var(--hud-muted); }
+.flap-head { font: 500 11px/1 var(--mono); letter-spacing: 0.06em; color: var(--hud-muted); }
 .flap-cell { flex: none; inline-size: calc(var(--w) * var(--tile-w) + (var(--w) - 1) * 1px); display: flex; }
 .flap-cell.end { justify-content: flex-end; }
 .flap-dot { flex: none; inline-size: 6px; block-size: 16px; border-radius: 2px; background: var(--dot, transparent); }

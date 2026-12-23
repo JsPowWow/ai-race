@@ -72,8 +72,11 @@
 /* «За что хвалим»: галочки-поправки к основе «сколько проехал» */
 .parts { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .parts legend { padding: 0; color: var(--muted); font-size: 13px; }
-#tParts { display: flex; flex-direction: column; gap: 8px; }
-#tParts .check { align-items: flex-start; font-size: 14px; }
-#tParts .check input { flex: none; margin-block-start: 2px; }
-#tParts .check small { display: block; font-size: 13px; line-height: 1.35; color: var(--muted); }
+#tParts { display: flex; flex-direction: column; gap: 6px; }
+#tParts .check { align-items: center; font-size: 14px; border-radius: var(--r-s); margin-inline: -6px; padding: 3px 6px; }
+#tParts .check b { font-weight: 500; }
+#tParts .check input { flex: none; }
+#tParts .check[data-told="true"] { background: var(--surface-2); }
 #tParts .check:has(input:disabled) { opacity: .55; cursor: default; }
+/* одна строка пояснения на всю группу — о галочке, на которую навели или которую нажали; высота не прыгает */
+.parts-hint { min-block-size: calc(3 * 1.35em); line-height: 1.35; }
