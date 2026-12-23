@@ -22,7 +22,7 @@ const SPEEDS: Choice<number>[] = [1, 2, 4, 8].map((x) => ({ id: x, title: `×${x
 function FinalLink(): Node {
   return (
     <section className="block final-link">
-      <h2>Финал курса</h2>
+      <h2>Финал курса — для кураторов</h2>
       <p className="hint">Здесь — гонка на несколько машин. Для общего финала на сотни участников (этапы, суперфинал, живая таблица, стрим) есть отдельный режим.</p>
       {/* data-open ловит app/main.ts: финал грузится, только когда его открыли */}
       <button className="btn small" data-open="final">Открыть финал</button>
@@ -66,10 +66,11 @@ function Toolbar(): Node {
 
 mount(element('#racePanel'), () => (
   <>
-    <FinalLink />
     <SecretTrack />
     <Entrants />
     <Board />
+    {/* финал — для кураторов: вниз, чтобы ученику сверху было своё — трасса и участники */}
+    <FinalLink />
   </>
 ));
 mount(element('#raceToolbar'), Toolbar);

@@ -61,3 +61,22 @@ export function nominations(racers: readonly Racer[], track: Track): Award[] {
   if (smooth && done.length > 1) awards.push({ title: 'Самый плавный ход', text: `${smooth.name}: меньше всех дёргал руль` });
   return awards;
 }
+
+/**
+ * Серия побед для цели урока 5: трассы (seed), на которых твой мозг обогнал всех ботов, подряд.
+ * won: true — обогнал, false — кто-то из ботов впереди, null — твоего мозга в гонке не было (серия та же).
+ * Та же трасса ещё раз не считается: «не перебирая» — победа должна быть на новой дороге.
+ */
+export function winStreak(seeds: readonly string[], seed: string, won: boolean | null): string[] {
+  if (won === null) return [...seeds];
+  if (!won) return [];
+  return seeds.includes(seed) ? [...seeds] : [...seeds, seed];
+}
+
+/** Твой мозг обогнал всех ботов? null — его нет в гонке */
+export function beatBots<R extends Racer<{ name: string; source: string }>>(racers: readonly R[]): boolean | null {
+  const order = standings(racers);
+  const mine = order.findIndex((r) => r.entrant.source === 'mine');
+  if (mine === -1) return null;
+  return finished(order[mine].car) && order.slice(0, mine).every((r) => r.entrant.source !== 'bot');
+}

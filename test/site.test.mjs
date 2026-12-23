@@ -567,6 +567,8 @@ test('«Экзамен»: чемпион едет по всем трассам, 
 
   await page.click('#eRun');
   await page.waitForFunction(() => document.querySelectorAll('#examTable tbody tr:not(.empty)').length === 7);
+  // цель урока 4: сколько незнакомых трасс мозг проехал
+  assert.match(await page.textContent('#lesson .goal-meter'), /Незнакомых трасс \d из 3/);
   assert.notEqual((await page.textContent('#examVerdict')).trim(), '', 'есть вывод по экзамену');
   await page.click('#examTable tbody tr:nth-child(3)');
   assert.equal(await page.getAttribute('#examTable tbody tr:nth-child(3)', 'class'), 'sel', 'выбранная строка подсвечена');
@@ -611,6 +613,8 @@ test('«Гонка»: чужой код едет только после «Ра�
   const flapNames = await page.$$eval('#raceFlaps [role="row"]:not(.flap-head):not([aria-hidden]) [data-col="name"] .sr-only', (cells) => cells.map((c) => c.textContent));
   assert.equal(flapNames.length, 5, 'на табло-флапах — все пятеро');
   assert.ok(flapNames.includes('Чужой'));
+  // цель урока 5 — серия побед над ботами: после гонки видно, где ты
+  assert.match(await page.textContent('#lesson .goal-meter'), /Побед подряд: 1 из 3|Обгони всех ботов/);
   await close();
   assert.deepEqual(problems, []);
 });

@@ -1,6 +1,7 @@
 // «Экзамен», таблица итогов: трасса, итог, время. Щёлкнул строку — на трассе повтор этого заезда.
 import { signal, For, Show } from '@reely/dommy';
 import { state, on, emit } from '../state.ts';
+import { reportGoal } from '../goals.ts';
 import { showBanner } from '../stage.ts';
 import { secs, pct } from '../format.ts';
 import { runExam, verdict, KNOWN_COUNT, UNKNOWN_COUNT } from './exam-run.ts';
@@ -18,13 +19,36 @@ export function check(): void {
   results.value = list;
   selected.value = Math.max(0, list.findIndex((r) => r.status !== 'finished'));
   emit('did', 'exam');
+  reportExam();
 }
 
 // Мозг поменялся — прежние итоги уже не про него
 on('champion', () => {
   results.value = [];
   selected.value = null;
+  reportExam();
 });
+
+// ── цель урока 4: хотя бы 2 из 3 незнакомых трасс и скачанный файл для сдачи ──
+const UNKNOWN_GOAL = 2;
+let sealed = false;
+on('did', (what: string) => {
+  if (what !== 'sealed') return;
+  sealed = true;
+  reportExam();
+});
+function reportExam(): void {
+  const unknown = results.peek().filter((r) => !r.known);
+  const done = unknown.filter((r) => r.status === 'finished').length;
+  const passed = unknown.length > 0 && done >= UNKNOWN_GOAL;
+  const share = (Math.min(done, UNKNOWN_GOAL) + (sealed ? 1 : 0)) / (UNKNOWN_GOAL + 1);
+  const text = !unknown.length ? `Нажми «Проверить мозг» — увидим, сколько незнакомых трасс он проедет`
+    : passed && sealed ? `Цель достигнута: незнакомых трасс ${done} из ${UNKNOWN_COUNT}, файл для сдачи скачан`
+    : passed ? `Незнакомых трасс ${done} из ${UNKNOWN_COUNT} — понял! Осталось скачать файл для сдачи`
+    : `Незнакомых трасс ${done} из ${UNKNOWN_COUNT} — нужно хотя бы ${UNKNOWN_GOAL}: мозг выучил, а не понял`;
+  reportGoal('exam', { share, text, reached: passed && sealed });
+}
+reportExam();
 
 /** Итог словами и его цвет */
 function statusOf(result: ExamResult): { text: string; className: string } {

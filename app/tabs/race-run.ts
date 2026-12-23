@@ -5,14 +5,15 @@ import { Car, maxTicksFor } from '../../engine/world/car.ts';
 import { withTraffic } from '../../engine/world/traffic.ts';
 import type { TrafficLevel } from '../../engine/world/traffic.ts';
 import { lapOf, type Track } from '../../engine/world/track.ts';
-import { state, emit } from '../state.ts';
+import { state, emit, on } from '../state.ts';
+import { reportGoal } from '../goals.ts';
 import { seedTrack } from '../tracks.ts';
 import { num } from '../format.ts';
 import { startCountdown, stopCountdown, updateCountdown } from '../countdown.ts';
 import { trafficOn, showBanner } from '../stage.ts';
 import { entrants } from './race-entrants.tsx';
 import type { Entrant } from './race-entrants.tsx';
-import { standings, resultText, nominations } from './race-results.ts';
+import { standings, resultText, nominations, winStreak, beatBots } from './race-results.ts';
 import type { Racer, Award } from './race-results.ts';
 import type { FlapRow } from '../components/flap-board.tsx';
 import { flipRows } from '../components/flip-rows.ts';
@@ -120,7 +121,27 @@ function finish(): void {
   awards.value = nominations(race.cars, race.track);
   const [winner] = standings(race.cars);
   showBanner(winner?.car.status === 'finished' ? `Победил ${winner.entrant.name}!` : 'Никто не доехал', 3000);
+  streak = winStreak(streak, state.race.seed || DEFAULT_SEED, beatBots(race.cars));
+  reportStreak();
 }
+
+// ── цель урока 5: обогнать всех ботов на трёх трассах подряд, не перебирая их ──
+
+/** Трассы (seed), на которых твой мозг обогнал всех ботов подряд. Новый мозг — серия заново */
+let streak: string[] = [];
+const STREAK_GOAL = 3;
+function reportStreak(): void {
+  const n = Math.min(streak.length, STREAK_GOAL);
+  const text = !streak.length ? 'Обгони всех ботов — серия побед начнётся'
+    : n >= STREAK_GOAL ? `Цель достигнута: ${STREAK_GOAL} трассы подряд — «${streak.slice(-STREAK_GOAL).join('», «')}»`
+    : `Побед подряд: ${n} из ${STREAK_GOAL} — «${streak.join('», «')}». Дальше — новая трасса`;
+  reportGoal('race', { share: n / STREAK_GOAL, text, reached: n >= STREAK_GOAL });
+}
+on('champion', () => {
+  streak = [];
+  reportStreak();
+});
+reportStreak();
 
 /** Таблица сейчас — каждый раз новые строки: так строки на странице узнают, что результат поменялся */
 function publishBoard(): void {
