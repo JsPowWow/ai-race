@@ -404,8 +404,8 @@ export function castSegment(track: Track, x1: number, y1: number, x2: number, y2
 // ── Готовые тренировочные трассы ──────────────────────────────
 // Программы для черепашки (см. drawRing в turtle.ts). Прямые 'fit' черепашка подгоняет сама, чтобы кольцо замкнулось.
 
-/** Трасса урока: программа для черепашки */
-export type TrainingTrack = { id: string; name: string; program: Command[]; maze?: boolean };
+/** Трасса урока: программа для черепашки; полос и кругов — как у всех, если не сказано иначе */
+export type TrainingTrack = { id: string; name: string; program: Command[]; maze?: boolean; lanes?: number; laps?: number };
 
 export const TRAINING_TRACKS: TrainingTrack[] = [
   {
@@ -440,6 +440,34 @@ export const TRAINING_TRACKS: TrainingTrack[] = [
   },
 ];
 
+/**
+ * Трассы, чтобы покататься руками на «Я учу»: длиннее и шире учебных, поэтому круга два.
+ * Рой, экзамен и контрольный заезд их не берут: на учебных выучены боты и меряется сила мозга.
+ * Стороны кольца — по очереди вправо, вниз, влево, вверх; 'fit' — на двух первых, они поперёк друг друга.
+ */
+export const DRIVE_TRACKS: TrainingTrack[] = [
+  {
+    // четыре полосы, длинные прямые и быстрые дуги: разогнаться и обгонять
+    id: 'highway', name: 'Шоссе', lanes: 4, laps: 2,
+    program: [
+      ['fit', 1000], ['arc', 90, 450],
+      ['fit', 300], ['arc', -30, 400], ['arc', 30, 400], ['line', 200], ['arc', 90, 450],
+      ['line', 600], ['arc', 40, 500], ['arc', -40, 500], ['line', 600], ['arc', 90, 420],
+      ['line', 200], ['arc', 60, 380], ['arc', -60, 380], ['line', 100], ['arc', 90, 450],
+    ],
+  },
+  {
+    // повороты один за другим и двойная шпилька: тормозить вовремя
+    id: 'serpentine', name: 'Серпантин', laps: 2,
+    program: [
+      ['fit', 400], ['arc', 60, 230], ['arc', -120, 230], ['arc', 60, 230], ['line', 200], ['arc', 90, 260],
+      ['fit', 300], ['arc', -45, 230], ['arc', 90, 230], ['arc', -45, 230], ['line', 100], ['arc', 90, 260],
+      ['line', 600], ['arc', -70, 230], ['arc', 140, 230], ['arc', -70, 230], ['line', 200], ['arc', 90, 260],
+      ['line', 900], ['arc', -180, 200], ['arc', 180, 200], ['line', 200], ['arc', 90, 260],
+    ],
+  },
+];
+
 /** Случайная трасса по seed (строка или число). Одинаковый seed — одинаковая трасса у всех. На ней развилка-остров. */
 export function generateTrack(seedInput: string | number): Track {
   const seed = typeof seedInput === 'number' ? seedInput >>> 0 : hashString(seedInput);
@@ -450,11 +478,12 @@ const cache = new Map<string, Track>();
 export function getTrainingTrack(id: string): Track {
   let track = cache.get(id);
   if (!track) {
-    const def = TRAINING_TRACKS.find((t) => t.id === id);
+    const def = TRAINING_TRACKS.find((t) => t.id === id) ?? DRIVE_TRACKS.find((t) => t.id === id);
     if (!def) throw new Error(`Нет трассы урока «${id}»`);
     const drawn = drawRing(def.program);
     if (!drawn) throw new Error(`Трасса «${def.name}» не замыкается: поправь её программу`);
-    track = buildTrack({ ...def, ...drawn });
+    const lanes = def.lanes ?? LANES;
+    track = buildTrack({ ...def, ...drawn, lanes, width: lanes * LANE_WIDTH });
     cache.set(id, track);
   }
   return track;

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getTrainingTrack, generateTrack, projectProgress, signAt, signShows, freeSide, zoneAt, castSegment, pointAt, forksPassed,
-  lapOf, withCoins, SIGN_VIEW, SLOW_SPEED, TRAINING_TRACKS,
+  lapOf, withCoins, SIGN_VIEW, SLOW_SPEED, TRAINING_TRACKS, DRIVE_TRACKS, LANE_WIDTH,
 } from '../../engine/world/track.ts';
 import { drawRing, SIGN_GAP } from '../../engine/world/turtle.ts';
 import { makeTraffic, trafficAt } from '../../engine/world/traffic.ts';
@@ -37,6 +37,19 @@ test('учебные трассы — кольца без тесноты, по �
     if (!t.islands.length) assert.equal(t.walls.length, 2, `${id}: бордюр внутри и снаружи, кольцо нигде не касается себя`);
   }
   assert.equal(maze.islands.length, 1, 'на «Развилке» один остров');
+});
+
+test('длинные трассы «покататься»: кольцо без тесноты, два круга, своя ширина, трафик во всех полосах', () => {
+  for (const def of DRIVE_TRACKS) {
+    const t = getTrainingTrack(def.id);
+    assert.ok(t.closed && t.lap > 6000 && t.lap < 12000, `${def.id}: круг ${Math.round(t.lap)} px`);
+    assert.equal(t.walls.length, 2, `${def.id}: кольцо нигде не касается себя`);
+    assert.equal(t.laps, 2);
+    assert.equal(t.width, t.lanes * LANE_WIDTH);
+    const lanes = new Set(makeTraffic(t, 'all').cars.map((c) => c.lane));
+    assert.equal(lanes.size, t.lanes, `${def.id}: машины едут во всех ${t.lanes} полосах`);
+  }
+  assert.equal(getTrainingTrack('highway').lanes, 4);
 });
 
 test('трассы по seed строятся всегда: кольцо, на нём остров, шире, чем выше', () => {

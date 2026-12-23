@@ -1,6 +1,6 @@
 // «Я учу», полоска под трассой: кто рулит, «Заново», трасса и машины на ней.
 // Трасса и машины — общие для всех машин гаража (state.drive), поэтому помним их в localStorage.
-import { TRAINING_TRACKS } from '../../engine/world/track.ts';
+import { TRAINING_TRACKS, DRIVE_TRACKS, type TrainingTrack } from '../../engine/world/track.ts';
 import { TRAFFIC_LEVELS, type TrafficLevel } from '../../engine/world/traffic.ts';
 import { state, persist } from '../state.ts';
 import { Seg, Select, type Choice } from '../components/controls.tsx';
@@ -9,7 +9,12 @@ import { Seg, Select, type Choice } from '../components/controls.tsx';
 export type Mode = 'me' | 'brain';
 
 const SEATS: Choice<Mode>[] = [{ id: 'me', title: 'Еду я' }, { id: 'brain', title: 'Едет мозг' }];
-const TRACKS: Choice[] = TRAINING_TRACKS.map(({ id, name }) => ({ id, title: name }));
+/** Сначала трассы уроков, потом длинные — покататься: у них в названии видно, чем они другие */
+const longTitle = ({ name, lanes }: TrainingTrack) => `${name} · длинная${lanes ? `, ${lanes} полосы` : ''}`;
+const TRACKS: Choice[] = [
+  ...TRAINING_TRACKS.map(({ id, name }) => ({ id, title: name })),
+  ...DRIVE_TRACKS.map((t) => ({ id: t.id, title: longTitle(t) })),
+];
 
 type DriveBarProps = {
   mode: () => Mode;
