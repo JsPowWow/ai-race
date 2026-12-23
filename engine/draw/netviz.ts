@@ -158,7 +158,7 @@ export function drawGrowth(canvas: HTMLCanvasElement, history: GrowthPoint[]): v
   const ctx = context2d(canvas);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
-  const muted = css('--muted'), line = css('--line'), accent = css('--you-text'), good = css('--good'), crowd = css('--brain'), ink = css('--ink');
+  const muted = css('--muted'), line = css('--line'), accent = css('--you-text'), good = css('--good'), crowd = css('--brain-text'), ink = css('--ink');
   ctx.font = '11px "JetBrains Mono", ui-monospace, monospace';
   const padL = 40, padR = 10, padT = 14, padB = 20;
   const W = cw - padL - padR, H = ch - padT - padB;
@@ -186,7 +186,7 @@ export function drawGrowth(canvas: HTMLCanvasElement, history: GrowthPoint[]): v
   for (let i = 0; i < n; i += step) ctx.fillText(String(history[i].gen), x(i), padT + H + 5);
 
   // столбики: доля доехавших
-  ctx.fillStyle = crowd; ctx.globalAlpha = 0.35;
+  ctx.fillStyle = crowd; ctx.globalAlpha = 0.5;
   const barW = Math.max(1, Math.min(14, slot * 0.7));
   history.forEach((h, i) => {
     const share = h.population ? (100 * h.finishers) / h.population : 0;
