@@ -8,7 +8,7 @@ import { num } from '../format.ts';
 export type SwarmSetup = {
   track: string; traffic: TrafficLevel; parts: string[]; own: boolean;
   mutation: string; rate: number; population: number; parents: 1 | 2; think: string;
-  /** Сколько раз правили файлы студента с открытия страницы: { mutate: 2 } — mutate.js поправлен дважды */
+  /** Сколько раз правили файлы student/ с открытия страницы: { mutate: 2 } — mutate.js поправлен дважды */
   code: Record<string, number>;
 };
 

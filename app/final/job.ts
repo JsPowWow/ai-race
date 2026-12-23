@@ -15,7 +15,7 @@ export type JobEntry = Pick<FinalEntry, 'id' | 'brain' | 'sensors' | 'thinkId' |
 /** Задача: участник и seed трассы этапа */
 export type Job = { entry: JobEntry; seed: string };
 
-/** Встроенные варианты мозга — из исходного student/think.js: правки преподавателя на «Коде» на финал не влияют */
+/** Встроенные варианты мозга — из исходного student/think.js: правки на «Коде» в этом браузере на финал не влияют */
 export const BUILT_IN: Record<string, { think: Think } | undefined> = thinkVariants;
 
 const tracks = new Map<string, Track>();

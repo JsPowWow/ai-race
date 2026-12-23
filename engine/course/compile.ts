@@ -1,4 +1,4 @@
-// Текст ES-модуля студента → объект с его экспортами.
+// Текст ES-модуля игрока → объект с его экспортами.
 //
 // Текст превращается в функцию через new Function. Это НЕ песочница: код выполнится с теми же
 // правами, что и место, где его запустили. Поэтому:
@@ -16,10 +16,10 @@ export const BLOCKED = [
 ];
 const HELPERS = { lerp, randomBetween, randomGauss, sigmoid, clamp };
 
-/** Экспорты модуля студента: что там объявлено, заранее не знаем */
+/** Экспорты модуля игрока: что там объявлено, заранее не знаем */
 export type StudentModule = Record<string, unknown>;
 
-/** Бросает то, что бросил код студента (с исходным стеком) */
+/** Бросает то, что бросил код игрока (с исходным стеком) */
 export function compileSource(src: string): StudentModule {
   const names = [...src.matchAll(/export\s+(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
   const body = src
@@ -31,7 +31,7 @@ export function compileSource(src: string): StudentModule {
 }
 
 /** Свой вариант мозга из текста think.js: функция thinkVariants.mine.think */
-/** Функция из кода студента: что она принимает и возвращает, проверяют уже там, где её зовут */
+/** Функция из кода игрока: что она принимает и возвращает, проверяют уже там, где её зовут */
 export type StudentFunction = (...args: unknown[]) => unknown;
 
 export function compileMineThink(src: string): StudentFunction {

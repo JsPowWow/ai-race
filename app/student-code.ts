@@ -1,4 +1,4 @@
-// Код студентов: исходные модули из student/ + правки, сделанные на вкладке «Код».
+// Код игрока: исходные модули из student/ + правки, сделанные на вкладке «Код».
 import * as controls from '../student/controls.js';
 import * as think from '../student/think.js';
 import * as mutate from '../student/mutate.js';
@@ -18,7 +18,7 @@ import { messageOf } from '@reely/basics';
 export type ThinkVariant = { title?: string; hint?: string; think: (inputs: number[], brain: Brain) => number[] };
 
 /**
- * Что сайт берёт из файлов студента. Студент может переписать файл как угодно — поэтому
+ * Что сайт берёт из файлов student/. Игрок может переписать файл как угодно — поэтому
  * обязательные экспорты (required ниже) проверяет applySource, а вызовы обёрнуты в try там, где их зовут.
  */
 export type StudentFiles = {
@@ -35,7 +35,7 @@ export type StudentFiles = {
   crossover: { crossover(mom: Brain, dad: Brain): Brain };
 };
 export type FileId = keyof StudentFiles;
-/** Файл студента на вкладке «Код»: required — что он обязан экспортировать, task — задание */
+/** Файл student/ на вкладке «Код»: required — что он обязан экспортировать, task — задание */
 export type StudentFile = { id: FileId; file: string; title: string; required: string[]; task: string };
 
 // Порядок — как в уроке 3: фитнес, мутация, свой мозг; управление и кроссовер — бонус
@@ -80,11 +80,11 @@ export const originalSource = (id: FileId): string => (SOURCES as Record<string,
 export const getSource = (id: FileId): string => load<string | null>(`code:${id}`, null) ?? originalSource(id);
 export const isEdited = (id: FileId): boolean => load<string | null>(`code:${id}`, null) !== null;
 
-// ── как выполняется код студента ──
+// ── как выполняется код игрока ──
 // Сама компиляция и её ограничения описаны в engine/course/compile.ts.
 // Здесь — то, что нужно редактору: синтаксис с номером строки и номер строки у ошибок выполнения.
 
-/** Ошибка в коде студента с номером строки (если его удалось понять) */
+/** Ошибка в коде игрока с номером строки (если его удалось понять) */
 export class CodeError extends Error {
   line: number | null;
   /** syntax — не разобрался текст, runtime — упало при запуске, contract — нет нужного export */
@@ -119,7 +119,7 @@ const lineShift = (() => {
   return null;
 })();
 
-/** Номер строки в файле студента, где случилась ошибка (или null) */
+/** Номер строки в файле student/, где случилась ошибка (или null) */
 export function errorLine(error: unknown): number | null {
   if (error instanceof CodeError) return error.line;
   if (lineShift === null || !(error instanceof Error) || !error.stack) return null;

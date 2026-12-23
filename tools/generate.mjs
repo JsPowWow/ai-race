@@ -1,7 +1,7 @@
 // Сгенерированные модули в app/generated/ — их берут и сборка сайта (tools/build.mjs), и сервер разработки (vite.config.ts).
 //
 //   sources.js    — исходники student/*.js для вкладки «Код»;
-//   course-key.js — открытый ключ курса (им «Экзамен» запечатывает файл для сдачи);
+//   course-key.js — открытый ключ финала (им «Экзамен» запечатывает файл для сдачи);
 //   bots.js       — боты-соперники из tools/bots.json;
 //   race-worker.js, car-writer.js — код Web Worker финала и записи гаража строкой.
 //
@@ -23,7 +23,7 @@ export function writeDataModules() {
   const SOURCES = Object.fromEntries(['controls', 'think', 'mutate', 'fitness', 'crossover'].map((id) => [id, r(`student/${id}.js`)]));
   w('app/generated/sources.js', `// Сгенерировано tools/generate.mjs: исходники student/*.js для вкладки «Код».\nexport const SOURCES = ${JSON.stringify(SOURCES, null, 1)};\n`);
   const courseKey = existsSync(new URL('course-key.json', ROOT)) ? r('course-key.json').trim() : 'null';
-  w('app/generated/course-key.js', `// Сгенерировано tools/generate.mjs из course-key.json: открытый ключ курса.\nexport const COURSE_KEY = ${courseKey};\n`);
+  w('app/generated/course-key.js', `// Сгенерировано tools/generate.mjs из course-key.json: открытый ключ финала.\nexport const COURSE_KEY = ${courseKey};\n`);
   w('app/generated/bots.js', `// Сгенерировано tools/generate.mjs из tools/bots.json (tools/train-bots.mjs): боты-соперники для гонки.\nexport const BOTS = ${r('tools/bots.json')};\n`);
 }
 

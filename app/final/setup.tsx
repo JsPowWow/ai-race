@@ -95,7 +95,7 @@ function Works(): Node {
         <FileButton id="fKey" onFiles={([file]) => chooseKey(file)}>🔑 Секретный ключ</FileButton>
       </div>
       <p className={() => (keyNote.value.error ? 'note error' : 'note')} id="fKeyNote" aria={{ role: 'status' }}>{() => keyNote.value.text}</p>
-      <p className="hint">Папка с работами: после <code>tools/collect-entries.mjs</code> или <code>gh classroom clone</code> — «ник/car.sealed.json». Можно перетащить её прямо на трассу. Запечатанные работы откроются, когда выберете секретный ключ курса.</p>
+      <p className="hint">Папка с работами: после <code>tools/collect-entries.mjs</code> — «ник/car.sealed.json». Можно перетащить её прямо на трассу. Запечатанные работы откроются, когда выберете секретный ключ финала.</p>
       <dl className="stats">
         <div><dt>Участников</dt><dd id="fCount">{() => racers().length}</dd></div>
         <div><dt>Свой код</dt><dd id="fCode">{() => pool.value.entries.filter((e) => e.code).length}</dd></div>
@@ -103,10 +103,10 @@ function Works(): Node {
       </dl>
       <Findings />
       <details className="notes">
-        <summary>Ключи курса</summary>
-        <p className="hint">Студенты запечатывают файл для сдачи открытым ключом курса из <code>course-key.json</code> в репозитории. Открыть его можно только секретным ключом — он хранится у кураторов, в репозиторий его не кладут. Секретный ключ используется только здесь, в браузере, и никуда не отправляется.</p>
-        <p className="hint">Новые ключи нужны, только если секретный потерялся или утёк. После этого замените <code>course-key.json</code>, пересоберите сайт (<code>npm run build</code>), а студенты пересдают работы.</p>
-        <button className="btn small" id="fNewKeys" onClick={makeNewKeys}>Создать новые ключи курса</button>
+        <summary>Ключи финала</summary>
+        <p className="hint">Игроки запечатывают файл для сдачи открытым ключом финала из <code>course-key.json</code> в репозитории. Открыть его можно только секретным ключом — он хранится у ведущих, в репозиторий его не кладут. Секретный ключ используется только здесь, в браузере, и никуда не отправляется.</p>
+        <p className="hint">Новые ключи нужны, только если секретный потерялся или утёк. После этого замените <code>course-key.json</code>, пересоберите сайт (<code>npm run build</code>), а игроки пересдают работы.</p>
+        <button className="btn small" id="fNewKeys" onClick={makeNewKeys}>Создать новые ключи финала</button>
         <p className="note" id="fNewKeysNote" aria={{ role: 'status' }}>{newKeysNote}</p>
       </details>
     </section>

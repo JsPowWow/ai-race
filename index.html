@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AI Race — научи машину ездить без водителя</title>
-<meta name="description" content="Курс JavaScript: машинка с сенсорами и маленькой нейросетью учится ездить — на твоих примерах и сама, эволюцией. В конце — гонка на секретной трассе.">
+<meta name="description" content="Игра на JavaScript: машинка с сенсорами и маленькой нейросетью учится ездить — на твоих примерах и сама, эволюцией. В конце — гонка на секретной трассе.">
 <meta name="theme-color" content="#eef0f3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="AI Race — научи машину ездить без водителя">
-<meta property="og:description" content="Курс JavaScript: машинка с сенсорами и маленькой нейросетью учится ездить — на твоих примерах и сама, эволюцией. В конце — гонка на секретной трассе.">
+<meta property="og:description" content="Игра на JavaScript: машинка с сенсорами и маленькой нейросетью учится ездить — на твоих примерах и сама, эволюцией. В конце — гонка на секретной трассе.">
 <meta property="og:type" content="website">
 <script>try{const t=JSON.parse(localStorage.getItem('ai-race:theme'));if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
 <link rel="preload" href="app/generated/assets/rubik-cyrillic-DveCct9I.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app/generated/app.css?v=fc25cd8754">
-<script type="module" src="app/generated/app.js?v=d1586f12e9"></script>
+<link rel="stylesheet" href="app/generated/app.css?v=f2fd453df0">
+<script type="module" src="app/generated/app.js?v=f0bb4916f4"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">К содержимому</a>
@@ -42,7 +42,7 @@
       <ul class="intro-promise">
         <li><span class="tag ai">ИИ</span><span>Поймёшь, <b>как учится нейросеть</b>: на твоих примерах и сама, через эволюцию.</span></li>
         <li><span class="tag js">JS</span><span>Получишь <b>базовые навыки JavaScript</b>: функции, массивы, объекты, JSON.</span></li>
-        <li><span class="tag race">Гонка</span><span>Соберёшь <b>своего бота</b> — сенсоры и мозг на 100 очков — и выйдешь с ним на гонку против сокурсников.</span></li>
+        <li><span class="tag race">Гонка</span><span>Соберёшь <b>своего бота</b> — сенсоры и мозг на 100 очков — и выйдешь с ним на гонку против других игроков.</span></li>
       </ul>
       <div class="intro-actions">
         <button class="btn primary big" data-start>Поехали</button>
@@ -61,7 +61,7 @@
       <ol class="intro-steps">
         <li><b>Собираем машину.</b> Сенсоры меряют расстояние до бордюров и машин, нейросеть превращает эти числа в руль и педали. Сколько сенсоров вперёд и назад, сколько нейронов — решаешь в «Профиле»: у всех по 100 очков, всё на максимум не купить.</li>
         <li><b>Учим её ездить.</b> Сначала сам: ты ездишь, сеть повторяет за тобой. Потом она учится сама: рой из ста машин пробует, лучшие становятся родителями следующего поколения. Трассы — кольца по три круга, на некоторых дорога расходится, и куда свободно, показывает знак.</li>
-        <li><b>Проверяем и соревнуемся.</b> Экзамен на незнакомых трассах, гонка с ботами, а в финале курса — общая гонка с сокурсниками на секретных трассах.</li>
+        <li><b>Проверяем и соревнуемся.</b> Экзамен на незнакомых трассах, гонка с ботами, а в большом финале — общая гонка всех участников на секретных трассах.</li>
       </ol>
     </section>
     <section class="intro-block">
@@ -131,7 +131,7 @@
       <li><button data-go="train"><span class="n">2</span><b>Учится само</b><span>Рой из ста машин: лучшие становятся родителями, дети чуть-чуть другие.</span><span class="path-status" data-status="train"></span></button></li>
       <li><button data-go="code"><span class="n">3</span><b>Код</b><span>Мастерская: пишешь, за что хвалить машину, как её менять и как она думает.</span><span class="path-status" data-status="code"></span></button></li>
       <li><button data-go="exam"><span class="n">4</span><b>Экзамен</b><span>Проверяем на незнакомых трассах: выучил или понял?</span><span class="path-status" data-status="exam"></span></button></li>
-      <li><button data-go="race"><span class="n">5</span><b>Гонка</b><span>Обгоняешь ботов, а в финале курса — сокурсников на секретных трассах.</span><span class="path-status" data-status="race"></span></button></li>
+      <li><button data-go="race"><span class="n">5</span><b>Гонка</b><span>Обгоняешь ботов, а в большом финале — других игроков на секретных трассах.</span><span class="path-status" data-status="race"></span></button></li>
     </ol>
     <div class="intro-garage">
       <p><b>Машина — в «Профиле»</b>, заглядывать туда можно в любой момент. Там гараж до 12 машин: у каждой свой облик, сборка, мозг, «История» и заезды. Хранятся они в браузере, в папке сайта, а в Chrome и Edge можно держать ещё и копию в папке на диске.</p>
@@ -142,8 +142,8 @@
   <section class="intro-block intro-final" aria-labelledby="introFinalTitle">
     <div class="final-head">
       <span class="tag race">Финал</span>
-      <h2 id="introFinalTitle">Гонка всего курса</h2>
-      <p>В конце курса машины всего потока выходят на одну трассу — секретную, её не видел никто. Сотни участников, три этапа, суперфинал первой десятки и трансляция на большом экране. <b>Твоя машина — одна из этих точек.</b></p>
+      <h2 id="introFinalTitle">Гонка всех участников</h2>
+      <p>В большом финале машины всех участников выходят на одну трассу — секретную, её не видел никто. Сотни участников, три этапа, суперфинал первой десятки и трансляция на большом экране. <b>Твоя машина — одна из этих точек.</b></p>
     </div>
     <div class="final-show">
       <figure class="final-screen">
@@ -155,7 +155,7 @@
       <div class="flap-board final-flaps" id="introFlaps"></div>
     </div>
     <ul class="final-facts">
-      <li><b>Секретные трассы</b><span>Их строят из фразы, которую куратор назовёт только после гонки. Заучить трассу нельзя — можно только научиться ездить.</span></li>
+      <li><b>Секретные трассы</b><span>Их строят из фразы, которую ведущий назовёт только после гонки. Заучить трассу нельзя — можно только научиться ездить.</span></li>
       <li><b>Три этапа и суперфинал</b><span>В зачёт — сумма времени. Не доехал — штраф, но из сошедших выше тот, кто проехал дальше.</span></li>
       <li><b>Номинации</b><span>Победитель, быстрее всех на этапе, самая эпичная авария, самый плавный ход и «чуть-чуть не хватило».</span></li>
       <li><b>Всё честно</b><span>Файл сдаётся запечатанным — чужие веса не подсмотреть. После гонки любой повторит свой заезд у себя.</span></li>

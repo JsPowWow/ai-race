@@ -27,7 +27,7 @@ import { listen } from '@reely/dommy-kit';
 
 /** Вкладка: enter() — её открыли, frame() — нарисовать кадр (зовётся, пока она открыта) */
 export type Tab = { enter(): void; frame(frameNo: number): void };
-/** Финал: его код (Worker, печать, экспорт) нужен только кураторам — грузим, когда вкладку открыли */
+/** Финал: его код (Worker, печать, экспорт) нужен только ведущим — грузим, когда вкладку открыли */
 type FinalModule = { finalTab: Tab; leaveFinal(): void };
 
 const TABS: Record<Exclude<TabId, 'final'>, Tab> = { intro: introTab, profile: profileTab, teach: teachTab, train: trainTab, code: codeTab, exam: examTab, race: raceTab };
@@ -149,7 +149,7 @@ document.fonts.ready.then(lookChanged);
 
 // ── старт ──
 
-/** Один раз: ученик со старой вкладки «Учитель» — в историю мозга */
+/** Один раз: мозг со старой вкладки «Учитель» — в историю мозга */
 function migrateOldData(): void {
   const student = load<Brain | null>('teachStudent', null);
   if (!student) return;
@@ -158,12 +158,12 @@ function migrateOldData(): void {
   state.versions = [{
     id: 'old-student', at: new Date().toISOString(), pinned: true,
     brain: student, config: { ...structuredClone(state.config), think: 'smooth' }, generation: 0, handEdited: false,
-    brainNote: 'ученик со старой вкладки «Учитель»',
+    brainNote: 'мозг со старой вкладки «Учитель»',
   }, ...state.versions];
   persist();
 }
 
-const { failed: failedEdits, frozen } = restoreEdits(); // если код студента здесь зависнет,
+const { failed: failedEdits, frozen } = restoreEdits(); // если код игрока здесь зависнет,
 runAllTests();                                          // при следующей загрузке правки отключатся
 endCodeStartup();
 readPalette();

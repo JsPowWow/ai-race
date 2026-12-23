@@ -226,7 +226,7 @@ function reset(): void {
 
 function FileTabs(): Node {
   return (
-    <div className="filetabs" id="fileTabs" role="tablist" aria={{ ariaLabel: 'Файлы студента' }}>
+    <div className="filetabs" id="fileTabs" role="tablist" aria={{ ariaLabel: 'Твои файлы' }}>
       {FILES.map((meta) => (
         <button role="tab" aria={{ ariaSelected: () => file.value === meta }} onClick={() => openFile(meta)}>
           <span className={() => `dot ${worst(resultsOf(meta.id))}`} aria={{ ariaHidden: true }} />
@@ -269,7 +269,7 @@ function Buttons(): Node {
       )}>
       {() => (
         <div className="pending">
-          <p>{() => `Твои правки в ${file.value.file} пропадут — вернётся файл, каким он был в начале курса.`}</p>
+          <p>{() => `Твои правки в ${file.value.file} пропадут — вернётся файл, каким он был изначально.`}</p>
           <div className="row">
             <button className="btn small danger" id="codeResetYes" onClick={reset}>Вернуть исходный</button>
             <button className="btn small" onClick={() => (confirmingReset.value = false)}>Отмена</button>

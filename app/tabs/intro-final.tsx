@@ -1,7 +1,7 @@
-// Титульная: витрина финала курса — «гонка всего потока» вживую.
+// Титульная: витрина большого финала — «гонка всех участников» вживую.
 // Сорок выдуманных участников едут одну трассу сразу, как на стриме финала: стая полупрозрачная,
 // первая тройка ярко и подписана, табло-флапы с лидерами и полоса прогресса, где каждый — точка.
-// Участники — три бота курса с чуть встряхнутыми весами; всё из seed, поэтому заезд у всех одинаковый.
+// Участники — три бота игры с чуть встряхнутыми весами; всё из seed, поэтому заезд у всех одинаковый.
 import { mount, signal } from '@reely/dommy';
 import { size } from '@reely/dommy-kit';
 import { Camera, fitCanvas, clear, drawTrack, cssColor, UI_FONT } from '../../engine/draw/render.ts';
@@ -36,7 +36,7 @@ const B = ['fox', 'coder', 'cat', 'driver', 'bot', 'moose', 'panda', 'wolf', 'du
 
 type Racer = { nick: string; color: string; brain: Brain; sensors: ReturnType<typeof parseCarFile>['sensors']; think: (typeof thinkVariants)[keyof typeof thinkVariants]['think'] };
 
-/** Участники: бот курса, а веса чуть встряхнуты — как у студентов, которые учили каждый по-своему */
+/** Участники: бот игры, а веса чуть встряхнуты — как у игроков, которые учили каждый по-своему */
 function makeRacers(): Racer[] {
   const rnd = mulberry32(hashString(SEED));
   const pick = <T,>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)];

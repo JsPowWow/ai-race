@@ -1,4 +1,4 @@
-// Титульная страница: о чём курс, живое демо бота, «потрогай мозг» (стенд + табло), дорожка уроков.
+// Титульная страница: о чём игра, живое демо бота, «потрогай мозг» (стенд + табло), дорожка уроков.
 // Почти вся страница — статичный текст в app/markup.html: его удобно читать и править как документ.
 // Здесь — то, что живёт: демо-заезд, стенд с табло мозга и фрагмент настоящего файла бота (он строится из данных бота).
 import { mount, effect } from '@reely/dommy';
@@ -27,7 +27,7 @@ const PAUSE_AFTER_FINISH = 1200; // мс: доехал — постоял, по�
 
 type BotFile = (typeof BOTS)[number];
 const toretto: BotFile = BOTS.find((b) => b.name === 'Торетто') ?? BOTS[0];
-// Демо едет на исходном think.js, а не на правках ученика: титульная работает, даже если код на «Коде» сломан
+// Демо едет на исходном think.js, а не на правках игрока: титульная работает, даже если код на «Коде» сломан
 const bot = parseCarFile(toretto);
 const demoDriver = { brain: bot.brain, sensors: bot.sensors, think: thinkVariants[bot.thinkId as keyof typeof thinkVariants].think };
 
@@ -37,7 +37,7 @@ const canvas = element<HTMLCanvasElement>('#introCanvas');
 const canvasSize = size(canvas);
 const ctx = canvas.getContext('2d');
 const cam = new Camera();
-cam.mode = 'fit';
+cam.mode = 'follow'; // крупно за ботом: видно, как он сам смотрит сенсорами и рулит (вся трасса со стаей — ниже, в финале)
 const track = withTraffic(seedTrack(DEMO_SEED), 'all');
 let car = new Car(track, demoDriver);
 let pauseUntil = 0;
@@ -50,16 +50,17 @@ function drawDemo(): void {
     if (performance.now() > pauseUntil) {
       car = new Car(track, demoDriver);
       pauseUntil = 0;
+      cam.ready = false; // снова на старт — камера прыгает, а не летит через всю трассу
     }
   }
   if (!ctx) return;
   const dpr = fitCanvas(canvas, canvasSize.value);
-  cam.update(canvas, track, null, dpr);
+  cam.update(canvas, track, car, dpr);
   clear(ctx, canvas);
   cam.apply(ctx, canvas);
   drawTrack(ctx, track, cam);
   drawTraffic(ctx, trafficAt(track, track.traffic, car.ticks));
-  drawCar(ctx, car, { color: toretto.color, sensors: true, cam });
+  drawCar(ctx, car, { color: toretto.color, sensors: true, label: toretto.name, cam });
 }
 
 // ── «Потрогай мозг»: стенд и табло одного бота, зажатый сенсор общий ──
@@ -118,7 +119,7 @@ function BrainFile({ file }: { file: BotFile }): Node {
 
 mount(element('#brainFile'), () => <BrainFile file={toretto} />);
 
-// ── карта пути: где ты в курсе ──
+// ── карта пути: где ты в игре ──
 // У каждого урока на титульной — сколько шагов отмечено и достигнута ли цель; кнопка «Поехали» ведёт туда,
 // где остановился. Пришёл впервые — всё как для новичка: «Начнём с урока 1».
 
@@ -154,7 +155,7 @@ effect(() => {
     button.textContent = started ? (PATH.every(passed) ? 'На гонку' : `Продолжить: ${title}`) : 'Поехали';
   }
   element('#introNext').textContent = !started ? 'Начнём с урока 1 — «Я учу»'
-    : PATH.every(passed) ? 'Все пять уроков пройдены — дальше гонка и финал курса'
+    : PATH.every(passed) ? 'Все пять уроков пройдены — дальше гонка и большой финал'
     : `Урок ${n} из 5 — «${title}»`;
 });
 
@@ -162,6 +163,7 @@ export const introTab = {
   enter() {
     car = new Car(track, demoDriver); // каждый раз смотрим заезд с начала
     pauseUntil = 0;
+    cam.ready = false;
     lastFrame = performance.now(); // табло не «догоняет» время, пока вкладка была закрыта
   },
   frame() {

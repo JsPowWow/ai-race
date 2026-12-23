@@ -1,6 +1,6 @@
 // Декор вокруг трассы: лес, домики, всё хозяйство гоночной трассы (огни, трибуны, шины, щиты) и сельская мелочь.
 // Только картинка — сенсоры и физика его не видят (ADR 0005).
-// Расставляется из seed трассы: у всех учеников на одной трассе один и тот же лес.
+// Расставляется из seed трассы: у всех игроков на одной трассе один и тот же лес.
 import { hashString, mulberry32, type Random } from '../core/utils.ts';
 import { worksSigns, type Track, type Point, type Road } from './track.ts';
 import { local, RISE } from '../core/tilt.ts';

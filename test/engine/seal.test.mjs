@@ -27,10 +27,10 @@ test('изменённый файл не открывается', async () => {
   await assert.rejects(openSealed(tampered, secret), /повреждён или изменён/);
 });
 
-test('чужой ключ курса — понятная ошибка', async () => {
+test('чужой ключ финала — понятная ошибка', async () => {
   const other = await generateCourseKeys();
   const sealed = await sealCar(car, 'student-1', other.publicFile);
-  await assert.rejects(openSealed(sealed, secret), /другим ключом курса/);
+  await assert.rejects(openSealed(sealed, secret), /другим ключом финала/);
 });
 
 test('неправильный логин GitHub не запечатать', async () => {

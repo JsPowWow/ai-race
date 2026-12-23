@@ -105,7 +105,7 @@ export function paintMuralAd(ctx: Ctx, ad: Ad, w: number, h: number, p: Palette)
 function words(ad: Ad): [string, string?] {
   switch (ad) {
     case 'ai-race': return ['AI Race', 'учи свою машину'];
-    case 'rs-school': return ['RS School', 'курсы JavaScript'];
+    case 'rs-school': return ['RS School', 'учит JavaScript'];
     case 'reely': return ['reely', 'маленькие пакеты'];
     case 'dommy': return ['dommy', '@reely/dommy'];
     case 'signals': return ['signals', '@reely/signals'];

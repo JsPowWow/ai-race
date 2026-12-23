@@ -41,7 +41,7 @@ export function runExam(): ExamResult[] {
   });
 }
 
-/** Что сказать ученику по итогам */
+/** Что сказать игроку по итогам */
 export function verdict(results: readonly ExamResult[]): string {
   const known = results.filter((r) => r.known && r.status === 'finished').length;
   const unknown = results.filter((r) => !r.known && r.status === 'finished').length;

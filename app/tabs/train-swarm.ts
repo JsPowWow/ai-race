@@ -42,7 +42,7 @@ const track = signal<Track | null>(null);
 const picked = signal<readonly Car[]>([]);
 /** Лидер прошлого поколения: сколько раз заехал в медленную зону на развилке */
 const slowdowns = signal(0);
-/** Ошибка в коде студента: этого поколения — или прошлого, пока новое её ещё не повторило */
+/** Ошибка в коде игрока: этого поколения — или прошлого, пока новое её ещё не повторило */
 const studentError = signal('');
 let lastGenerationError = '';
 /** Сколько поколений закончилось на глазах (×1 и ×4): «Рой сейчас» по нему подсвечивает отбор и мутацию */
@@ -84,7 +84,7 @@ export function trackForGeneration(gen: number, { trackId, seed, traffic }: Trai
 }
 
 /** Мутация по id; неизвестная (например, из старых настроек) — «Точечная» */
-/** «Мой код»: дети — из mutate.js и crossover.js студента (урок 3), а не из встроенных рецептов */
+/** «Мой код»: дети — из mutate.js и crossover.js игрока (урок 3), а не из встроенных рецептов */
 export const OWN_MUTATION = 'own';
 export const mutationId = (id: string): string => (id in MUTATIONS || id === OWN_MUTATION ? id : 'spot');
 
@@ -120,12 +120,12 @@ function recipe(): Omit<EvolutionOptions, 'parent' | 'parent2'> {
 
 // ── поколения ──
 
-/** Ошибка в коде студента, которую рой поймал в этом поколении, — словами для человека */
+/** Ошибка в коде игрока, которую рой поймал в этом поколении, — словами для человека */
 function errorOf(evo: Evolution): string {
   const [error] = evo.errors;
   if (!error) return '';
   const line = errorLine(evo.lastError);
-  return `Ошибка в коде студента${line ? ` (строка ${line})` : ''}: ${error}. Машины едут, но результат может быть странным. Подробности — на вкладке «Код».`;
+  return `Ошибка в твоём коде${line ? ` (строка ${line})` : ''}: ${error}. Машины едут, но результат может быть странным. Подробности — на вкладке «Код».`;
 }
 
 function startGeneration(evo: Evolution): void {
@@ -162,7 +162,7 @@ function saveOften(): void {
 
 /** Чем рой учился в прошлом поколении — чтобы отметить, что поменяли (после перезагрузки сравнивать не с чем) */
 let lastSetup: SwarmSetup | null = null;
-/** Правки кода студента (вкладка «Код») — по файлам: поправил mutate.js — засечка на графике роста */
+/** Правки кода игрока (вкладка «Код») — по файлам: поправил mutate.js — засечка на графике роста */
 const codeEdits: Record<string, number> = {};
 on('code', (id: string) => (codeEdits[id] = (codeEdits[id] ?? 0) + 1));
 function setupOf(trackName: string, population: number): SwarmSetup {

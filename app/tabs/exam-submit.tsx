@@ -26,7 +26,7 @@ canDownload().then((ok: boolean) => (downloadable.value = ok));
 
 /** Почему нельзя скачать файл для сдачи ('' — можно) */
 function sealBlocker(): string {
-  if (!COURSE_KEY) return 'В этой сборке нет ключа курса (course-key.json)';
+  if (!COURSE_KEY) return 'В этой сборке нет ключа финала (course-key.json)';
   if (!loginLooksValid()) return 'Впиши логин на GitHub';
   if (!carFile.value) return 'Сначала обучи мозг';
   return '';
@@ -42,7 +42,7 @@ async function seal(): Promise<void> {
     const sealed = await sealCar(file, currentLogin(), COURSE_KEY);
     await saveFile(SEALED_FILE_NAME, JSON.stringify(sealed));
     emit('did', 'sealed');
-    message.value = `Сохранено: ${SEALED_FILE_NAME}. Его и сдавай пул-реквестом. Открыть его могут только кураторы.`;
+    message.value = `Сохранено: ${SEALED_FILE_NAME}. Его и сдавай пул-реквестом. Открыть его могут только ведущие финала.`;
   } catch (e) {
     message.value = failure(e, `Не получилось: ${messageOf(e)}`);
   }
@@ -85,7 +85,7 @@ export function Submit(): Node {
         <button className="btn primary" id="pSeal" hidden={() => !downloadable.value} disabled={() => !!sealBlocker()}
           title={() => sealBlocker() || null} onClick={seal}>Скачать для сдачи</button>
       </div>
-      <p className="hint">Файл для сдачи запечатан ключом курса: открыть его могут только кураторы. Поэтому его можно спокойно выкладывать в пул-реквест — никто не подсмотрит твои веса и код.</p>
+      <p className="hint">Файл для сдачи запечатан ключом финала: открыть его могут только ведущие. Поэтому его можно спокойно выкладывать в пул-реквест — никто не подсмотрит твои веса и код.</p>
       <details>
         <summary>Открытый файл — для себя</summary>
         <p className="hint">Обычный JSON: чтобы после финала перепроверить свой заезд на вкладке «Гонка» или поделиться с кем-то нарочно.</p>

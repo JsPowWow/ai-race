@@ -19,7 +19,7 @@ import { mutate } from '../student/mutate.js';
 const SENSORS = { count: 7, spread: 120, length: 180 };
 const HIDDEN = [8];
 const OUTPUTS = BUTTONS.length;
-// опыт ставился до «одной формы на весь курс» (#4): здесь у мозга только то, что перечислено у варианта, без заметок
+// опыт ставился до «одной формы на всю игру» (#4): здесь у мозга только то, что перечислено у варианта, без заметок
 const createBrain = (sizes) => create(sizes, Math.random, 0);
 const now = (inputs) => inputs.slice(0, SENSORS.count + 1); // сенсоры и скорость — без того, что машина добавляет сама
 const smoothNow = thinkVariants.smooth.think;

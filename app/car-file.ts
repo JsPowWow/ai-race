@@ -42,7 +42,7 @@ export function fromCarFile(file: unknown, fallbackColor = CAR_COLORS[0]): Entra
   const parsed = parseCarFile(file);
   // parseCarFile пропускает только объекты: у всего прочего нет format
   const entrant: Entrant = { ...parsed, color: parsed.color ?? fallbackColor, file: file as object, think: null };
-  // Чужой код не запускаем сразу: сначала его читает преподаватель (см. approveCode)
+  // Чужой код не запускаем сразу: сначала его читает человек (см. approveCode)
   if (parsed.code) return entrant;
   const variants = live.think.thinkVariants ?? {};
   const variant = Object.hasOwn(variants, parsed.thinkId) ? variants[parsed.thinkId] : undefined;

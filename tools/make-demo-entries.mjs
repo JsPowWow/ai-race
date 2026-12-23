@@ -1,8 +1,8 @@
 // Папка с выдуманными работами для репетиции финала.
 //   node tools/make-demo-entries.mjs [сколько=300] [папка=demo-entries] [--seal]
-// С --seal работы запечатаны демо-ключом курса, а его секретная половина лежит рядом: <папка>.private-key.json.
+// С --seal работы запечатаны демо-ключом финала, а его секретная половина лежит рядом: <папка>.private-key.json.
 // Среди запечатанных есть «вор» (сдал чужой файл) и опечатка в логине.
-// Внутри: <ник>/car.json — как после `gh classroom clone` или tools/collect-entries.mjs.
+// Внутри: <ник>/car.json — как после tools/collect-entries.mjs.
 // Есть всё, что бывает в жизни: одинаковые файлы, свой код, зависший код, битый файл, лишние JSON.
 import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'fs';
 import { join } from 'path';
@@ -34,7 +34,7 @@ function mutated(brain, rate) {
 }
 
 // Перемешать скрытые нейроны: машина едет так же, а веса выглядят по-другому —
-// как у настоящих студентов, которые учили сеть каждый со своего случайного старта
+// как у настоящих участников, которые учили сеть каждый со своего случайного старта
 function shuffleHidden(brain) {
   for (let k = 0; k < brain.layers.length - 1; k++) {
     const layer = brain.layers[k], next = brain.layers[k + 1];

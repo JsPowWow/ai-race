@@ -404,7 +404,7 @@ export function castSegment(track: Track, x1: number, y1: number, x2: number, y2
 // ── Готовые тренировочные трассы ──────────────────────────────
 // Программы для черепашки (см. drawRing в turtle.ts). Прямые 'fit' черепашка подгоняет сама, чтобы кольцо замкнулось.
 
-/** Учебная трасса: программа для черепашки */
+/** Трасса урока: программа для черепашки */
 export type TrainingTrack = { id: string; name: string; program: Command[]; maze?: boolean };
 
 export const TRAINING_TRACKS: TrainingTrack[] = [
@@ -451,7 +451,7 @@ export function getTrainingTrack(id: string): Track {
   let track = cache.get(id);
   if (!track) {
     const def = TRAINING_TRACKS.find((t) => t.id === id);
-    if (!def) throw new Error(`Нет учебной трассы «${id}»`);
+    if (!def) throw new Error(`Нет трассы урока «${id}»`);
     const drawn = drawRing(def.program);
     if (!drawn) throw new Error(`Трасса «${def.name}» не замыкается: поправь её программу`);
     track = buildTrack({ ...def, ...drawn });

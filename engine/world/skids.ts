@@ -1,6 +1,6 @@
 // Следы шин на асфальте: полустёртые чёрные полосы там, где тормозят и газуют, — трасса «объезжена».
 // Только картинка, как декор (ADR 0005): машины и сенсоры их не видят.
-// Из seed трассы — у всех учеников на одной трассе одни и те же следы.
+// Из seed трассы — у всех игроков на одной трассе одни и те же следы.
 import { hashString, mulberry32, clamp, type Random } from '../core/utils.ts';
 import { pointAt, type Track, type Point } from './track.ts';
 import { cornersOf } from './scenery.ts';

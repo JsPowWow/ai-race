@@ -1,4 +1,4 @@
-// Финал, шаг 1: работы участников. Файлы из папки, секретный ключ курса, чужие файлы, которые куратор допустил,
+// Финал, шаг 1: работы участников. Файлы из папки, секретный ключ финала, чужие файлы, которые ведущий допустил,
 // и аватары, которые он спрятал перед стримом. Всё — только в памяти вкладки.
 import { computed, signal } from '@reely/dommy';
 import { generateCourseKeys, importPrivateKey } from '../../engine/course/seal.ts';
@@ -16,7 +16,7 @@ export type Note = { text: string; error?: boolean };
 
 const emptyPool = (): Pool => ({ entries: [], problems: [], twins: [], similar: [], foreign: [], skipped: 0, sealed: 0, opened: 0, locked: 0 });
 
-/** Файлы, как их прочитали, и секретный ключ курса. Ключ не покидает память вкладки: никуда не шлём и не сохраняем */
+/** Файлы, как их прочитали, и секретный ключ финала. Ключ не покидает память вкладки: никуда не шлём и не сохраняем */
 let files: SourceFile[] = [];
 let courseKey: CourseKey | null = null;
 /** Номер последней сборки работ: пока открывали старую папку, могли выбрать новую — старый ответ уже не нужен */
@@ -24,9 +24,9 @@ let loading = 0;
 
 /** Работы, собранные из файлов */
 export const pool = signal<Pool>(emptyPool());
-/** Чужие файлы (id участников), которые куратор всё-таки допустил */
+/** Чужие файлы (id участников), которые ведущий всё-таки допустил */
 export const allowed = signal<ReadonlySet<string>>(new Set());
-/** Кто едет: все, кроме «чужих» файлов, которые куратор не допустил */
+/** Кто едет: все, кроме «чужих» файлов, которые ведущий не допустил */
 export const racers = computed(() => pool.value.entries.filter((e) => !e.foreign || allowed.value.has(e.id)));
 
 
@@ -55,7 +55,7 @@ export async function chooseKey(file: File): Promise<void> {
     courseKey = await importPrivateKey(JSON.parse(await file.text()));
     const match = !COURSE_KEY || COURSE_KEY.kid === courseKey.kid;
     keyNote.value = {
-      text: `Ключ курса ${courseKey.kid} выбран${match ? '' : ` — но сайт шифрует ключом ${COURSE_KEY.kid}: это ключ от другого набора`}.`,
+      text: `Ключ финала ${courseKey.kid} выбран${match ? '' : ` — но сайт шифрует ключом ${COURSE_KEY.kid}: это ключ от другого набора`}.`,
       error: !match,
     };
     await rebuild();
@@ -66,13 +66,13 @@ export async function chooseKey(file: File): Promise<void> {
   }
 }
 
-/** Новая пара ключей курса: секретный — кураторам, открытый — в репозиторий вместо course-key.json */
+/** Новая пара ключей финала: секретный — ведущим, открытый — в репозиторий вместо course-key.json */
 export async function makeNewKeys(): Promise<void> {
   try {
     const { publicFile, privateFile } = await generateCourseKeys();
     await saveFile(`ai-race-private-key-${privateFile.kid}.json`, JSON.stringify(privateFile, null, 2));
     await saveFile('course-key.json', `${JSON.stringify(publicFile, null, 2)}\n`);
-    newKeysNote.value = `Готово, ключ ${publicFile.kid}. Секретный — сохраните у кураторов. course-key.json — замените в репозитории и пересоберите сайт.`;
+    newKeysNote.value = `Готово, ключ ${publicFile.kid}. Секретный — сохраните у ведущих. course-key.json — замените в репозитории и пересоберите сайт.`;
   } catch (e) {
     newKeysNote.value = `Не получилось: ${messageOf(e)}`;
   }

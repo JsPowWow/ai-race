@@ -1,9 +1,9 @@
 // Работы участников финала: файлы → список участников.
 //
-// Откуда берутся файлы — неважно: папка из `gh classroom clone`, папка от tools/collect-entries.mjs,
+// Откуда берутся файлы — неважно: папка от tools/collect-entries.mjs,
 // просто несколько .json. Автор определяется по пути: «папка автора/что-угодно.json» или «ник.json».
 // Другие JSON (package.json и т. п.) молча пропускаем.
-// Запечатанные файлы (car.sealed.json) сначала открываем секретным ключом курса — см. openSealedFiles.
+// Запечатанные файлы (car.sealed.json) сначала открываем секретным ключом финала — см. openSealedFiles.
 import { isPlainObject, isString, messageOf } from '@reely/basics';
 import { parseCarFile, CAR_COLORS } from '../../engine/course/car-file.ts';
 import type { ParsedCar } from '../../engine/course/car-file.ts';

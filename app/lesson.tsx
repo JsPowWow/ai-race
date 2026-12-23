@@ -223,7 +223,7 @@ export function renderLesson(tab: string): void {
   shownPage.value = tab in PAGES ? (tab as keyof typeof PAGES) : null;
 }
 
-// Шаг отмечается сам, когда ученик сделал то, что в нём сказано (lessons.ts → auto). Снять отметку можно кнопкой.
+// Шаг отмечается сам, когда игрок сделал то, что в нём сказано (lessons.ts → auto). Снять отметку можно кнопкой.
 function did(what: string): void {
   for (const [tab, lesson] of Object.entries(LESSONS)) {
     if (!isLessonTab(tab) || !('auto' in lesson)) continue;

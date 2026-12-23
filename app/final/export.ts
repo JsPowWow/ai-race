@@ -1,4 +1,4 @@
-// Итоги финала в файлы: RESULTS.md (опубликовать в репозитории), CSV (таблица для баллов), JSON (всё подряд).
+// Итоги финала в файлы: RESULTS.md (опубликовать в репозитории), CSV (таблица для своих подсчётов), JSON (всё подряд).
 import { STAGES, stageLabel, stageSeed, stageTime } from '../../engine/world/rally.ts';
 import { num, secs } from '../format.ts';
 import type { StageResult } from '../../engine/world/rally.ts';

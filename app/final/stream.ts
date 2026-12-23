@@ -146,7 +146,7 @@ export function frame(frameNo: number): void {
 function drawWaiting(): void {
   drawScene(getTrainingTrack('warmup'));
   const count = racers.peek().length;
-  setHud([bold('Финал курса'), count ? field('участников', count) : 'загрузите работы', calc.peek() ? '' : 'потом — «Посчитать финал»']);
+  setHud([bold('Большой финал'), count ? field('участников', count) : 'загрузите работы', calc.peek() ? '' : 'потом — «Посчитать финал»']);
 }
 
 function drawReplay(now: StageReplay): void {

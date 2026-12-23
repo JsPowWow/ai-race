@@ -1,4 +1,4 @@
-// Файл машины приходит от студента — проверяем всё, что в нём может быть не так.
+// Файл машины приходит от игрока — проверяем всё, что в нём может быть не так.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCarFile } from '../../engine/course/car-file.ts';

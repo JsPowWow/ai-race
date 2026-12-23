@@ -1,7 +1,7 @@
-// Новая пара ключей курса.
+// Новая пара ключей финала.
 //   node tools/course-keys.mjs [куда положить секретный ключ=../ai-race-private-key.json]
 // Открытый ключ пишется в course-key.json (его коммитят), секретный — рядом с репозиторием, НЕ внутри.
-// То же самое умеет кнопка «Создать ключи курса» на вкладке «Финал».
+// То же самое умеет кнопка «Создать новые ключи финала» на вкладке «Финал» → «Ключи финала».
 import { writeFileSync, existsSync } from 'fs';
 import { generateCourseKeys } from '../engine/course/seal.ts';
 
@@ -13,4 +13,4 @@ if (existsSync(privatePath)) {
 const { publicFile, privateFile } = await generateCourseKeys();
 writeFileSync('course-key.json', `${JSON.stringify(publicFile, null, 2)}\n`);
 writeFileSync(privatePath, `${JSON.stringify(privateFile, null, 2)}\n`);
-console.log(`Ключ курса ${publicFile.kid}\n  открытый → course-key.json (закоммитьте и пересоберите: npm run build)\n  секретный → ${privatePath} (храните у кураторов, не публикуйте)`);
+console.log(`Ключ финала ${publicFile.kid}\n  открытый → course-key.json (закоммитьте и пересоберите: npm run build)\n  секретный → ${privatePath} (храните у ведущих финала, не публикуйте)`);

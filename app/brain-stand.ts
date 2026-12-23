@@ -36,7 +36,7 @@ export type Stand = {
  */
 export function createStand(canvas: HTMLCanvasElement, file: { color: string }): Stand {
   const bot = parseCarFile(file);
-  // берём исходный вариант «думания», а не правки ученика: демо на титульной работает всегда
+  // берём исходный вариант «думания», а не правки игрока: демо на титульной работает всегда
   const think = thinkVariants[bot.thinkId as keyof typeof thinkVariants].think;
   const track = getTrainingTrack('warmup');
   const home = pointAt(track, HOME);

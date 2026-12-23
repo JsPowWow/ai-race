@@ -52,5 +52,5 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 
 ## Язык
 
-`GLOSSARY.md` и ADR пишем по-русски. Термины — те, что видит студент в интерфейсе («мозг», «заезд», «рой», «этап», «суперфинал»),
+`GLOSSARY.md` и ADR пишем по-русски. Термины — те, что видит игрок в интерфейсе («мозг», «заезд», «рой», «этап», «суперфинал»),
 в скобках — имя в коде (`champion`, `run`, `evolution`, `stage`).

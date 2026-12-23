@@ -6,15 +6,15 @@ import { trafficAt, type TrafficSpot } from '../world/traffic.ts';
 import type { Track } from '../world/track.ts';
 import type { Mutate } from './recipes.ts';
 
-/** Ребёнок от двух родителей (функция студента: что вернёт — проверяем) */
+/** Ребёнок от двух родителей (функция игрока: что вернёт — проверяем) */
 export type Crossover = (mom: Brain, dad: Brain) => unknown;
-/** Оценка заезда (функция студента): чем больше, тем лучше */
+/** Оценка заезда (функция игрока): чем больше, тем лучше */
 export type Fitness = (report: CarReport) => number;
 
 /** Соперник: чужая машина со своим мозгом, «глазами» и think. Едет рядом с роем, но в отборе не участвует */
 export type Rival = { brain: Brain; think: Think; sensors: Sensors };
 
-/** Настройки роя. think/mutate/fitness/crossover — функции студента: их можно подменять между поколениями */
+/** Настройки роя. think/mutate/fitness/crossover — функции игрока: их можно подменять между поколениями */
 export type EvolutionOptions = {
   /** размеры слоёв сети */
   sizes: number[];
@@ -54,7 +54,7 @@ function brainOf(car: Car): Brain {
   return car.brain;
 }
 
-/** Текст ошибки из чего угодно, что бросил код студента */
+/** Текст ошибки из чего угодно, что бросил код игрока */
 
 export class Evolution {
   sizes: number[]; sensors: Sensors;
@@ -75,7 +75,7 @@ export class Evolution {
     // форма сети и «глаза»
     this.sizes = sizes;
     this.sensors = sensors;
-    // функции студента
+    // функции игрока
     this.think = think;
     this.mutate = mutate;
     this.fitness = fitness;
@@ -135,7 +135,7 @@ export class Evolution {
     this.rivalCars = this.rivals.map((r) => new Car(track, { brain: cloneBrain(r.brain), think: r.think, sensors: r.sensors }));
   }
 
-  /** Ребёнок двух родителей через crossover() студента, с проверкой формы */
+  /** Ребёнок двух родителей через crossover() игрока, с проверкой формы */
   makeChild(mom: Brain, dad: Brain): Brain {
     try {
       const child = this.crossover?.(cloneBrain(mom), cloneBrain(dad));

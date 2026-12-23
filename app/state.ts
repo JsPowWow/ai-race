@@ -138,7 +138,7 @@ export const sameSizes = (a: Shape, b: Shape): boolean => sizesOf(a).join() === 
 export const brainTitle = (): string => state.brainNote || 'свой мозг'; // номер поколения — про рой, а не про мозг: рой идёт, а мозг меняют «Взять»
 
 export type { ThinkVariant };
-/** Варианты «мозга» из think.js (студент мог их сломать — тогда пусто) */
+/** Варианты «мозга» из think.js (игрок мог их сломать — тогда пусто) */
 export const thinkVariants = (): Record<string, ThinkVariant> => live.think.thinkVariants ?? {};
 export const thinkVariant = (id: string): ThinkVariant | undefined => thinkVariants()[id] ?? thinkVariants().step;
 export const thinkFn = (id = state.config.think): ThinkVariant['think'] => {
@@ -157,7 +157,7 @@ type Events = {
   reset: undefined;
   /** Рой закончил поколение: график, рекорды и номер поколения поменялись (мозг — нет, его берут «Взять») */
   generation: undefined;
-  /** Применён код студента: id файла */
+  /** Применён код игрока: id файла */
   code: string;
   /** Поменялись сенсоры, слои или вариант мозга */
   config: undefined;
@@ -169,7 +169,7 @@ type Events = {
   garage: undefined;
   /** Что-то поменялось в машине: гаражу пора записать её */
   save: undefined;
-  /** Ученик сделал шаг урока: 'exam', 'race:start', 'code:think'… (см. app/lessons.ts) */
+  /** Игрок сделал шаг урока: 'exam', 'race:start', 'code:think'… (см. app/lessons.ts) */
   did: string;
 };
 export type AppEvent = keyof Events;

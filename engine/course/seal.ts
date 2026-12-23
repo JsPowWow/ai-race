@@ -1,12 +1,12 @@
-// Запечатанная сдача: файл машины, который может открыть только куратор.
+// Запечатанная сдача: файл машины, который может открыть только ведущий финала.
 //
-// Как замок и ключ. Открытый ключ курса (course-key.json в репозитории) — «открытый замок»:
+// Как замок и ключ. Открытый ключ финала (course-key.json в репозитории) — «открытый замок»:
 // защёлкнуть им файл может кто угодно. Секретный ключ — единственный ключ от этих замков,
-// он хранится только у кураторов и в репозиторий не попадает.
+// он хранится только у ведущих финала и в репозиторий не попадает.
 //
 // Всё на WebCrypto (crypto.subtle) — он встроен и в браузер, и в Node:
 //  • для каждого файла — одноразовая пара ECDH P-256;
-//  • одноразовый секрет + открытый ключ курса → общий секрет → HKDF-SHA-256 → ключ AES-GCM;
+//  • одноразовый секрет + открытый ключ финала → общий секрет → HKDF-SHA-256 → ключ AES-GCM;
 //  • AES-GCM шифрует { логин, машина, время } и заодно проверяет целостность:
 //    изменённый файл просто не расшифруется.
 // Каждый раз ключ новый, поэтому один и тот же файл, запечатанный дважды, выглядит по-разному —
@@ -43,9 +43,9 @@ async function keyId(publicJwk: JsonWebKey): Promise<string> {
 /** Оставить в ключе только нужные поля */
 const clean = ({ kty, crv, x, y, d }: JsonWebKey): JsonWebKey => (d ? { kty, crv, x, y, d } : { kty, crv, x, y });
 
-/** Файл открытого ключа курса (course-key.json). format проверяем при чтении: файлы приходят снаружи */
+/** Файл открытого ключа финала (course-key.json). format проверяем при чтении: файлы приходят снаружи */
 export type PublicKeyFile = { format: string; kid: string; created: string; publicKey: JsonWebKey };
-/** Файл секретного ключа — только у кураторов */
+/** Файл секретного ключа — только у ведущих финала */
 export type PrivateKeyFile = { format: string; kid: string; created: string; privateKey: JsonWebKey; note?: string };
 /** Запечатанный файл машины (car.sealed.json) */
 export type SealedFile = { format: string; kid: string; name: string; epk: JsonWebKey; salt: string; iv: string; data: string };
@@ -54,7 +54,7 @@ export type SealedContent = { login: string; car: unknown; sealedAt: string };
 /** Секретный ключ, готовый открывать печати (importPrivateKey) */
 export type CourseKey = { kid: string; key: CryptoKey };
 
-/** Новая пара ключей курса: { publicFile, privateFile } — готовые к сохранению объекты */
+/** Новая пара ключей финала: { publicFile, privateFile } — готовые к сохранению объекты */
 export async function generateCourseKeys(): Promise<{ publicFile: PublicKeyFile; privateFile: PrivateKeyFile }> {
   const pair = await subtle().generateKey(ECDH, true, ['deriveBits']);
   const publicKey = clean(await subtle().exportKey('jwk', pair.publicKey));
@@ -63,7 +63,7 @@ export async function generateCourseKeys(): Promise<{ publicFile: PublicKeyFile;
   const created = new Date().toISOString();
   return {
     publicFile: { format: PUBLIC_KEY_FORMAT, kid, created, publicKey },
-    privateFile: { format: PRIVATE_KEY_FORMAT, kid, created, privateKey, note: 'Секретный ключ курса AI Race. Не публикуйте и не коммитьте.' },
+    privateFile: { format: PRIVATE_KEY_FORMAT, kid, created, privateKey, note: 'Секретный ключ финала AI Race. Не публикуйте и не коммитьте.' },
   };
 }
 
@@ -73,9 +73,9 @@ async function aesKey(privateKey: CryptoKey, publicKey: CryptoKey, salt: Uint8Ar
   return subtle().deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: INFO }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-/** Запечатать файл машины открытым ключом курса. login — ник на GitHub. */
+/** Запечатать файл машины открытым ключом финала. login — ник на GitHub. */
 export async function sealCar(car: unknown, login: string, publicFile: PublicKeyFile | undefined): Promise<SealedFile> {
-  if (publicFile?.format !== PUBLIC_KEY_FORMAT) throw new Error('это не открытый ключ курса');
+  if (publicFile?.format !== PUBLIC_KEY_FORMAT) throw new Error('это не открытый ключ финала');
   if (!GITHUB_LOGIN.test(login)) throw new Error('впиши свой логин на GitHub');
   const coursePublic = await subtle().importKey('jwk', publicFile.publicKey, ECDH, false, []);
   const once = await subtle().generateKey(ECDH, true, ['deriveBits']);
@@ -90,7 +90,7 @@ export async function sealCar(car: unknown, login: string, publicFile: PublicKey
 
 /** Прочитать файл секретного ключа. Возвращает { kid, key } для openSealed. */
 export async function importPrivateKey(privateFile: PrivateKeyFile | undefined): Promise<CourseKey> {
-  if (privateFile?.format !== PRIVATE_KEY_FORMAT) throw new Error('это не секретный ключ курса AI Race');
+  if (privateFile?.format !== PRIVATE_KEY_FORMAT) throw new Error('это не секретный ключ финала AI Race');
   const key = await subtle().importKey('jwk', privateFile.privateKey, ECDH, false, ['deriveBits']);
   return { kid: privateFile.kid, key };
 }
@@ -98,7 +98,7 @@ export async function importPrivateKey(privateFile: PrivateKeyFile | undefined):
 /** Открыть запечатанный файл. Возвращает { login, car, sealedAt }. Бросает Error с понятным текстом. */
 export async function openSealed(sealed: SealedFile | undefined, { kid, key }: CourseKey): Promise<SealedContent> {
   if (sealed?.format !== SEALED_FORMAT) throw new Error('это не запечатанный файл машины');
-  if (sealed.kid !== kid) throw new Error(`запечатан другим ключом курса (${sealed.kid}, а у вас ${kid}) — пусть сделает git pull и пересдаст`);
+  if (sealed.kid !== kid) throw new Error(`запечатан другим ключом финала (${sealed.kid}, а у вас ${kid}) — пусть сделает git pull и пересдаст`);
   try {
     const epk = await subtle().importKey('jwk', sealed.epk, ECDH, false, []);
     const aes = await aesKey(key, epk, fromB64(sealed.salt));

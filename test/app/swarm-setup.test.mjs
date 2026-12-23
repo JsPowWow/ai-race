@@ -19,7 +19,7 @@ test('каждая перемена — короткой строкой', () => 
   assert.deepEqual(setupChanges(base, { ...base, mutation: 'own' }), ['дети: мой mutate.js и crossover.js']);
 });
 
-test('поправил код студента — тоже перемена: «Сравни до и после» работает и для mutate.js', () => {
+test('поправил свой код — тоже перемена: «Сравни до и после» работает и для mutate.js', () => {
   assert.deepEqual(setupChanges(base, { ...base, code: { mutate: 1 } }), ['поправил mutate.js']);
   assert.deepEqual(setupChanges({ ...base, code: { mutate: 1 } }, { ...base, code: { mutate: 2, fitness: 1 } }), ['поправил mutate.js', 'поправил fitness.js']);
 });

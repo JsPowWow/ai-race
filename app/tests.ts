@@ -1,5 +1,5 @@
-// Проверки кода студентов (вкладка «Код»). advice: true — это совет (жёлтый), а не ошибка (красный).
-// Код студента может быть каким угодно: проверка сама ловит, чего в нём нет, и объясняет по-русски.
+// Проверки кода игрока (вкладка «Код»). advice: true — это совет (жёлтый), а не ошибка (красный).
+// Код игрока может быть каким угодно: проверка сама ловит, чего в нём нет, и объясняет по-русски.
 import { createBrain, cloneBrain, brainSizes } from '../engine/net/brain.ts';
 import type { Brain } from '../engine/net/brain.ts';
 import type { Controls, CarReport } from '../engine/world/car.ts';
@@ -15,7 +15,7 @@ export type TestResult = { name: string; status: TestStatus; msg?: string };
 type Test<M> = { name: string; advice?: boolean; run(m: M): void };
 type Suites = { [K in FileId]: Test<StudentFiles[K]>[] };
 
-/** Проверка не прошла — сообщение для студента. Остальные ошибки — это ошибки в самом коде */
+/** Проверка не прошла — сообщение для игрока. Остальные ошибки — это ошибки в самом коде */
 class Fail extends Error {}
 function expect(cond: boolean, msg: string): void {
   if (!cond) throw new Fail(msg);
@@ -195,7 +195,7 @@ export function runTests(id: string, mod: unknown): TestResult[] {
     } catch (e) {
       if (e instanceof Fail) return { name: t.name, status: t.advice ? 'advice' : 'fail', msg: e.message };
       const line = errorLine(e);
-      const text = messageOf(e); // студент мог бросить и не Error: throw 'упс'
+      const text = messageOf(e); // игрок мог бросить и не Error: throw 'упс'
       return { name: t.name, status: 'fail', msg: `ошибка${line ? ` в строке ${line}` : ''}: ${text}` };
     }
   });

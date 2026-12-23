@@ -309,7 +309,7 @@ export class Car {
   }
 }
 
-/** Всё, что видит функция fitness() студента */
+/** Всё, что видит функция fitness() игрока */
 export type CarReport = {
   progress: number; trackLength: number; progressPct: number;
   finished: boolean; crashed: boolean; hitCar: boolean; stalled: boolean;

@@ -52,7 +52,7 @@ function FitnessParts(): Node {
   );
 }
 
-/** Встроенные рецепты и «Мой код» — mutate.js и crossover.js студента (урок 3) */
+/** Встроенные рецепты и «Мой код» — mutate.js и crossover.js игрока (урок 3) */
 const OWN_HINT = 'Дети — из твоих mutate() и crossover() (вкладка «Код»): правишь код — со следующего поколения рой учится с ним.';
 const MUTATION_CHOICES = [...Object.entries(MUTATIONS).map(([id, { title }]) => ({ id, title })), { id: OWN_MUTATION, title: 'Мой код' }];
 const mutationHint = (id: string) => (id === OWN_MUTATION ? OWN_HINT : MUTATIONS[id].hint);

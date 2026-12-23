@@ -36,7 +36,7 @@ test('снятые участники в зачёт не идут', () => {
   assert.deepEqual(standings(entries, results, STAGES).map((r) => r.entry.id), ['a']);
 });
 
-test('страховка куратора: этап, где не доехал никто, помечен трудным', () => {
+test('страховка ведущего: этап, где не доехал никто, помечен трудным', () => {
   const tracks = [stageTrack('страховка · этап 1'), stageTrack('страховка · этап 2')];
   const standing = { brain: {}, think: () => [0, 1, 0, 0, 0, 0, 0], sensors: { count: 5, spread: 90, length: 160 } };
   assert.deepEqual(hardStages(tracks, [standing]), [0, 1], 'кто стоит на месте, не доедет никуда');
