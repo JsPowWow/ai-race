@@ -11,6 +11,7 @@ import {
   isRunning, isStarted, toggleRunning, endGeneration, setTrackSetting, results, currentTrack, leaderSlowdowns, generationsShown,
 } from './train-swarm.ts';
 import { swarmAdvice } from './train-advice.ts';
+import { Growth } from './train-growth.tsx';
 
 const SPEEDS: Choice<Speed>[] = [
   { id: '1', title: '×1' }, { id: '4', title: '×4' }, { id: '16', title: '×16' }, { id: 'turbo', title: 'Турбо' },
@@ -82,6 +83,7 @@ export function SwarmNow(): Node {
   });
   return (
     <>
+      <Growth />
       <ol className="swarm-cycle" aria={{ ariaLabel: 'Как учится рой: одно поколение' }}>
         {PHASES.map(({ phase, title, text }, i) => (
           <li className={() => (phase === 'drive' && isRunning() ? 'on' : null)}

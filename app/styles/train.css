@@ -1,6 +1,24 @@
 /* «Учится само»: под трассой — одно поколение роя в трёх шагах и одна фраза «что сейчас и что делать».
    Шаги — синие, как всё про мозг; идущий шаг залит. */
 .swarm-now { display: flex; flex-direction: column; gap: 12px; }
+
+/* «Как растёт рой» (app/tabs/train-growth.tsx): итог поколения строкой цифр, под ним график в процентах
+   и пронумерованные перемены рецепта — номера те же, что у засечек на графике */
+.growth { display: grid; gap: 8px; }
+.growth-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.growth-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.growth-stats { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }
+.growth-stats div { display: flex; align-items: baseline; gap: 6px; }
+.growth-stats dt { font-size: 12px; color: var(--muted); }
+.growth-stats dd { margin: 0; font: 700 16px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--ink); }
+.growth-chart { block-size: 190px; }
+.sw.bar { inline-size: 8px; block-size: 10px; border-radius: 1px; background: color-mix(in srgb, var(--brain) 35%, transparent); }
+.sw.mark { inline-size: 2px; block-size: 12px; background: repeating-linear-gradient(var(--ink) 0 3px, transparent 3px 6px); }
+.growth-changes { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.growth-changes b {
+  display: inline-grid; place-items: center; inline-size: 18px; block-size: 18px; margin-inline-end: 6px;
+  border-radius: 50%; background: var(--ink); color: var(--bg); font: 700 11px/1 var(--font);
+}
 .swarm-cycle {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   margin: 0; padding: 0; list-style: none; counter-reset: none;

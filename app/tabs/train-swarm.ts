@@ -10,7 +10,7 @@ import { Evolution } from '../../engine/learn/evolution.ts';
 import type { EvolutionOptions, Rival } from '../../engine/learn/evolution.ts';
 import { MUTATIONS, crossover, fitnessOf } from '../../engine/learn/recipes.ts';
 import { withTraffic } from '../../engine/world/traffic.ts';
-import { state, type HistoryEntry, type HallEntry, persist, persistSoon, sizesOf, thinkFn, on, emit } from '../state.ts';
+import { state, type HistoryEntry, type HallEntry, persist, persistSoon, sizesOf, thinkFn, thinkVariant, on, emit } from '../state.ts';
 import { propose } from '../variants.ts';
 import { live, errorLine } from '../student-code.ts';
 import { seedTrack } from '../tracks.ts';
@@ -19,6 +19,7 @@ import { train, setTrain } from './train-settings.ts';
 import type { TrainSettings } from './train-settings.ts';
 import { rivals } from './train-rivals.tsx';
 import { rememberMoment } from './train-timeline.ts';
+import { setupChanges, type SwarmSetup } from './train-setup.ts';
 
 /** Сколько миллисекунд кадра рой может думать: остальное — на рисование, чтобы страница не тормозила */
 const FRAME_BUDGET_MS = 22;
@@ -155,6 +156,13 @@ function saveOften(): void {
   persist();
 }
 
+/** Чем рой учился в прошлом поколении — чтобы отметить, что поменяли (после перезагрузки сравнивать не с чем) */
+let lastSetup: SwarmSetup | null = null;
+function setupOf(trackName: string, population: number): SwarmSetup {
+  const t = train();
+  return { track: trackName, traffic: t.traffic, parts: t.parts, own: t.ownFitness, mutation: t.mutation, rate: t.rate, population, parents: t.parents, think: thinkVariant(state.config.think)?.title ?? state.config.think };
+}
+
 /** На трассе есть развилка со знаком */
 export const isMaze = (t: Track | null): boolean => (t?.islands.length ?? 0) > 0;
 
@@ -170,7 +178,10 @@ export function endGeneration(): void {
     const { entry, report, parentCar } = evo.evaluate([...picked.peek()]);
     const best = evo.parent;
     if (!best) throw new Error('после отбора у роя нет родителя');
-    const row = { ...entry, trackName: now.name, population: evo.cars.length } satisfies HistoryEntry;
+    const setup = setupOf(now.name, evo.cars.length);
+    const changed = setupChanges(lastSetup, setup);
+    lastSetup = setup;
+    const row = { ...entry, trackName: now.name, population: evo.cars.length, ...(changed.length ? { changed } : {}) } satisfies HistoryEntry;
     state.history = [...state.history, row].slice(-HISTORY_KEEP);
     addToHall(row, report, best); // до события generation: по нему страница перечитает график, рекорды и «Машину времени»
     rememberMoment(evo.generation, best);

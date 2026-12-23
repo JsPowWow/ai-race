@@ -17,7 +17,8 @@ export type Profile = { name: string; color: string; login?: string };
 /** Форма машины: сенсоры, скрытые слои и вариант «мозга» (id из student/think.js) */
 export type Shape = { sensors: Sensors; hidden: number[]; think: string };
 /** Поколение роя на графике: на какой трассе и сколько было машин (у старых записей может не быть) */
-export type HistoryEntry = GenerationEntry & { trackName?: string; population?: number };
+/** Поколение роя в истории: changed — что поменяли в рецепте перед ним (засечка на графике роста) */
+export type HistoryEntry = GenerationEntry & { trackName?: string; population?: number; changed?: string[] };
 /** Рекорд роя на трассе: мозг и чем он лучше других */
 export type HallEntry = { gen: number; trackName: string; finished: boolean; ticks: number; progressPct: number; brain: Brain };
 /** Снимок для «Машины времени»: лучший роя в поколении gen и форма машины тогда (чтобы он ехал как тогда) */

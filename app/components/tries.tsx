@@ -15,6 +15,12 @@ const ROWS = 6;
 /** Сила 0…1 → очки 0…100: одно число, которое растёт вместе с мозгом */
 const points = (power: number): number => Math.round(power * 100);
 
+/** «сила 61 против 34 у твоего мозга»; разница меньше очка — с десятыми, чтобы не вышло «32 против 32» */
+function versus(power: number, base: number): string {
+  const digits = points(power) === points(base) ? 1 : 0;
+  return `сила ${num(power * 100, digits)} против ${num(base * 100, digits)} у твоего мозга`;
+}
+
 /** Твой мозг на контрольном: пересчитываем, когда он сменился */
 const yours = fromEvents(['champion', 'config', 'car', 'reset'], () => yourControl());
 
@@ -77,7 +83,7 @@ export function Tries({ source, empty, control, duel }: {
             )}
           </Show>
         </div>
-        <For each={list} by={(a) => a.id}>
+        <For each={list} by={(a) => `${a.id}:${a.count}`}>
           {(a) => (
             <div className="timing-row" role="row" data-mark={() => a().mark} data-taken={() => String(a().taken)}
               data-offer={() => String(waiting()?.attempt === a())} title={() => describe(a())}>
@@ -102,7 +108,7 @@ export function Tries({ source, empty, control, duel }: {
           <div className="offer" aria={{ role: 'group', ariaLabel: 'Новый вариант лучше твоего мозга' }}>
             <p className="offer-text">
               <b>{() => `${labelOf(offer().attempt)}: лучше твоего мозга — ${offer().attempt.text}`}</b>
-              <span className="offer-note">{() => `сила ${points(offer().attempt.power)} против ${points(offer().attempt.base ?? 0)} у твоего мозга`}</span>
+              <span className="offer-note">{() => versus(offer().attempt.power, offer().attempt.base ?? 0)}</span>
             </p>
             <div className="offer-actions">
               <button className="btn brain" onClick={() => take(source)}>Взять</button>

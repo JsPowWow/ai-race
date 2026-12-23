@@ -131,20 +131,23 @@ export function propose(variant: Variant, label: string): Attempt | null {
     baseLegs: before && legMarks(before, tracks),
     count: 1,
   };
-  // тот же вердикт против того же твоего мозга — обновляем последнюю строку, а не добавляем такую же
+  // тот же вердикт против того же твоего мозга — одна строка («поколения 29–88»), а не десять одинаковых;
+  // в ней — самый сильный из слитых вариантов (с «Брать лучшее само» «лучше» сразу берётся — сливать нечего)
   const prev = feeds.peek()[source].at(-1);
-  const offered = offers.peek()[source]?.attempt;
-  const repeat = prev && !prev.taken && prev.mark === attempt.mark && prev.mark !== 'first' && prev.base === attempt.base
-    && !(prev === offered && attempt.power <= offered.power); // строку с вариантом посильнее, который ждёт «Взять», не трогаем
-  if (repeat) Object.assign(attempt, { count: prev.count + 1, from: prev.from ?? prev.label });
-  feeds.update((all) => ({ ...all, [source]: [...(repeat ? all[source].slice(0, -1) : all[source]), attempt].slice(-FEED_SIZE) }));
-  if (attempt.mark === 'first' || (attempt.mark === 'better' && autoTake.peek())) return takeVariant(variant, attempt);
-  // ждёт «Взять» вариант посильнее — его и оставляем: рой может принести «лучше твоего», но слабее прежнего предложения
-  const waiting = offers.peek()[source];
-  if (attempt.mark === 'better' && !(waiting && waiting.attempt.power >= attempt.power)) {
-    offers.update((all) => ({ ...all, [source]: { ...variant, attempt } }));
+  const repeat = !!prev && !prev.taken && prev.mark === attempt.mark && prev.mark !== 'first' && prev.base === attempt.base
+    && !(attempt.mark === 'better' && autoTake.peek());
+  const row: Attempt = repeat
+    ? { ...(attempt.power > prev.power ? attempt : prev), id: prev.id, label: attempt.label, from: prev.from ?? prev.label, count: prev.count + 1 }
+    : attempt;
+  feeds.update((all) => ({ ...all, [source]: [...(repeat ? all[source].slice(0, -1) : all[source]), row].slice(-FEED_SIZE) }));
+  if (row.mark === 'first' || (row.mark === 'better' && autoTake.peek())) return takeVariant(variant, row);
+  if (row.mark === 'better') {
+    // «Взять» ждёт самый сильный вариант: рой может принести «лучше твоего», но слабее прежнего предложения
+    const waiting = offers.peek()[source];
+    if (!waiting || attempt.power > waiting.attempt.power) offers.update((all) => ({ ...all, [source]: { ...variant, attempt: row } }));
+    else if (repeat && waiting.attempt === prev) offers.update((all) => ({ ...all, [source]: { ...waiting, attempt: row } })); // строка та же, слилась
   }
-  return attempt;
+  return row;
 }
 
 /** Вариант — в твой мозг. Возвращает строку ленты, отмеченную «взят» */

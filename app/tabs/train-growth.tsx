@@ -1,0 +1,72 @@
+// «Как растёт рой» под трассой (#30): итог последнего поколения, график роста в процентах и что меняли в рецепте.
+// Раньше этот график лежал пятым блоком справа, ниже первого экрана, и мерил «фитнес 50k» — теперь он рядом
+// с трассой и меряет понятное: сколько трассы проехала лучшая и сколько машин роя доехали.
+import { For, Show } from '@reely/dommy';
+import { drawGrowth } from '../../engine/draw/netviz.ts';
+import { state, type HistoryEntry } from '../state.ts';
+import { secs, pct } from '../format.ts';
+import { onLook } from '../look.ts';
+import { train } from './train-settings.ts';
+import { results } from './train-swarm.ts';
+
+let chart: HTMLCanvasElement | null = null;
+let drawnHistory: HistoryEntry[] | null = null;
+// облик поменялся — график заново (на скрытой вкладке холст без размера — ждём)
+onLook(() => state.tab === 'train' && drawSwarmChart(true));
+
+/** Нарисовать график, если пришли новые поколения (force — всё равно: сменились размер или тема). Зовёт кадр вкладки */
+export function drawSwarmChart(force = false): void {
+  const { history } = results();
+  if (!chart || (!force && history === drawnHistory)) return; // в турбо поколений бывает несколько за кадр — рисуем раз
+  drawnHistory = history;
+  drawGrowth(chart, history);
+}
+
+/** Сколько последних перемен рецепта перечислить под графиком */
+const CHANGES_SHOWN = 4;
+
+export function Growth(): Node {
+  const last = () => results().history.at(-1);
+  const best = () => {
+    const entry = last();
+    if (!entry) return '—';
+    return entry.finished ? `финиш за ${secs(entry.ticks)}` : `${pct(entry.progressPct)} трассы`;
+  };
+  // сколько машин ехало в том поколении, а не сколько стоит на ползунке сейчас
+  const finishers = () => {
+    const entry = last();
+    return entry ? `${entry.finishers} из ${entry.population ?? train().population}` : '—';
+  };
+  // засечки на графике по порядку: номер, поколение, что поменяли; показываем последние
+  const changes = () => {
+    let n = 0;
+    return results().history.flatMap((h) => (h.changed?.length ? [{ n: ++n, gen: h.gen, text: h.changed.join(', ') }] : [])).slice(-CHANGES_SHOWN);
+  };
+  return (
+    <section className="growth" aria={{ ariaLabel: 'Как растёт рой' }}>
+      <div className="growth-head">
+        <h2>Как растёт рой</h2>
+        <dl className="growth-stats">
+          <div><dt>Поколение</dt><dd>{() => String(last()?.gen ?? '—')}</dd></div>
+          <div><dt>Лучшая</dt><dd id="stBest">{best}</dd></div>
+          <div><dt>Доехали</dt><dd id="stFin">{finishers}</dd></div>
+        </dl>
+      </div>
+      <canvas id="chart" className="chart growth-chart" aria={{ ariaLabel: 'Рост роя по поколениям: сколько трассы проехала лучшая машина и сколько машин доехали' }}
+        elementRef={(canvas) => (chart = canvas)} />
+      <p className="legend" id="chartLegend" hidden={() => !results().history.length}>
+        <span className="sw line" />лучшая машина проехала <span className="sw bar" />доехали из роя <span className="sw dot" />финиш
+        <span className="sw mark" />поменял рецепт
+      </p>
+      <Show when={() => changes().length > 0}>
+        {() => (
+          <ol className="growth-changes" aria={{ ariaLabel: 'Что меняли в рецепте' }}>
+            <For each={changes} by={(c) => c.n}>
+              {(c) => <li><b>{() => String(c().n)}</b> пок. {() => String(c().gen)}: {() => c().text}</li>}
+            </For>
+          </ol>
+        )}
+      </Show>
+    </section>
+  );
+}

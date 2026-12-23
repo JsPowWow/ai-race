@@ -1,8 +1,8 @@
-// Панель «Учится само» справа: рецепт, поколение, как идёт обучение (график), мозг с «Историей» и рекорды роя.
+// Панель «Учится само» справа: рецепт, поколение, соперники, «Машина времени», мозг с «Историей» и рекорды роя.
+// Как растёт рой (график) — под трассой, app/tabs/train-growth.tsx.
 import { For, Show } from '@reely/dommy';
 import { cloneBrain, checkBrain } from '../../engine/net/brain.ts';
-import { drawChart } from '../../engine/draw/netviz.ts';
-import { state, sizesOf } from '../state.ts';
+import { sizesOf } from '../state.ts';
 import { setBrain } from '../library.ts';
 import { showBanner } from '../stage.ts';
 import { secs, pct } from '../format.ts';
@@ -11,11 +11,10 @@ import { ErrorNote } from '../components/error-note.tsx';
 import { train, setTrain } from './train-settings.ts';
 import { results, pickedCars, clearPicked, errorText, currentSwarm, trackForGeneration } from './train-swarm.ts';
 import { MILESTONES, moments, startReplay, stopReplay, currentReplay, type Latest } from './train-timeline.ts';
-import type { HallEntry, HistoryEntry } from '../state.ts';
+import type { HallEntry } from '../state.ts';
 import { Recipe } from './train-recipe.tsx';
 import { Rivals } from './train-rivals.tsx';
 import { element } from '../dom.ts';
-import { onLook } from '../look.ts';
 
 // ── поколение ──
 
@@ -52,49 +51,6 @@ function Generation(): Node {
         <button className="btn small" id="pickedCancel" onClick={clearPicked}>Отменить выбор</button>
       </div>
       <ErrorNote id="tError" text={errorText} />
-    </section>
-  );
-}
-
-// ── обучение: цифры и график ──
-
-let chart: HTMLCanvasElement | null = null;
-let drawnHistory: HistoryEntry[] | null = null;
-// облик поменялся — график заново (на скрытой вкладке холст без размера — ждём)
-onLook(() => state.tab === 'train' && drawSwarmChart(true));
-
-/** Нарисовать график, если пришли новые поколения (force — всё равно: сменились размер или тема). Зовёт кадр вкладки */
-export function drawSwarmChart(force = false): void {
-  const { history } = results();
-  if (!chart || (!force && history === drawnHistory)) return; // в турбо поколений бывает несколько за кадр — рисуем раз
-  drawnHistory = history;
-  drawChart(chart, history);
-}
-
-function Learning(): Node {
-  const last = () => results().history.at(-1);
-  const best = () => {
-    const entry = last();
-    if (!entry) return '—';
-    return entry.finished ? `финиш за ${secs(entry.ticks)}` : `${pct(entry.progressPct)} трассы`;
-  };
-  // сколько машин ехало в том поколении, а не сколько стоит на ползунке сейчас
-  const finishers = () => {
-    const entry = last();
-    return entry ? `${entry.finishers} из ${entry.population ?? train().population}` : '—';
-  };
-  return (
-    <section className="block">
-      <h2>Обучение</h2>
-      <dl className="stats">
-        <div><dt>Лучший</dt><dd id="stBest">{best}</dd></div>
-        <div><dt>Доехали</dt><dd id="stFin">{finishers}</dd></div>
-      </dl>
-      <canvas id="chart" className="chart" aria={{ ariaLabel: 'График фитнеса по поколениям' }} elementRef={(canvas) => (chart = canvas)} />
-      <p className="legend" id="chartLegend" hidden={() => !results().history.length}>
-        <span className="sw line" />лучший фитнес <span className="sw dash" />середина роя <span className="sw dot" />лучший доехал
-      </p>
-      <p className="hint">Одна точка — одно поколение. Линия ползёт вверх — рой учится. Ровная — рою нечему учиться при таком фитнесе.</p>
     </section>
   );
 }
@@ -179,7 +135,6 @@ export function TrainPanel(): Node {
       <Recipe />
       <Generation />
       <Rivals />
-      <Learning />
       <TimeMachine />
       <section className="block library"><BrainLibrary /></section>
       <Hall />

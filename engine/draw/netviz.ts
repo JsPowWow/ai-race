@@ -9,7 +9,8 @@ export type NetLayout = { xs: number[]; ys: number[][]; r: number };
 /** Ход мысли: активации нейронов по слоям (trace[k][i]) — чтобы нейроны «горели» */
 export type Trace = (number[] | undefined)[];
 /** Точка графика обучения (строка истории роя) */
-type ChartPoint = { gen: number; best: number; median: number; finished: boolean };
+/** Поколение на графике роста: сколько проехала лучшая, доехала ли, сколько машин доехали из скольких, что поменяли */
+export type GrowthPoint = { gen: number; progressPct: number; finished: boolean; finishers: number; population?: number; changed?: string[] };
 
 /** Холст для рисования: без него (очень старый браузер) рисовать нечем */
 function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
@@ -145,71 +146,79 @@ function distToSegment(px: number, py: number, ax: number, ay: number, bx: numbe
   return Math.hypot(px - ax - dx * t, py - ay - dy * t);
 }
 
-/** График обучения: лучший и медианный фитнес по поколениям */
-export function drawChart(canvas: HTMLCanvasElement, history: ChartPoint[]): void {
+/**
+ * Рост роя по поколениям (#30): всё в процентах, без «фитнеса 50k». Линия — сколько трассы проехала лучшая
+ * машина поколения (финиш — 100%, зелёная точка); столбики — сколько машин роя доехали. Вертикальные засечки —
+ * поколения, где поменяли рецепт: номер засечки — в списке под графиком, так видно, что помогло.
+ */
+export function drawGrowth(canvas: HTMLCanvasElement, history: GrowthPoint[]): void {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const cw = canvas.clientWidth, ch = canvas.clientHeight;
   if (canvas.width !== Math.round(cw * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
   const ctx = context2d(canvas);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
-  const muted = css('--muted'), line = css('--line'), accent = css('--you-text'), good = css('--good');
+  const muted = css('--muted'), line = css('--line'), accent = css('--you-text'), good = css('--good'), crowd = css('--brain'), ink = css('--ink');
   ctx.font = '11px "JetBrains Mono", ui-monospace, monospace';
-  const padL = 44, padR = 10, padT = 10, padB = 20;
+  const padL = 40, padR = 10, padT = 14, padB = 20;
   const W = cw - padL - padR, H = ch - padT - padB;
   if (!history.length) {
     ctx.fillStyle = muted;
     ctx.textAlign = 'center';
-    ctx.fillText('График появится после первого поколения', cw / 2, ch / 2);
+    ctx.fillText('Нажми «Старт» — здесь будет видно, как рой растёт', cw / 2, ch / 2);
     return;
   }
-  const vals = history.flatMap((h) => [h.best, h.median]).filter(Number.isFinite);
-  const max = niceMax(Math.max(1, ...vals));
   const n = history.length;
-  const x = (i: number): number => padL + (n === 1 ? W / 2 : (W * i) / (n - 1));
-  const y = (v: number): number => padT + H - (H * Math.max(0, v)) / max;
+  const slot = W / n;
+  const x = (i: number): number => padL + slot * (i + 0.5);
+  const y = (pct: number): number => padT + H - (H * Math.max(0, Math.min(100, pct))) / 100;
 
+  // сетка 0, 50, 100%
   ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  for (let k = 0; k <= 4; k++) {
-    const v = (max * k) / 4, yy = y(v);
-    ctx.globalAlpha = k === 0 ? 1 : 0.5;
-    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(cw - padR, yy); ctx.stroke();
+  for (const v of [0, 50, 100]) {
+    ctx.globalAlpha = v === 0 ? 1 : 0.5;
+    ctx.beginPath(); ctx.moveTo(padL, y(v)); ctx.lineTo(cw - padR, y(v)); ctx.stroke();
     ctx.globalAlpha = 1;
-    ctx.fillText(short(v), padL - 6, yy);
+    ctx.fillText(`${v}%`, padL - 6, y(v));
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  const step = Math.max(1, Math.ceil(n / 6));
+  const step = Math.max(1, Math.ceil(n / 7));
   for (let i = 0; i < n; i += step) ctx.fillText(String(history[i].gen), x(i), padT + H + 5);
 
-  const series = (key: 'best' | 'median', color: string, width: number, dash: number[]): void => {
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
-    ctx.beginPath();
-    history.forEach((h, i) => {
-      const v = Number.isFinite(h[key]) ? h[key] : 0;
-      if (i) ctx.lineTo(x(i), y(v)); else ctx.moveTo(x(i), y(v));
-    });
-    ctx.stroke(); ctx.setLineDash([]);
-  };
-  series('median', muted, 1.5, [4, 4]);
-  series('best', accent, 2.5, []);
-  // отметки финишей
+  // столбики: доля доехавших
+  ctx.fillStyle = crowd; ctx.globalAlpha = 0.35;
+  const barW = Math.max(1, Math.min(14, slot * 0.7));
+  history.forEach((h, i) => {
+    const share = h.population ? (100 * h.finishers) / h.population : 0;
+    if (share > 0) ctx.fillRect(x(i) - barW / 2, y(share), barW, y(0) - y(share));
+  });
+  ctx.globalAlpha = 1;
+
+  // засечки: тут поменяли рецепт
+  let mark = 0;
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = ink; ctx.lineWidth = 1;
+  history.forEach((h, i) => {
+    if (!h.changed?.length) return;
+    mark++;
+    const xx = x(i) - slot / 2;
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, padT + H); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(String(mark), xx + 3, 1);
+  });
+  ctx.setLineDash([]);
+
+  // линия: сколько проехала лучшая
+  ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  history.forEach((h, i) => (i ? ctx.lineTo(x(i), y(h.progressPct)) : ctx.moveTo(x(i), y(h.progressPct))));
+  ctx.stroke();
+  ctx.fillStyle = good;
   history.forEach((h, i) => {
     if (!h.finished) return;
-    ctx.fillStyle = good;
-    ctx.beginPath(); ctx.arc(x(i), y(h.best), 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x(i), y(100), Math.min(3.5, Math.max(2, slot / 2)), 0, Math.PI * 2); ctx.fill();
   });
-}
-
-function niceMax(v: number): number {
-  const p = 10 ** Math.floor(Math.log10(v));
-  for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * p) return m * p;
-  return 10 * p;
-}
-function short(v: number): string {
-  if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
-  if (v >= 1e4) return Math.round(v / 1e3) + 'k';
-  if (v >= 1e3) return (v / 1e3).toFixed(1) + 'k';
-  return String(Math.round(v));
 }
 
 /** Простой график одной линии: например, ошибка по эпохам обучения */
