@@ -1,6 +1,6 @@
 // Общее состояние приложения, его сохранение и простые события между вкладками.
 import { forEachSettled, isPlainObject } from '@reely/basics';
-import { DEFAULT_SENSORS, rayCount, type Sensors } from '../engine/world/car.ts';
+import { DEFAULT_SENSORS, rayCount, type Sensors, type BodyKind } from '../engine/world/car.ts';
 import { checkBrain, layerSizes, type Brain } from '../engine/net/brain.ts';
 import { CAR_COLORS } from '../engine/course/car-file.ts';
 import { DEFAULT_PARTS } from '../engine/learn/recipes.ts';
@@ -12,8 +12,8 @@ import { live, type ThinkVariant } from './student-code.ts';
 
 export { CAR_COLORS };
 
-/** Облик машины (login — только в старых данных: теперь он один на все машины) */
-export type Profile = { name: string; color: string; login?: string };
+/** Облик машины: имя, цвет, кузов (нет — седан; login — только в старых данных: теперь он один на все машины) */
+export type Profile = { name: string; color: string; body?: BodyKind; login?: string };
 /** Форма машины: сенсоры, скрытые слои и вариант «мозга» (id из student/think.js) */
 export type Shape = { sensors: Sensors; hidden: number[]; think: string };
 /** Поколение роя на графике: на какой трассе и сколько было машин (у старых записей может не быть) */
@@ -106,8 +106,8 @@ export const state: CarData & {
   /** Выбранная машина гаража: её поля лежат прямо здесь, гараж загрузит их при старте */
   ...blankCar(),
   train: {
-    // как в уроке 2: рой учится на «Змейке» с попутными и встречными
-    trackId: 'snake', seed: 'тренировка', traffic: 'all', parents: 2, parts: DEFAULT_PARTS, ownFitness: false,
+    // как в уроке 2: рой учится на «Миксе» с попутными и встречными — трассы меняются, и мозг учится ездить, а не запоминать одну
+    trackId: 'mix', seed: 'тренировка', traffic: 'all', parents: 2, parts: DEFAULT_PARTS, ownFitness: false,
     mutation: 'spot', population: 100, rate: 0.1, speed: '1', camera: 'fit', ...load('train', {}),
   },
   drive: { trackId: 'warmup', traffic: 'none', ...(load('drive', null) ?? load('garage', {})) },

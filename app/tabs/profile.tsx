@@ -49,7 +49,7 @@ export const profileTab = {
   frame() {
     if (car.done) car = newCar();
     car.step(track, Infinity, trafficOn(track, car.ticks));
-    drawRide(track, { me: { car, color: state.profile.color }, traffic: trafficOn(track, car.ticks), tick: car.ticks });
+    drawRide(track, { me: { car, color: state.profile.color, body: state.profile.body }, traffic: trafficOn(track, car.ticks), tick: car.ticks });
     showBrain();
     const readings = car.readings.map((v) => v.toFixed(2));
     const front = car.sensors.count;

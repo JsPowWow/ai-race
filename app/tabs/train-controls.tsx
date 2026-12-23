@@ -20,9 +20,9 @@ const SPEEDS: Choice<Speed>[] = [
 ];
 const CAMERAS: Choice<Camera>[] = [{ id: 'fit', title: 'Вся трасса' }, { id: 'follow', title: 'За лидером' }];
 const TRACKS: Choice[] = [
+  { id: 'mix', title: 'Микс: разные трассы' },
   ...TRAINING_TRACKS.map(({ id, name }) => ({ id, title: name })),
   { id: 'seed', title: 'По кодовому слову' },
-  { id: 'mix', title: 'Микс: каждый раз новая' },
 ];
 
 /** Кнопки под трассой: старт и пауза, скорость, трасса, машины, камера */

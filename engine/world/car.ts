@@ -46,6 +46,11 @@ export const maxCurve = (speed: number): number => Math.min(1 / CAR.minRadius, C
 
 /** Расстояние между передней и задней осью — так колёса и нарисованы */
 export const WHEELBASE = CAR.length * 0.6;
+/** Кузова своей машины — только облик: размер у всех CAR, заезд от кузова не меняется. Как выглядят — engine/draw/bodies.ts */
+export const BODIES = ['sedan', 'sport', 'hatch', 'pickup', 'minivan'] as const;
+export type BodyKind = typeof BODIES[number];
+/** Дальше этого (px от середины) у машины потока нет ни одного угла: половина автобуса с запасом */
+const NEAR = 56;
 const WHEEL_SLOW = (25 * Math.PI) / 180; // полный руль на месте
 const WHEEL_FAST = (15 * Math.PI) / 180; // полный руль на полной скорости
 
@@ -250,7 +255,7 @@ export class Car {
     const reach = Math.max(...this.rays.map((r) => r.length));
     // машины трафика, до которых сенсор вообще может достать
     const near: number[][] = [];
-    if (traffic) for (const o of traffic) if (Math.abs(o.x - this.x) < reach + 30 && Math.abs(o.y - this.y) < reach + 30) near.push(o.poly);
+    if (traffic) for (const o of traffic) if (Math.abs(o.x - this.x) < reach + NEAR && Math.abs(o.y - this.y) < reach + NEAR) near.push(o.poly);
     for (let i = 0; i < this.rays.length; i++) {
       const a = this.angle + this.rays[i].angle, length = this.rays[i].length;
       const x2 = this.x + Math.cos(a) * length, y2 = this.y + Math.sin(a) * length;
@@ -270,7 +275,7 @@ export class Car {
     if (!traffic) return false;
     const c = this.corners();
     for (const o of traffic) {
-      if (Math.abs(o.x - this.x) > 60 || Math.abs(o.y - this.y) > 60) continue;
+      if (Math.abs(o.x - this.x) > NEAR + 30 || Math.abs(o.y - this.y) > NEAR + 30) continue;
       if (!o.oncoming && !this.fasterThan(o)) continue; // попутная быстрее нас — объедет сама: сенсоры назад не смотрят, удар сзади не выучишь
       const p = o.poly;
       for (let i = 0; i < 4; i++) {

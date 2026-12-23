@@ -61,7 +61,7 @@ export function swarmAdvice({ started, running, trained, history, track, slowdow
   const tail = h.slice(-SAME_GENS);
   if (tail.length === SAME_GENS && tail.every((e) => e.finished && e.best === last.best)) {
     if (TRAINING_TRACKS.some((t) => t.id === track.id) && track.id !== 'snake') {
-      return 'Здесь рой уже доехал. Цель урока — «Змейка» с машинами: выбери её в «Трасса».';
+      return 'Здесь рой уже доехал — и заучил эту трассу. Цель урока — «Змейка» с машинами: выбери «Микс» в «Трасса», там рой учится ездить по разным.';
     }
     return timeBonus
       ? `${SAME_GENS} поколений подряд никто не обогнал лучшего. Попробуй «Смелую» в «Как меняем детей» («Рецепт роя») или другую трассу.`

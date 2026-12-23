@@ -1,7 +1,8 @@
 // Машины в виде сверху (наклонный стол): игрушка с корпусом, кабиной, колёсами и тенью, трафик, стая финала, лучи сенсоров.
 // Вид из машины рисует свою машину сам — engine/draw/cockpit/car.ts.
-import { CAR, WHEELBASE, wheelAngle, rays, type Car } from '../world/car.ts';
-import type { TrafficSpot } from '../world/traffic.ts';
+import { CAR, wheelAngle, rays, type Car, type BodyKind } from '../world/car.ts';
+import { VEHICLES, type TrafficSpot } from '../world/traffic.ts';
+import { bodyOf, trafficBody, axleOf, isGlass, type Body } from './bodies.ts';
 import type { Point } from '../world/track.ts';
 import { RISE, lift, local, prism, cap } from '../core/tilt.ts';
 import { getPalette, UI_FONT, type Camera, type Palette } from './render.ts';
@@ -18,29 +19,52 @@ function polyPath(ctx: Ctx, pts: Point[]): void {
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
 }
 
-/** Как рисовать машину: цвет, прозрачность, сенсоры, подпись, рамка выбора, номер на капоте, «призрак» роя */
+/** Как рисовать машину: цвет, кузов, прозрачность, сенсоры, подпись, рамка выбора, номер на капоте, «призрак» роя */
 export type CarLook = {
-  color?: string | null; alpha?: number; sensors?: boolean; label?: string | null; highlight?: boolean;
+  color?: string | null; body?: BodyKind | null; alpha?: number; sensors?: boolean; label?: string | null; highlight?: boolean;
   cam?: Camera | null; number?: number | string | null; ghost?: boolean;
 };
 
 const L = CAR.length, W = CAR.width;
-/** Высоты деталей машины, px: днище над асфальтом, верх корпуса, крыша кабины */
-const Z = { floor: 2, body: 9, roof: 15 };
+/** Днище над асфальтом, px */
+const FLOOR = 2;
+/** Сверху машина чуть приплюснута против вида из кабины: иначе высокая крыша под наклоном стола залезает на соседнюю полосу */
+const FLAT = 0.82;
 const GLASS = 'rgb(34 44 58)'; // стекло чуть синее чёрного: видно, что это окно, а не дыра
+const BOX_PAINT = '#e8e6df'; // будка грузовичка — светлая, как у настоящих
 type Shape = [number, number][];
-/** Корпус снизу — восьмиугольник со срезанными углами: литая деталь, а не кирпич */
-const BODY: Shape = [[L / 2 - 6, -W / 2], [L / 2, -W / 2 + 5], [L / 2, W / 2 - 5], [L / 2 - 6, W / 2], [-L / 2 + 4, W / 2], [-L / 2, W / 2 - 4], [-L / 2, -W / 2 + 4], [-L / 2 + 4, -W / 2]];
-/** Верх корпуса уже низа: бока скошены, и свет ложится на них по-разному — так корпус кажется круглым */
-const BODY_TOP: Shape = BODY.map(([x, y]) => [x * 0.95, y * 0.84]);
-/** Середина верха — ещё чуть выше и светлее: выпуклый капот */
-const CROWN: Shape = BODY.map(([x, y]) => [x * 0.82, y * 0.6]);
-const CABIN: Shape = [[L * 0.14, -W * 0.36], [L * 0.14, W * 0.36], [-L * 0.3, W * 0.38], [-L * 0.3, -W * 0.38]];
-/** Крыша кабины меньше её низа: лобовое и заднее стекло наклонены, их видно сверху */
-const CABIN_TOP: Shape = [[L * 0.02, -W * 0.3], [L * 0.02, W * 0.3], [-L * 0.22, W * 0.32], [-L * 0.22, -W * 0.32]];
-const BOX: Shape = [[L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2], [-L / 2, -W / 2]];
+
+/** Выкройка сверху для машины размера length × width: контуры корпуса, кабины и высоты в px */
+type Cut = {
+  L: number; W: number; axle: number; plan: Body;
+  base: Shape; top: Shape; crown: Shape; box: Shape; cabin: Shape; roofTop: Shape;
+  deck: number; roof: number;
+};
+const cuts = new WeakMap<Body, Map<number, Cut>>();
+/** Выкройка считается один раз на кузов и размер: в кадре сотня машин роя */
+function cutOf(plan: Body, size: { length: number; width: number } = CAR): Cut {
+  let bySize = cuts.get(plan);
+  if (!bySize) cuts.set(plan, (bySize = new Map()));
+  let c = bySize.get(size.length);
+  if (c) return c;
+  const l = size.length, w = size.width, cab = plan.cabin;
+  // Корпус снизу — восьмиугольник со срезанными углами: литая деталь, а не кирпич
+  const base: Shape = [[l / 2 - 6, -w / 2], [l / 2, -w / 2 + 5], [l / 2, w / 2 - 5], [l / 2 - 6, w / 2], [-l / 2 + 4, w / 2], [-l / 2, w / 2 - 4], [-l / 2, -w / 2 + 4], [-l / 2 + 4, -w / 2]];
+  const quad = (u0: number, u1: number, hw: number): Shape => [[u1 * l, -hw * w], [u1 * l, hw * w], [u0 * l, hw * w], [u0 * l, -hw * w]];
+  c = {
+    L: l, W: w, axle: axleOf(l), plan, base,
+    top: base.map(([x, y]) => [x * 0.95, y * 0.84]), // верх уже низа: бока скошены, свет ложится по-разному — корпус кажется круглым
+    crown: base.map(([x, y]) => [x * 0.82, y * 0.6]), // середина верха светлее: выпуклый капот
+    box: [[l / 2, -w / 2], [l / 2, w / 2], [-l / 2, w / 2], [-l / 2, -w / 2]],
+    cabin: quad(cab.back, cab.front, cab.width),
+    roofTop: quad(cab.roofBack, cab.roofFront, cab.roofWidth), // крыша меньше низа кабины: стёкла наклонены, их видно сверху
+    deck: plan.deck * FLAT, roof: cab.roof * FLAT,
+  };
+  bySize.set(size.length, c);
+  return c;
+}
 /** Колесо: радиус и сколько шины выглядывает из-под корпуса, px. Верх колеса — вровень с корпусом */
-const TYRE = { r: 4.6, w: 3.6, y: W / 2 + 1 };
+const TYRE = { r: 4.6, w: 3.6, out: 1 };
 /** Быстрее этого (радиан за тик) спицы уже не видны по отдельности: у трёх спиц предел — шестая часть оборота */
 const SPOKE_BLUR = 1.0;
 const RUBBER = '#18191d', SIDEWALL = '#2c2e34', RIM = '#cdd2d9', HUB = '#6f7680';
@@ -77,7 +101,7 @@ function tone(ctx: Ctx, amount: number): void {
  * Рисуем только стенки, повёрнутые к зрителю — остальные всё равно закроет фигура.
  * Каждая стенка светлее или темнее — по тому, как она смотрит на свет. Возвращает, какие стенки видны.
  */
-function shell(ctx: Ctx, base: Point[], top: Point[], z0: number, z1: number, color: string, gloss = 0.3): boolean[] {
+function shell(ctx: Ctx, base: Point[], top: Point[], z0: number, z1: number, color: string | ((side: number) => string), gloss = 0.3): boolean[] {
   const b = lifted(base, z0), t = lifted(top, z1);
   const face = Math.sign(area(t)), out = Math.sign(area(base));
   const shown: boolean[] = [];
@@ -88,18 +112,18 @@ function shell(ctx: Ctx, base: Point[], top: Point[], z0: number, z1: number, co
     if (!shown[i]) continue;
     const ex = base[j].x - base[i].x, ey = base[j].y - base[i].y, len = Math.hypot(ex, ey) || 1;
     const lit = light((ey / len) * out, (-ex / len) * out);
-    fillPoly(ctx, quad, color);
+    fillPoly(ctx, quad, typeof color === 'string' ? color : color(i));
     tone(ctx, lit > 0 ? gloss * lit - 0.05 : 0.38 * lit - 0.12); // бок к свету — светлее, от света — в тени
   }
   return shown;
 }
 
 /** Мягкая тень под машиной: два овала друг на друге — край светлее середины, без дорогого размытия */
-function shadow(ctx: Ctx, car: CarView, k = 1): void {
+function shadow(ctx: Ctx, car: CarView, c: Cut, k = 1): void {
   ctx.fillStyle = 'rgb(0 0 0 / 0.16)';
   for (const grow of [3, -1]) {
     ctx.beginPath();
-    ctx.ellipse(car.x + 2, car.y + 3, L / 2 + grow * k, W / 2 + grow * k, car.angle, 0, Math.PI * 2);
+    ctx.ellipse(car.x + 2, car.y + 3, c.L / 2 + grow * k, c.W / 2 + grow * k, car.angle, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -120,7 +144,7 @@ function disc(ctx: Ctx, at: Point, fx: number, fy: number, r: number): void {
  * Колесо целиком: шина-цилиндр (протектор), к зрителю — боковина, на ближних ещё и светлый диск.
  * side — с какого бока машины (−1 или 1), turn — поворот руля, у задних 0.
  */
-function wheel(ctx: Ctx, car: CarView, x: number, side: number, turn: number, near: boolean): void {
+function wheel(ctx: Ctx, car: CarView, x: number, y: number, turn: number, near: boolean): void {
   const a = car.angle + turn;
   let fx = Math.cos(a);
   const fy = Math.sin(a);
@@ -128,7 +152,7 @@ function wheel(ctx: Ctx, car: CarView, x: number, side: number, turn: number, ne
   const nx = -fy, ny = fx; // ось колеса
   const s = ny >= 0 ? 1 : -1; // к зрителю (вниз по экрану) — эта боковина
   const r = TYRE.r, half = TYRE.w / 2;
-  const c = local(car, x, side * TYRE.y);
+  const c = local(car, x, y);
   const front = lift(c.x + s * nx * half, c.y + s * ny * half, r);
   const back = lift(c.x - s * nx * half, c.y - s * ny * half, r);
   // Края протектора: точки эллипса, где его касательная идёт вдоль оси колеса
@@ -173,13 +197,14 @@ function spokes(ctx: Ctx, at: Point, fx: number, fy: number, r: number, car: Car
 }
 
 /** Колёса одного бока машины: дальние рисуем до корпуса, ближние — после его боков */
-function drawWheels(ctx: Ctx, car: CarView, near: boolean): void {
+function drawWheels(ctx: Ctx, car: CarView, c: Cut, near: boolean): void {
   const turn = car.done ? 0 : wheelAngle(car.steer ?? 0, car.speed ?? 0);
   const lat = Math.cos(car.angle); // куда по экрану смотрит правый бок: вниз (к нам) или вверх
   for (const side of [-1, 1]) {
     if ((side * lat >= 0) !== near) continue;
-    wheel(ctx, car, WHEELBASE / 2, side, turn, near); // передняя ось поворачивает
-    wheel(ctx, car, -WHEELBASE / 2, side, 0, near);
+    const y = side * (c.W / 2 + TYRE.out);
+    wheel(ctx, car, c.axle, y, turn, near); // передняя ось поворачивает
+    wheel(ctx, car, -c.axle, y, 0, near);
   }
 }
 
@@ -199,57 +224,120 @@ function lamp(ctx: Ctx, car: CarView, x: number, y: number, rx: number, ry: numb
   ctx.fillStyle = color; ctx.fill();
 }
 
-/** Кабина: стекло по кругу (лобовое с бликом), крыша цвета корпуса, чуть светлее */
-function cabin(ctx: Ctx, car: CarView, color: string, gloss: CanvasGradient, roofZ: number): void {
-  const base = outline(car, CABIN), top = outline(car, CABIN_TOP);
-  const shown = shell(ctx, base, top, Z.body, roofZ, GLASS, 0.45);
-  const b = lifted(base, Z.body), t = lifted(top, roofZ);
-  if (shown[0]) { // лобовое видно — по нему косая полоска отражения и светлый верхний край
+/** Кабина: стекло по кругу (лобовое с бликом; у фургона бока и зад — железо), крыша цвета корпуса, чуть светлее */
+function cabin(ctx: Ctx, car: CarView, c: Cut, color: string, gloss: CanvasGradient | null): void {
+  const base = outline(car, c.cabin), top = outline(car, c.roofTop), cab = c.plan.cabin;
+  const shown = shell(ctx, base, top, c.deck, c.roof, (i) => (isGlass(cab, i) ? GLASS : color), 0.45);
+  const b = lifted(base, c.deck), t = lifted(top, c.roof);
+  if (cab.windows) { // простенки между окнами автобуса — полосками цвета корпуса по видимым бокам
+    ctx.beginPath();
+    for (const i of [1, 3]) {
+      if (!shown[i]) continue;
+      const j = (i + 1) % 4;
+      for (let k = 1; k < cab.windows; k++) {
+        const f = k / cab.windows;
+        ctx.moveTo(b[i].x + (b[j].x - b[i].x) * f, b[i].y + (b[j].y - b[i].y) * f);
+        ctx.lineTo(t[i].x + (t[j].x - t[i].x) * f, t[i].y + (t[j].y - t[i].y) * f);
+      }
+    }
+    ctx.lineWidth = 1.6; ctx.strokeStyle = color; ctx.stroke();
+  }
+  if (shown[0] && gloss) { // лобовое видно — по нему косая полоска отражения и светлый верхний край
     const at = (p: Point, q: Point, k: number): Point => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k });
     fillPoly(ctx, [at(b[0], b[1], 0.2), at(b[0], b[1], 0.36), at(t[0], t[1], 0.26), at(t[0], t[1], 0.1)], 'rgb(255 255 255 / 0.28)');
     ctx.beginPath(); ctx.moveTo(t[0].x, t[0].y); ctx.lineTo(t[1].x, t[1].y);
     ctx.lineWidth = 1; ctx.strokeStyle = 'rgb(255 255 255 / 0.45)'; ctx.stroke();
   }
   fillPoly(ctx, t, color); tone(ctx, 0.14);
-  ctx.fillStyle = gloss; ctx.fill();
+  if (gloss) { ctx.fillStyle = gloss; ctx.fill(); }
+}
+
+/** Будка грузовичка: светлый короб над корпусом */
+function cargo(ctx: Ctx, car: CarView, c: Cut): void {
+  const box = c.plan.box;
+  if (!box) return;
+  const hw = c.W * 0.48, z = box.top * FLAT;
+  const pts = outline(car, [[box.front * c.L, -hw], [box.front * c.L, hw], [box.back * c.L, hw], [box.back * c.L, -hw]]);
+  shell(ctx, pts, pts, c.deck, z, BOX_PAINT, 0.2);
+  fillPoly(ctx, lifted(pts, z), BOX_PAINT); tone(ctx, 0.1);
+}
+
+/** Антикрыло спорткара: тонкая полка над задом */
+function wing(ctx: Ctx, car: CarView, c: Cut, color: string): void {
+  if (!c.plan.wing) return;
+  const hw = c.W * 0.46, z0 = c.deck + 3 * FLAT, z1 = c.deck + 4.4 * FLAT;
+  const pts = outline(car, [[-c.L * 0.41, -hw], [-c.L * 0.41, hw], [-c.L * 0.49, hw], [-c.L * 0.49, -hw]]);
+  shell(ctx, pts, pts, z0, z1, color, 0.2);
+  fillPoly(ctx, lifted(pts, z1), color); tone(ctx, -0.12);
+}
+
+/** Открытый кузов пикапа: тёмный пол в бортах */
+function bed(ctx: Ctx, car: CarView, c: Cut): void {
+  if (c.plan.bed === undefined) return;
+  const hw = c.W * 0.36;
+  polyPath(ctx, lifted(outline(car, [[c.plan.bed * c.L, -hw], [c.plan.bed * c.L, hw], [-c.L * 0.44, hw], [-c.L * 0.44, -hw]]), c.deck)); ctx.closePath();
+  ctx.fillStyle = 'rgb(0 0 0 / 0.34)'; ctx.fill();
+  ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgb(255 255 255 / 0.16)'; ctx.stroke();
+}
+
+/**
+ * Что стоит над корпусом — кабина, будка, антикрыло: дальнее от зрителя (выше по экрану) рисуем первым,
+ * иначе под наклоном высокая будка позади кабины закроет её, даже когда кабина ближе
+ */
+function upper(ctx: Ctx, car: CarView, c: Cut, color: string, gloss: CanvasGradient | null): void {
+  const at = (u: number): number => local(car, u * c.L, 0).y;
+  const parts: [number, () => void][] = [[at((c.plan.cabin.back + c.plan.cabin.front) / 2), () => cabin(ctx, car, c, color, gloss)]];
+  if (c.plan.box) parts.push([at((c.plan.box.back + c.plan.box.front) / 2), () => cargo(ctx, car, c)]);
+  if (c.plan.wing) parts.push([at(-0.45), () => wing(ctx, car, c, color)]);
+  parts.sort((a, b) => a[0] - b[0]);
+  for (const [, draw] of parts) draw();
+}
+
+/** Где белый круг под номер: на капоте, а если капот короткий (минивэн) — на крыше */
+function numberSpot(car: CarView, c: Cut): Point {
+  const hood = (0.5 - c.plan.cabin.front) * c.L;
+  if (hood >= 12) { const q = local(car, ((0.5 + c.plan.cabin.front) / 2) * c.L, 0); return lift(q.x, q.y, c.deck + 0.6); }
+  const q = local(car, ((c.plan.cabin.roofBack + c.plan.cabin.roofFront) / 2) * c.L, 0);
+  return lift(q.x, q.y, c.roof + 0.4);
 }
 
 /**
  * Слот-кар под наклоном: литой корпус с бликом сверху слева, круглые колёса, кабина со стеклом, белый круг под номер.
- * Разбитая — серая. Колёса повёрнуты рулём, при тормозе горят стоп-сигналы — видно, что делает водитель
+ * Кузов — из выкройки (bodies.ts). Разбитая — серая. Колёса повёрнуты рулём, при тормозе горят стоп-сигналы — видно, что делает водитель
  */
-export function drawCar(ctx: Ctx, car: CarView, { color = null, alpha = 1, sensors = false, label = null, highlight = false, number = null, ghost = false }: CarLook = {}): void {
-  const p = getPalette();
-  if (ghost) return drawGhost(ctx, car, color ?? p.you, alpha, p);
+export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = null, alpha = 1, sensors = false, label = null, highlight = false, number = null, ghost = false }: CarLook = {}): void {
+  const p = getPalette(), c = cutOf(bodyOf(kind));
+  if (ghost) return drawGhost(ctx, car, c, color ?? p.you, alpha, p);
   if (sensors && !car.done) drawSensors(ctx, car);
   ctx.save();
   ctx.globalAlpha = alpha;
   const body = car.status === 'crashed' ? p.crashed : (color ?? p.you);
   if (highlight) {
-    polyPath(ctx, outline(car, BOX, 1.35)); ctx.closePath();
+    polyPath(ctx, outline(car, c.box, 1.35)); ctx.closePath();
     ctx.lineWidth = 3; ctx.strokeStyle = p.you; ctx.stroke();
   }
-  shadow(ctx, car);
-  drawWheels(ctx, car, false);
-  const base = outline(car, BODY), top = outline(car, BODY_TOP);
-  shell(ctx, base, top, Z.floor, Z.body, body);
+  shadow(ctx, car, c);
+  drawWheels(ctx, car, c, false);
+  const base = outline(car, c.base), top = outline(car, c.top);
+  shell(ctx, base, top, FLOOR, c.deck, body);
   // Тёмная кромка по низу: корпус «стоит» на дороге, а не висит над ней
-  polyPath(ctx, lifted(base, Z.floor)); ctx.closePath();
+  polyPath(ctx, lifted(base, FLOOR)); ctx.closePath();
   ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgb(0 0 0 / 0.35)'; ctx.stroke();
-  drawWheels(ctx, car, true);
-  const roof = lifted(top, Z.body);
+  drawWheels(ctx, car, c, true);
+  const roof = lifted(top, c.deck);
   fillPoly(ctx, roof, body);
-  fillPoly(ctx, lifted(outline(car, CROWN), Z.body + 0.6), 'rgb(255 255 255 / 0.12)'); // выпуклая середина
-  const mid = lift(car.x, car.y, Z.body), gloss = sheen(ctx, mid, L * 0.45);
+  fillPoly(ctx, lifted(outline(car, c.crown), c.deck + 0.6), 'rgb(255 255 255 / 0.12)'); // выпуклая середина
+  const mid = lift(car.x, car.y, c.deck), gloss = sheen(ctx, mid, L * 0.45);
   fillPoly(ctx, roof, gloss);
+  bed(ctx, car, c);
   const brake = car.done ? 0 : (car.controls?.brake ?? 0);
   for (const y of [-W * 0.29, W * 0.29]) {
-    lamp(ctx, car, L * 0.47 - 2.5, y, 1.5, 2.1, Z.body, 'rgb(255 247 214)'); // фары
-    lamp(ctx, car, -L * 0.47 + 1.6, y, 1.4, 2.6, Z.body, brake > 0.05 ? `rgb(255 50 40 / ${Math.min(1, 0.4 + brake)})` : 'rgb(120 20 24)'); // стоп-сигналы
-    if (brake > 0.05) lamp(ctx, car, -L * 0.47, y, 3.4, 4.2, Z.body, `rgb(255 60 40 / ${(0.3 * Math.min(1, brake)).toFixed(3)})`); // ореол: тормоз видно издалека
+    lamp(ctx, car, L * 0.47 - 2.5, y, 1.5, 2.1, c.deck, 'rgb(255 247 214)'); // фары
+    lamp(ctx, car, -L * 0.47 + 1.6, y, 1.4, 2.6, c.deck, brake > 0.05 ? `rgb(255 50 40 / ${Math.min(1, 0.4 + brake)})` : 'rgb(120 20 24)'); // стоп-сигналы
+    if (brake > 0.05) lamp(ctx, car, -L * 0.47, y, 3.4, 4.2, c.deck, `rgb(255 60 40 / ${(0.3 * Math.min(1, brake)).toFixed(3)})`); // ореол: тормоз видно издалека
   }
-  cabin(ctx, car, body, gloss, Z.roof);
-  const hood = local(car, L * 0.3, 0), at = lift(hood.x, hood.y, Z.body + 0.6);
+  upper(ctx, car, c, body, gloss);
+  const at = numberSpot(car, c);
   ctx.beginPath(); ctx.arc(at.x, at.y, W * 0.26, 0, Math.PI * 2); ctx.fillStyle = p.kerb2; ctx.fill(); // круг под номер
   ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgb(0 0 0 / 0.25)'; ctx.stroke();
   if (number !== null) {
@@ -259,7 +347,7 @@ export function drawCar(ctx: Ctx, car: CarView, { color = null, alpha = 1, senso
     ctx.fillText(String(number), at.x, at.y + 1);
   }
   ctx.restore();
-  if (label) drawLabel(ctx, label, lift(car.x, car.y, Z.roof + 14), p);
+  if (label) drawLabel(ctx, label, lift(car.x, car.y, c.roof + 14), p);
 }
 
 /** Подпись над машиной — в пикселях экрана: наклон пола не должен сплющивать буквы */
@@ -281,27 +369,27 @@ function drawLabel(ctx: Ctx, label: string, at: Point, p: Palette): void {
  * Машина роя на заднем плане: коробка корпуса, стекло, блик и тёмные бока шин — без теней, дисков и стоп-сигналов.
  * Размытая тень на холсте дорогая, а машин в рое сотня: каждая лишняя заливка здесь умножается на сто.
  */
-function drawGhost(ctx: Ctx, car: CarView, color: string, alpha: number, p: Palette): void {
+function drawGhost(ctx: Ctx, car: CarView, c: Cut, color: string, alpha: number, p: Palette): void {
   ctx.save();
   ctx.globalAlpha = alpha;
   const body = car.status === 'crashed' ? p.crashed : color;
   ctx.beginPath(); // все четыре шины — одним путём и одной заливкой
-  for (const x of [WHEELBASE / 2, -WHEELBASE / 2]) for (const y of [-TYRE.y, TYRE.y]) {
+  for (const x of [c.axle, -c.axle]) for (const y of [-(W / 2 + TYRE.out), W / 2 + TYRE.out]) {
     const q = lifted(outline(car, [[x + TYRE.r, y - 2], [x + TYRE.r, y + 2], [x - TYRE.r, y + 2], [x - TYRE.r, y - 2]]), TYRE.r);
     q.forEach((v, i) => (i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y)));
     ctx.closePath();
   }
   ctx.fillStyle = RUBBER; ctx.fill();
-  prism(ctx, outline(car, BOX), 0, Z.body, body, body);
-  cap(ctx, outline(car, CROWN), Z.body, 'rgb(255 255 255 / 0.18)'); // блик на крыше: корпус выпуклый
-  cap(ctx, outline(car, CABIN), Z.body, GLASS); // стекло на крыше: видно, куда смотрит
+  prism(ctx, outline(car, c.box), 0, c.deck, body, body);
+  cap(ctx, outline(car, c.crown), c.deck, 'rgb(255 255 255 / 0.18)'); // блик на крыше: корпус выпуклый
+  cap(ctx, outline(car, c.cabin), c.deck, GLASS); // стекло на крыше: видно, куда смотрит
   ctx.restore();
 }
 
 /** Много машин сразу, попроще (для финала на сотни участников): [{ x, y, angle, color, alpha }] — бок и крыша, две заливки */
 export function drawPack(ctx: Ctx, cars: PackCar[]): void {
   const m = ctx.getTransform(); // камера: масштаб по x (a) и по y (d — пол сжат наклоном), сдвиг, без поворота
-  const up = Z.body * RISE * m.d;
+  const up = cutOf(bodyOf(null)).deck * RISE * m.d;
   for (const c of cars) {
     const cos = Math.cos(c.angle), sin = Math.sin(c.angle);
     const e = m.a * c.x + m.e, f = m.d * c.y + m.f;
@@ -343,30 +431,34 @@ export function drawSensors(ctx: Ctx, car: CarView, sensors = car.sensors): void
 }
 
 
-/** Машины трафика — те же игрушки, попроще: попутные серые со стоп-сигналами, встречные светлые с жёлтыми фарами */
+/**
+ * Машины трафика — те же игрушки, попроще: попутные серые со стоп-сигналами, встречные светлые с жёлтыми фарами.
+ * Кузов и размер у каждой свой: легковые разных форм, минивэны, фургоны, грузовички с будкой, автобусы.
+ */
 export function drawTraffic(ctx: Ctx, traffic: TrafficSpot[] | null | undefined): void {
   if (!traffic) return;
   const p = getPalette();
   for (const o of traffic) {
     const color = o.oncoming ? p.trafficOncoming : p.traffic;
-    shadow(ctx, o, 0.6);
-    const base = outline(o, BOX), top = outline(o, BOX, 0.9);
-    shell(ctx, base, top, 1, Z.body, color);
+    const c = cutOf(trafficBody(o), VEHICLES[o.kind]);
+    shadow(ctx, o, c, 0.6);
+    const base = outline(o, c.base), top = outline(o, c.top);
+    shell(ctx, base, top, 1, c.deck, color);
     // Ближние колёса — тёмные овалы шин: дальние всё равно спрятаны под корпусом
     const lat = Math.cos(o.angle), side = lat >= 0 ? 1 : -1;
     const fx = Math.abs(Math.cos(o.angle)) < 0.03 ? 0.03 : Math.cos(o.angle), fy = Math.sin(o.angle);
     ctx.beginPath();
-    for (const x of [WHEELBASE / 2, -WHEELBASE / 2]) {
-      const c = local(o, x, side * (W / 2 + 0.5));
-      disc(ctx, lift(c.x, c.y, TYRE.r), fx, fy, TYRE.r);
+    for (const x of [c.axle, -c.axle]) {
+      const q = local(o, x, side * (c.W / 2 + 0.5));
+      disc(ctx, lift(q.x, q.y, TYRE.r), fx, fy, TYRE.r);
     }
     ctx.fillStyle = SIDEWALL; ctx.fill();
-    const roof = lifted(top, Z.body);
+    const roof = lifted(top, c.deck);
     fillPoly(ctx, roof, color);
-    fillPoly(ctx, roof, sheen(ctx, lift(o.x, o.y, Z.body), L * 0.45));
-    shell(ctx, outline(o, CABIN), outline(o, CABIN_TOP), Z.body, Z.roof - 2, GLASS, 0.45);
-    fillPoly(ctx, lifted(outline(o, CABIN_TOP), Z.roof - 2), color); tone(ctx, 0.12);
-    const fx2 = o.oncoming ? L * 0.45 - 2 : -L * 0.45 + 1.5; // фары у встречных, стоп-сигналы у попутных
-    for (const y of [-W * 0.3, W * 0.3]) lamp(ctx, o, fx2, y, 1.6, 2.6, Z.body, o.oncoming ? p.you : p.kerb);
+    fillPoly(ctx, roof, sheen(ctx, lift(o.x, o.y, c.deck), c.L * 0.45));
+    bed(ctx, o, c);
+    const u = o.oncoming ? c.L * 0.45 - 2 : -c.L * 0.45 + 1.5; // фары у встречных, стоп-сигналы у попутных
+    for (const y of [-c.W * 0.3, c.W * 0.3]) lamp(ctx, o, u, y, 1.6, 2.6, c.deck, o.oncoming ? p.you : p.kerb);
+    upper(ctx, o, c, color, null);
   }
 }

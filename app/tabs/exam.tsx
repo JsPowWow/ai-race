@@ -67,7 +67,7 @@ export const examTab = {
       if (performance.now() > replay.pauseUntil) replay = replayOf(selected.peek());
     }
     drawScene(track, { traffic: trafficOn(track, car.ticks), tick: car.ticks });
-    paintCar(car, { color: state.profile.color, sensors: true, number: 1 });
+    paintCar(car, { color: state.profile.color, body: state.profile.body, sensors: true, number: 1 });
     setHud([
       bold(result.title),
       field('время', secs(car.ticks)),

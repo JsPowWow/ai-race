@@ -5,7 +5,8 @@ import { clipNear, type View } from './camera.ts';
 import type { Palette } from '../render.ts';
 import type { CarView } from '../car-draw.ts';
 import { tint } from '../../core/paint.ts';
-import { wheelAngle, CAR, WHEELBASE } from '../../world/car.ts';
+import { wheelAngle, CAR, WHEELBASE, type BodyKind } from '../../world/car.ts';
+import { bodyOf, isGlass, type Body } from '../bodies.ts';
 import type { Point } from '../../world/track.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -25,19 +26,30 @@ const SUN = norm({ x: -0.55, y: -0.83, z: 1.3 });
  * Сечение корпуса поперёк хода: u — где вдоль машины, hw — полуширина, низ, пояс (где бок переходит в скос), верх.
  * Нос ниже и уже — машина «смотрит» вперёд; зад скруглён фаской.
  */
-const BODY = [
-  { u: -L, hw: W - 2.6, low: 3.4, belt: 8.4, top: 10, inset: 2.4 },
-  { u: -L + 2.2, hw: W - 1, low: 2.6, belt: 9.4, top: 11.2, inset: 2.6 },
-  { u: L - 9, hw: W - 1, low: 2.6, belt: 9, top: 10.8, inset: 2.6 },
-  { u: L - 2.4, hw: W - 1.6, low: 2.8, belt: 6.6, top: 8, inset: 3 },
-  { u: L, hw: W - 3.6, low: 3.2, belt: 5.4, top: 6.4, inset: 2.8 },
-];
+type Section = { u: number; hw: number; low: number; belt: number; top: number; inset: number };
 const SILL = 1.8; // тёмная полоска литья внизу боков
-/** Кабина: низ на корпусе, верх — крыша; лобовое и заднее стекло наклонены */
-const CABIN = { low: { u0: -L * 0.62, u1: L * 0.36, hw: W - 3.4, z: 10.6 }, top: { u0: -L * 0.4, u1: L * 0.06, hw: W - 5.2, z: 17.5 } };
 
-/** Нарисовать свою машину (или призрака — с прозрачностью) */
-export function drawCockpitCar(ctx: Ctx, v: View, car: CarView, color: string, p: Palette, alpha = 1): void {
+/** Сечения корпуса по выкройке: deck — верх, капот от hood скатывается к носу на nose */
+function sections(plan: Body): Section[] {
+  const { deck, nose } = plan, hood = Math.min(plan.hood * 2 * L, L - 4);
+  return [
+    { u: -L, hw: W - 2.6, low: 3.4, belt: deck - 2.8, top: deck - 1.2, inset: 2.4 },
+    { u: -L + 2.2, hw: W - 1, low: 2.6, belt: deck - 1.8, top: deck, inset: 2.6 },
+    { u: hood, hw: W - 1, low: 2.6, belt: deck - 2.2, top: deck - 0.4, inset: 2.6 },
+    { u: L - 2.4, hw: W - 1.6, low: 2.8, belt: deck - nose * 0.67 - 1.4, top: deck - nose * 0.67, inset: 3 },
+    { u: L, hw: W - 3.6, low: 3.2, belt: deck - nose - 1, top: deck - nose, inset: 2.8 },
+  ];
+}
+const plans = new WeakMap<Body, Section[]>();
+function sectionsOf(plan: Body): Section[] {
+  let list = plans.get(plan);
+  if (!list) plans.set(plan, (list = sections(plan)));
+  return list;
+}
+
+/** Нарисовать свою машину (или призрака — с прозрачностью) кузова kind */
+export function drawCockpitCar(ctx: Ctx, v: View, car: CarView, color: string, p: Palette, alpha = 1, kind: BodyKind | null = null): void {
+  const plan = bodyOf(kind);
   const paint = car.status === 'crashed' ? p.crashed : color;
   const at = (u: number, w: number, z: number): P3 => local(car, u, w, z);
   // где камера относительно машины: справа или слева от её боков — так решаем, какие колёса закрыты корпусом
@@ -53,9 +65,13 @@ export function drawCockpitCar(ctx: Ctx, v: View, car: CarView, color: string, p
   ctx.globalAlpha = was * alpha;
   shadow(ctx, v, car);
   for (const side of wheels) if (!side.near) for (const w of side.list) solid(ctx, v, w);
-  solid(ctx, v, body(at, paint));
-  solid(ctx, v, cabin(at, paint));
-  lamps(ctx, v, at, p, (car.controls?.brake ?? 0) > 0);
+  const rings = sectionsOf(plan);
+  solid(ctx, v, body(at, rings, paint));
+  if (plan.bed !== undefined) bed(ctx, v, at, plan);
+  // антикрыло — за кабиной: камера всегда сзади, поэтому сначала кабина, потом крыло поверх
+  solid(ctx, v, cabin(at, plan, paint));
+  if (plan.wing) solid(ctx, v, slab(at, -L, -L + 3.6, W - 1, plan.deck + 3, plan.deck + 4.4, paint));
+  lamps(ctx, v, at, rings[0], p, (car.controls?.brake ?? 0) > 0);
   for (const side of wheels) if (side.near) for (const w of side.list) solid(ctx, v, w);
   ctx.globalAlpha = was;
 }
@@ -66,15 +82,15 @@ function local(car: CarView, u: number, w: number, z: number): P3 {
   return { x: car.x + u * c - w * s, y: car.y + u * s + w * c, z };
 }
 
-/** Корпус: сечения BODY, соединённые гранями, и два торца */
-function body(at: (u: number, w: number, z: number) => P3, paint: string): Face[] {
+/** Корпус: сечения, соединённые гранями, и два торца */
+function body(at: (u: number, w: number, z: number) => P3, sections: Section[], paint: string): Face[] {
   // сечение — восьмиугольник по часовой, если смотреть сзади: низ, правый бок (литьё, бок, скос), верх, левый
-  const ring = (s: typeof BODY[number]): P3[] => [
+  const ring = (s: Section): P3[] => [
     at(s.u, -s.hw, s.low), at(s.u, s.hw, s.low), at(s.u, s.hw, s.low + SILL), at(s.u, s.hw, s.belt),
     at(s.u, s.hw - s.inset, s.top), at(s.u, -s.hw + s.inset, s.top), at(s.u, -s.hw, s.belt), at(s.u, -s.hw, s.low + SILL),
   ];
   const colors = [TRIM, TRIM, paint, paint, paint, paint, paint, TRIM]; // ребро k → цвет полосы
-  const rings = BODY.map(ring), faces: Face[] = [];
+  const rings = sections.map(ring), faces: Face[] = [];
   for (let i = 0; i + 1 < rings.length; i++) {
     const a = rings[i], b = rings[i + 1];
     for (let k = 0; k < a.length; k++) {
@@ -86,19 +102,30 @@ function body(at: (u: number, w: number, z: number) => P3, paint: string): Face[
   return faces;
 }
 
-/** Кабина — усечённая пирамида: крыша цвета машины, стёкла тёмные */
-function cabin(at: (u: number, w: number, z: number) => P3, paint: string): Face[] {
-  const { low, top } = CABIN;
-  const b = [at(low.u1, -low.hw, low.z), at(low.u1, low.hw, low.z), at(low.u0, low.hw, low.z), at(low.u0, -low.hw, low.z)];
-  const t = [at(top.u1, -top.hw, top.z), at(top.u1, top.hw, top.z), at(top.u0, top.hw, top.z), at(top.u0, -top.hw, top.z)];
-  return [
-    { pts: t, color: paint },
-    { pts: [b[0], b[1], t[1], t[0]], color: GLASS, glass: true }, // лобовое
-    { pts: [b[1], b[2], t[2], t[1]], color: GLASS, glass: true }, // правое
-    { pts: [b[2], b[3], t[3], t[2]], color: GLASS, glass: true }, // заднее
-    { pts: [b[3], b[0], t[0], t[3]], color: GLASS, glass: true }, // левое
-    { pts: b, color: paint },
-  ];
+/** Кабина — усечённая пирамида: крыша цвета машины, стёкла тёмные (у фургона — только лобовое) */
+function cabin(at: (u: number, w: number, z: number) => P3, plan: Body, paint: string): Face[] {
+  const c = plan.cabin, z = plan.deck - 0.6, len = 2 * L, wide = 2 * W;
+  const b = [at(c.front * len, -c.width * wide, z), at(c.front * len, c.width * wide, z), at(c.back * len, c.width * wide, z), at(c.back * len, -c.width * wide, z)];
+  const t = [at(c.roofFront * len, -c.roofWidth * wide, c.roof), at(c.roofFront * len, c.roofWidth * wide, c.roof), at(c.roofBack * len, c.roofWidth * wide, c.roof), at(c.roofBack * len, -c.roofWidth * wide, c.roof)];
+  // грани по кругу: лобовое, правое, заднее, левое — стекло или железо, как в выкройке
+  const sides = [0, 1, 2, 3].map((k) => ({
+    pts: [b[k], b[(k + 1) % 4], t[(k + 1) % 4], t[k]],
+    ...(isGlass(c, k) ? { color: GLASS, glass: true } : { color: paint }),
+  }));
+  return [{ pts: t, color: paint }, ...sides, { pts: b, color: paint }];
+}
+
+/** Брусок вдоль машины: u0…u1, полуширина hw, от z0 до z1 — антикрыло */
+function slab(at: (u: number, w: number, z: number) => P3, u0: number, u1: number, hw: number, z0: number, z1: number, paint: string): Face[] {
+  const q = (z: number): P3[] => [at(u1, -hw, z), at(u1, hw, z), at(u0, hw, z), at(u0, -hw, z)];
+  const b = q(z0), t = q(z1);
+  return [{ pts: t, color: paint }, { pts: b, color: TRIM }, ...[0, 1, 2, 3].map((k) => ({ pts: [b[k], b[(k + 1) % 4], t[(k + 1) % 4], t[k]], color: paint }))];
+}
+
+/** Открытый кузов пикапа: тёмный пол чуть ниже бортов */
+function bed(ctx: Ctx, v: View, at: (u: number, w: number, z: number) => P3, plan: Body): void {
+  const u1 = (plan.bed ?? 0) * 2 * L, u0 = -L + 2.6, hw = W - 2.4, z = plan.deck + 0.05;
+  fill(ctx, v, [at(u1, -hw, z), at(u1, hw, z), at(u0, hw, z), at(u0, -hw, z)], 'rgb(28 30 34)', 0);
 }
 
 /**
@@ -139,8 +166,8 @@ function wheel(car: CarView, u: number, side: number, turn: number, spin: number
 }
 
 /** Задние фонари и номер: горят, когда тормозишь */
-function lamps(ctx: Ctx, v: View, at: (u: number, w: number, z: number) => P3, p: Palette, braking: boolean): void {
-  const u = -L - 0.05, s = BODY[0];
+function lamps(ctx: Ctx, v: View, at: (u: number, w: number, z: number) => P3, s: Section, p: Palette, braking: boolean): void {
+  const u = -L - 0.05;
   const quad = (w0: number, w1: number, z0: number, z1: number, color: string): void =>
     fill(ctx, v, [at(u, w0, z0), at(u, w1, z0), at(u, w1, z1), at(u, w0, z1)], color, 0);
   if (!facing(v, [at(u, -1, 0), at(u, 1, 0), at(u, 0, 1)], at(0, 0, 6))) return;

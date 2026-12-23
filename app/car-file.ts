@@ -3,13 +3,13 @@
 import { FORMAT, parseCarFile, type ParsedCar } from '../engine/course/car-file.ts';
 import { compileMineThink } from '../engine/course/compile.ts';
 import type { Brain } from '../engine/net/brain.ts';
-import type { Sensors, Think } from '../engine/world/car.ts';
+import type { Sensors, Think, BodyKind } from '../engine/world/car.ts';
 import { state, sizesOf, CAR_COLORS } from './state.ts';
 import { live, getSource, evalAvailable } from './student-code.ts';
 
 /** Файл машины для гонки (формат ai-race/car@3) */
 export type CarFile = {
-  format: string; name: string; color: string;
+  format: string; name: string; color: string; body?: BodyKind;
   think: string; thinkSource?: string; sensors: Sensors; layers: number[];
   brain: Brain; trainedGenerations: number;
 };
@@ -27,6 +27,7 @@ export function toCarFile(): CarFile | null {
     format: FORMAT,
     name: state.profile.name.trim() || 'Без имени',
     color: state.profile.color,
+    ...(state.profile.body ? { body: state.profile.body } : {}),
     think: state.config.think,
     sensors: { ...state.config.sensors },
     layers: sizesOf(),

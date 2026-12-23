@@ -1,13 +1,26 @@
-// «Профиль», облик машины: имя и цвет. Их видно на всех трассах, в таблице гонки и на стриме финала.
+// «Профиль», облик машины: имя, цвет и кузов. Их видно на всех трассах, в таблице гонки и на стриме финала.
 import { state, persist, CAR_COLORS } from '../state.ts';
 import { NAME_MAX } from '../../engine/course/car-file.ts';
 import { fromEvents } from '../signals.ts';
+import { Seg } from '../components/controls.tsx';
+import type { BodyKind } from '../../engine/world/car.ts';
+
+/** Кузова — только облик: размер у всех один, в заезде ничего не меняется */
+const BODY_TITLES: { id: BodyKind; title: string }[] = [
+  { id: 'sedan', title: 'Седан' }, { id: 'sport', title: 'Спорткар' }, { id: 'hatch', title: 'Хэтчбек' },
+  { id: 'pickup', title: 'Пикап' }, { id: 'minivan', title: 'Минивэн' },
+];
 
 /** Облик выбранной машины: пересели в другую (car) или поменяли этот (save) — перечитываем */
 const profile = fromEvents(['car', 'save'], () => state.profile);
 
 function setColor(color: string): void {
   state.profile.color = color;
+  persist();
+}
+
+function setBody(body: BodyKind): void {
+  state.profile.body = body;
   persist();
 }
 
@@ -35,6 +48,10 @@ export function Look(): Node {
           <input type="color" id="pColorCustom" aria={{ ariaLabel: 'Свой цвет' }}
             value={() => profile().color} onChange={(e) => setColor(e.currentTarget.value)} />
         </label>
+      </div>
+      <div className="field stack">
+        <span className="lbl">Кузов — только облик: размер у всех один</span>
+        <Seg label="Кузов машины" items={BODY_TITLES} value={() => profile().body ?? 'sedan'} pick={setBody} />
       </div>
     </section>
   );

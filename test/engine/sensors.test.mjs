@@ -14,7 +14,7 @@ const BOTH = { ...FRONT, back: 2, backLength: 120 };
 function carAt(d) {
   const start = pointAt(track, track.startS);
   const x = start.x + Math.cos(start.angle) * d, y = start.y + Math.sin(start.angle) * d;
-  return { x, y, angle: start.angle, speed: 0, oncoming: false, poly: rectPoly(x, y, start.angle) };
+  return { id: 0, kind: 'car', x, y, angle: start.angle, speed: 0, oncoming: false, poly: rectPoly(x, y, start.angle) };
 }
 
 test('без сенсоров назад — как раньше: веер вперёд', () => {

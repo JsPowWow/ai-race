@@ -3,6 +3,7 @@
 // Список не сохраняем: соперники — на один вечер, а localStorage маленький.
 import { signal, For } from '@reely/dommy';
 import type { Rival } from '../../engine/learn/evolution.ts';
+import type { BodyKind } from '../../engine/world/car.ts';
 import { fromCarFile } from '../car-file.ts';
 import { CAR_COLORS } from '../state.ts';
 import { BOTS } from '../generated/bots.js';
@@ -13,7 +14,7 @@ import { eachJsonFile } from '../files.ts';
 import { messageOf } from '@reely/basics';
 
 /** Соперник на странице: кто он и как выглядит; сам заезд — в rival */
-export type RivalEntry = { id: string; name: string; color: string; rival: Rival };
+export type RivalEntry = { id: string; name: string; color: string; body: BodyKind | null; rival: Rival };
 
 /** Соперники по порядку. Меняем только целиком (новым списком) */
 export const rivals = signal<readonly RivalEntry[]>([]);
@@ -30,7 +31,7 @@ let lastFileId = 0;
 function toRival(file: unknown, id: string): RivalEntry {
   const car = fromCarFile(file, CAR_COLORS[(rivals.peek().length + 1) % CAR_COLORS.length]);
   if (!car.think) throw new Error(`${car.name}: у машины свой код think — такую пускаем только на «Гонке», после проверки`);
-  const entry: RivalEntry = { id, name: car.name, color: car.color, rival: { brain: car.brain, think: car.think, sensors: car.sensors } };
+  const entry: RivalEntry = { id, name: car.name, color: car.color, body: car.body, rival: { brain: car.brain, think: car.think, sensors: car.sensors } };
   known.set(entry.rival, entry);
   return entry;
 }

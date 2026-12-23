@@ -136,7 +136,7 @@ function drive(): void {
   const me = mode.peek() === 'me';
   const color = me ? state.profile.color : cssColor('--brain'); // едет мозг — машина синяя, цвета мозга
   drawRide(track, {
-    me: { car, color }, traffic, tick: car.ticks,
+    me: { car, color, body: state.profile.body }, traffic, tick: car.ticks,
     ghost: ghost && { car: ghost.car, color: ghost.color(), alpha: 0.4, label: ghost.label },
   }, cockpitOn() ? 'cockpit' : 'top');
   // стик: из машины «вперёд» — всегда вверх по экрану; сверху — куда машина смотрит на экране (пол сжат по высоте)

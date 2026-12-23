@@ -3,7 +3,7 @@
 // поэтому его используют и вкладки, и расчёт финала в Web Worker, и скрипты в tools/.
 import { isPlainObject, isString } from '@reely/basics';
 import { layerSizes, checkBrain, LIMITS, type Brain } from '../net/brain.ts';
-import { rayCount, BACK_SPREAD, type Sensors } from '../world/car.ts';
+import { rayCount, BACK_SPREAD, BODIES, type Sensors, type BodyKind } from '../world/car.ts';
 import { BUDGET, cost } from './build.ts';
 
 // car@3 — мозг с памятью и дорожным знаком: сенсоры мгновение назад, знак и заметки (см. engine/net/brain.ts).
@@ -19,14 +19,14 @@ export const CODE_MAX = 20000;
 
 /** Файл машины, каким он пришёл: JSON от кого угодно, ни одному полю верить нельзя */
 type RawCarFile = {
-  format?: unknown; name?: unknown; color?: unknown;
+  format?: unknown; name?: unknown; color?: unknown; body?: unknown;
   sensors?: { count?: unknown; spread?: unknown; length?: unknown; back?: unknown; backLength?: unknown; backSpread?: unknown };
   layers?: unknown; brain?: unknown; think?: unknown; thinkSource?: unknown;
 };
 
 /** Проверенный файл машины. code — текст своего модуля think.js (только для варианта «Мой»), think ещё не выбран */
 export type ParsedCar = {
-  name: string; color: string | null;
+  name: string; color: string | null; body: BodyKind | null;
   sensors: Sensors; sizes: number[]; brain: Brain; thinkId: string; code: string | null;
 };
 
@@ -43,7 +43,9 @@ export function parseCarFile(input: unknown): ParsedCar {
   const fail = (msg: string): never => { throw new Error(`${name}: ${msg}`); };
 
   const color = isString(file.color) && /^#[0-9a-f]{6}$/i.test(file.color) ? file.color.toLowerCase() : null;
-  // старые файлы могли нести SVG-аватар: машины теперь объёмные, облик — цвет; это поле просто не читаем
+  // кузов — только облик: незнакомый (или его нет, как в старых файлах) — седан
+  const body = BODIES.find((k) => k === file.body) ?? null;
+  // старые файлы могли нести SVG-аватар: машины теперь объёмные, облик — цвет и кузов; это поле просто не читаем
 
   const s = file.sensors ?? {};
   const sensors: Sensors = { count: Number(s.count) | 0, spread: Number(s.spread), length: Number(s.length) };
@@ -75,5 +77,5 @@ export function parseCarFile(input: unknown): ParsedCar {
     if (!isString(file.thinkSource) || !file.thinkSource.trim()) return fail('вариант «Мой», но нет thinkSource');
     code = file.thinkSource.slice(0, CODE_MAX);
   }
-  return { name, color, sensors, sizes, brain: file.brain as Brain, thinkId, code }; // мозг проверен checkBrain выше
+  return { name, color, body, sensors, sizes, brain: file.brain as Brain, thinkId, code }; // мозг проверен checkBrain выше
 }

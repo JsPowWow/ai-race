@@ -60,7 +60,7 @@ function drawDemo(): void {
   cam.apply(ctx, canvas);
   drawTrack(ctx, track, cam);
   drawTraffic(ctx, trafficAt(track, track.traffic, car.ticks));
-  drawCar(ctx, car, { color: toretto.color, sensors: true, label: toretto.name, cam });
+  drawCar(ctx, car, { color: toretto.color, body: bot.body, sensors: true, label: toretto.name, cam });
 }
 
 // ── «Потрогай мозг»: стенд и табло одного бота, зажатый сенсор общий ──

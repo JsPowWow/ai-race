@@ -49,7 +49,7 @@ function idleScene(): { track: Track; car: Car } {
 function drawIdle(): void {
   const { track, car } = idleScene();
   drawScene(track, { traffic: trafficOn(track, 0) });
-  paintCar(car, { color: state.profile.color });
+  paintCar(car, { color: state.profile.color, body: state.profile.body });
   setHud([bold(track.name), state.champion ? `продолжим с поколения ${results().generation}` : 'нажми «Старт»']);
   showLeaderBrain(null);
   updateTrainFlaps(null, null, results().generation);
@@ -93,23 +93,23 @@ export const trainTab = {
     if (replay) return drawReplay(replay);
     const evo = currentSwarm(), track = currentTrack();
     if (!evo || !track) return drawIdle();
-    const color = state.profile.color;
+    const color = state.profile.color, body = state.profile.body;
     const picked = pickedCars();
     const lead = leaderOf(evo.cars);
     drawScene(track, { camera: train().camera, follow: lead, traffic: evo.traffic ?? trafficOn(track, 0), tick: evo.tick });
     // лучший прошлого поколения едет без изменений — хорошее не теряется; на трассе он с номером 1
     const elite = evo.parent ? evo.cars[0] : null;
     for (const car of evo.cars) {
-      if (car !== lead && car !== elite && !picked.includes(car)) paintCar(car, { color, alpha: car.done ? 0.18 : 0.35, ghost: true });
+      if (car !== lead && car !== elite && !picked.includes(car)) paintCar(car, { color, body, alpha: car.done ? 0.18 : 0.35, ghost: true });
     }
-    if (elite && elite !== lead && !picked.includes(elite)) paintCar(elite, { color, alpha: elite.done ? 0.4 : 0.8, number: 1 });
+    if (elite && elite !== lead && !picked.includes(elite)) paintCar(elite, { color, body, alpha: elite.done ? 0.4 : 0.8, number: 1 });
     // твой мозг и соперники — своим цветом и с именем: в отбор они не идут, просто едут рядом
     evo.rivalCars.forEach((car, i) => {
       const rival = evo.rivals[i];
-      const info = rival && (isYours(rival) ? { color, name: yourName() } : rivalInfo(rival));
-      paintCar(car, { color: info?.color ?? color, alpha: car.status === 'crashed' ? 0.5 : 1, label: info?.name ?? null });
+      const info = rival && (isYours(rival) ? { color, body, name: yourName() } : rivalInfo(rival));
+      paintCar(car, { color: info?.color ?? color, body: info?.body, alpha: car.status === 'crashed' ? 0.5 : 1, label: info?.name ?? null });
     });
-    for (const car of picked) if (car !== lead) paintCar(car, { color, highlight: true });
+    for (const car of picked) if (car !== lead) paintCar(car, { color, body, highlight: true });
     if (lead) paintCar(lead, { color, sensors: true, highlight: picked.includes(lead), number: lead === elite ? 1 : null });
     showLeaderBrain(lead, isRunning());
     updateTrainFlaps(evo, lead, results().generation);

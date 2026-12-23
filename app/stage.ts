@@ -101,8 +101,8 @@ export function drawRide(track: Track, scene: CockpitScene, view: RideView = 'to
     return;
   }
   drawScene(track, { camera: 'follow', follow: me.car, traffic, tick });
-  if (ghost) paintCar(ghost.car, { color: ghost.color, alpha: ghost.alpha, label: ghost.label });
-  paintCar(me.car, { color: me.color, sensors: true, number: 1 });
+  if (ghost) paintCar(ghost.car, { color: ghost.color, body: ghost.body, alpha: ghost.alpha, label: ghost.label });
+  paintCar(me.car, { color: me.color, body: me.body, sensors: true, number: 1 });
 }
 
 /** Подпись холста для читалки экрана: какой вид сейчас */

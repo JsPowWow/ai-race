@@ -14,8 +14,9 @@ import { toneOf, tonesOf } from '../greens.ts';
 import { local } from '../../core/tilt.ts';
 import { drawCockpitCar } from './car.ts';
 import { tint, clearOf } from '../../core/paint.ts';
-import { rays, CAR } from '../../world/car.ts';
-import type { TrafficSpot } from '../../world/traffic.ts';
+import { rays, type BodyKind } from '../../world/car.ts';
+import { VEHICLES, type TrafficSpot } from '../../world/traffic.ts';
+import { trafficBody, isGlass } from '../bodies.ts';
 
 type Ctx = CanvasRenderingContext2D;
 type P3 = Point & { z: number };
@@ -29,13 +30,13 @@ type KerbRun = { blocks: Kerb[]; x: number; y: number; reach: number };
 type Item = { f: number; haze: number; draw: () => void };
 
 /** Машина в виде из машины: какая, каким цветом, прозрачность и подпись над ней («мозг», «ты») */
-export type CockpitCar = { car: CarView; color: string; alpha?: number; label?: string | null };
+export type CockpitCar = { car: CarView; color: string; body?: BodyKind | null; alpha?: number; label?: string | null };
 /** Что на трассе в этом кадре */
 export type CockpitScene = { me: CockpitCar; ghost?: CockpitCar | null; traffic?: TrafficSpot[] | null; tick?: number; dpr?: number };
 
 const KERB = { h: 6, w: 7, dash: 16 }; // бордюр: высота, ширина, длина блока — как в виде сверху
 const DASH = 20, GAP = 28, LINE = 2.6, EDGE_INSET = 12; // пунктир и сплошная — как в render.ts
-const CAR_H = { floor: 2, body: 10, roof: 17 };
+const CAR_H = { floor: 2, label: 27 }; // днище машин потока над асфальтом; подпись призрака — над крышей
 const LIGHT = { x: -0.55, y: -0.83 }; // свет сверху слева, как у теней трассы
 
 // ── плоское: считается один раз на трассу ──
@@ -303,7 +304,7 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
     const works = worksSigns(track, i)[freeSide(track, i, tick) !== island.side ? 0 : 1];
     add(works.x, works.y, 20, () => worksSign(ctx, v, works.x, works.y, p));
   });
-  for (const o of scene.traffic ?? []) add(o.x, o.y, 30, () => box(ctx, v, o, o.oncoming ? p.trafficOncoming : p.traffic, p, o.oncoming ? 'front' : 'back'));
+  for (const o of scene.traffic ?? []) add(o.x, o.y, VEHICLES[o.kind].length * 0.7, () => vehicle(ctx, v, o, p));
   const ghost = scene.ghost;
   if (ghost) add(ghost.car.x, ghost.car.y, 30, () => carShape(ctx, v, ghost, p, dpr));
   items.sort((a, b) => b.f - a.f);
@@ -702,24 +703,65 @@ function board(ctx: Ctx, v: View, o: Point & { angle: number }, w: number, z0: n
   ctx.restore();
 }
 
-/** Машина трафика — коробка с кабиной: корпус, стёкла, фары спереди или стоп-сигналы сзади */
-function box(ctx: Ctx, v: View, o: Point & { angle: number }, color: string, p: Palette, lamps: 'front' | 'back'): void {
-  const L = CAR.length / 2, W = CAR.width / 2;
-  block(ctx, v, rect(o, -L, L, -W + 1, W - 1), CAR_H.floor, CAR_H.body, color, color);
-  block(ctx, v, rect(o, -L * 0.6, L * 0.28, -W * 0.72, W * 0.72), CAR_H.body, CAR_H.roof - 1, 'rgb(34 44 58)', color);
-  const u = lamps === 'front' ? L + 0.3 : -L - 0.3;
-  for (const s of [-W * 0.6, W * 0.6]) {
-    const q = local(o, u, s);
-    const c = billboard(v, q.x, q.y, CAR_H.body - 3);
-    if (c) { ctx.fillStyle = lamps === 'front' ? p.you : p.kerb; ctx.fillRect(c.x - 2 * c.k, c.y - 1.3 * c.k, 4 * c.k, 2.6 * c.k); }
+const BOX_PAINT = '#e8e6df'; // будка грузовичка — светлая, как в виде сверху
+
+/** Стенка (низ a→b, верх b→a), разрезанная вдоль на n равных частей */
+function split(pts: P3[], n: number): P3[][] {
+  const [a, b, c, d] = pts, at = (p: P3, q: P3, f: number): P3 => ({ x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, z: p.z });
+  return Array.from({ length: n }, (_, k) => [at(a, b, k / n), at(a, b, (k + 1) / n), at(d, c, (k + 1) / n), at(d, c, k / n)]);
+}
+
+/** Прямоугольная стенка, ужатая по краям на d px: окно в раме */
+function inset(pts: P3[], d: number): P3[] {
+  const [a, b] = pts, len = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = Math.min(0.45, d / len);
+  const along = (p: P3, q: P3, f: number): P3 => ({ x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, z: p.z });
+  return [along(pts[0], pts[1], k), along(pts[1], pts[0], k), along(pts[2], pts[3], k), along(pts[3], pts[2], k)];
+}
+const GLASS = 'rgb(34 44 58)';
+
+/**
+ * Машина потока — попроще своей: корпус с капотом пониже, кабина-стекло, у пикапа тёмный кузов, у грузовичка будка.
+ * Кузов и размер — из выкройки (bodies.ts) и мира (VEHICLES): у встречных горят фары, у попутных — стоп-сигналы
+ */
+function vehicle(ctx: Ctx, v: View, o: TrafficSpot, p: Palette): void {
+  const plan = trafficBody(o), size = VEHICLES[o.kind], c = plan.cabin;
+  const color = o.oncoming ? p.trafficOncoming : p.traffic;
+  const L = size.length / 2, W = size.width / 2, len = size.length, wide = size.width;
+  const hood = Math.min(plan.hood * len, L - 3), deck = plan.deck, low = deck - plan.nose * 0.7;
+  block(ctx, v, rect(o, -L, hood, -W + 1, W - 1), CAR_H.floor, deck, color, color);
+  block(ctx, v, rect(o, hood, L, -W + 1.6, W - 1.6), CAR_H.floor, low, color, color);
+  if (plan.bed !== undefined && v.z > deck) face(ctx, v, flat(rect(o, -L + 2.4, plan.bed * len, -W + 2.6, W - 2.6), deck + 0.05), 'rgb(28 30 34)');
+  const cab = rect(o, c.back * len, c.front * len, -c.width * wide, c.width * wide);
+  const box = plan.box && rect(o, plan.box.back * len, plan.box.front * len, -W * 0.96, W * 0.96);
+  // будка и кабина стоят друг за другом: дальнюю от камеры — первой
+  const cabin = (): void => {
+    // стены rect по кругу: бок, перед, бок, зад — в выкройке они 1, 0, 3, 2
+    const glass = [isGlass(c, 1), isGlass(c, 0), isGlass(c, 3), isGlass(c, 2)];
+    walls(v, cab, deck, c.roof, () => true, (pts, shade) => face(ctx, v, pts, color, shade));
+    // стекло — вставкой в раму цвета корпуса: у автобуса сзади железо, у фургона стекло только лобовое
+    walls(v, cab, deck + 1.5, c.roof - 2, (i) => glass[i] && i % 2 === 1, (pts) => face(ctx, v, inset(pts, 1.2), GLASS));
+    walls(v, cab, deck + 1.5, c.roof - 2, (i) => glass[i] && i % 2 === 0, (pts) => { // бока: у автобуса — ряд окон с простенками
+      for (const part of split(pts, c.windows ?? 1)) face(ctx, v, inset(part, 1.2), GLASS);
+    });
+    if (v.z > c.roof) face(ctx, v, flat(cab, c.roof), color, 0.04);
+  };
+  const cargo = (): void => { if (box) block(ctx, v, box, deck, plan.box?.top ?? deck, BOX_PAINT, BOX_PAINT); };
+  const far = (u: number): number => { const q = local(o, u * len, 0); return Math.hypot(q.x - v.x, q.y - v.y); };
+  if (plan.box && far((plan.box.back + plan.box.front) / 2) > far((c.back + c.front) / 2)) { cargo(); cabin(); } else { cabin(); cargo(); }
+  const lamps = o.oncoming ? 'front' : 'back';
+  const u = lamps === 'front' ? L + 0.3 : -L - 0.3, z = lamps === 'front' ? low - 2.4 : deck - 3;
+  for (const w of [-W * 0.6, W * 0.6]) {
+    const q = local(o, u, w);
+    const at = billboard(v, q.x, q.y, z);
+    if (at) { ctx.fillStyle = lamps === 'front' ? p.you : p.kerb; ctx.fillRect(at.x - 2 * at.k, at.y - 1.3 * at.k, 4 * at.k, 2.6 * at.k); }
   }
 }
 
 /** Своя машина или призрак (полупрозрачный) и подпись над ним */
-function carShape(ctx: Ctx, v: View, { car, color, alpha = 1, label = null }: CockpitCar, p: Palette, dpr: number): void {
-  drawCockpitCar(ctx, v, car, color, p, alpha);
+function carShape(ctx: Ctx, v: View, { car, color, body = null, alpha = 1, label = null }: CockpitCar, p: Palette, dpr: number): void {
+  drawCockpitCar(ctx, v, car, color, p, alpha, body);
   if (!label) return;
-  const top = billboard(v, car.x, car.y, CAR_H.roof + 10);
+  const top = billboard(v, car.x, car.y, CAR_H.label);
   if (!top) return;
   ctx.font = `600 ${Math.round(12 * dpr)}px ${UI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   const w = ctx.measureText(label).width + 10 * dpr;

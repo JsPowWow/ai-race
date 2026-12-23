@@ -118,7 +118,7 @@ export function drawStage(order: Placed[], { foundId = null }: StageLook = {}): 
   for (const { car, row } of [...fancy].reverse()) {
     // error и hung — статусы финала (упал или завис чужой код): рисуем такую машину обычной, не разбитой
     const status = car.status === 'error' || car.status === 'hung' ? undefined : car.status;
-    paintCar({ ...car, status, done: car.status !== 'driving' }, { color: row.entry.color, highlight: row.entry.id === foundId });
+    paintCar({ ...car, status, done: car.status !== 'driving' }, { color: row.entry.color, body: row.entry.body, highlight: row.entry.id === foundId });
   }
   paintScreen((ctx: CanvasRenderingContext2D, _W: number, _H: number, dpr: number) => {
     const placed: Box[] = []; // подписи не должны налезать друг на друга: следующую поднимаем выше

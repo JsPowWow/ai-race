@@ -19,19 +19,19 @@ const bySpeed = fitnessOf(['finish']);
 const RECIPES = [
   {
     // учился на одной трассе и без машин — пример переобучения
-    name: 'Дедушка', color: '#b5651d', think: 'step',
+    name: 'Дедушка', color: '#b5651d', body: 'pickup', think: 'step',
     sensors: { count: 5, spread: 90, length: 160 }, hidden: [6],
     generations: 8, population: 80, rate: 0.1, fitness: byDistance,
     tracksFor: () => [training('warmup', 'none')],
   },
   {
-    name: 'Торетто', color: '#1c7ed6', think: 'smooth',
+    name: 'Торетто', color: '#1c7ed6', body: 'sport', think: 'smooth',
     sensors: { count: 7, spread: 120, length: 180 }, hidden: [8],
     generations: 80, population: 60, rate: 0.1, fitness: bySpeed,
     tracksFor: (g) => [training('snake', 'same'), training('hairpin', 'same'), random(`bot-t-${g}`, 'same'), random(`bot-t2-${g}`)],
   },
   {
-    name: 'Бабушка', color: '#2f9e44', think: 'smooth',
+    name: 'Бабушка', color: '#2f9e44', body: 'minivan', think: 'smooth',
     sensors: { count: 7, spread: 120, length: 200 }, hidden: [8, 6],
     generations: 160, population: 60, rate: 0.08, fitness: bySpeed,
     // сначала только попутные — со встречными с нуля рой не выбирается; «Развилка» — чтобы читала знак
@@ -43,13 +43,13 @@ const RECIPES = [
   },
 ];
 
-const bots = RECIPES.map(({ name, color, think, sensors, hidden, ...plan }) => {
+const bots = RECIPES.map(({ name, color, body, think, sensors, hidden, ...plan }) => {
   const sizes = layerSizes(rayCount(sensors), hidden);
   const brain = evolveOnTracks({
     ...plan, sizes, sensors, think: thinkVariants[think].think,
     log: (gen, score) => gen % 10 === 0 && console.log(`${name}: поколение ${gen}, фитнес ${Math.round(score)}`),
   });
-  return { format: FORMAT, name, color, think, sensors, layers: sizes, brain, trainedGenerations: plan.generations };
+  return { format: FORMAT, name, color, body, think, sensors, layers: sizes, brain, trainedGenerations: plan.generations };
 });
 
 writeFileSync(new URL('./bots.json', import.meta.url), JSON.stringify(bots));
