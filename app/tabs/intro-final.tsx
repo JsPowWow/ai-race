@@ -24,8 +24,9 @@ const SEED = 'поток';
 const RACERS = 40;
 const SPEED = 5;            // тиков за кадр: этап целиком — секунд за 15
 const TOP = 3;              // первая тройка — ярко и с подписью
+const LABEL_GAP = 90;       // px мира: ближе к подписанной машине — свою подпись не рисуем
 const BOARD_ROWS = 6;
-const FLAPS_EVERY = 12;     // табло перелистываем не каждый кадр, а несколько раз в секунду
+const FLAPS_EVERY = 40;     // табло листаем раз в ~0,7 с: чаще — строки не успевают долистаться и не читаются
 const OVERTIME = 1.5;       // лидер доехал — ждём остальных ещё половину его времени
 const HOLD_MS = 3500;       // этап кончился — постоять с итогами и начать снова
 
@@ -188,10 +189,18 @@ function drawField(ranked: number[]): void {
   const top = new Set(ranked.slice(0, TOP));
   // сзади — стая: сошедшие едва видны, едущие полупрозрачные; поверх — первая тройка
   drawPack(ctx, cars.flatMap((car, i) => (top.has(i) ? [] : [{ x: car.x, y: car.y, angle: car.angle, color: racers[i].color, alpha: car.status === 'crashed' ? 0.2 : 0.55 }])));
-  ranked.slice(0, TOP).reverse().forEach((i) => {
-    const place = ranked.indexOf(i) + 1;
-    drawCar(ctx, cars[i], { color: racers[i].color, label: `${place} ${racers[i].nick}`, cam });
+  // подписи — от лидера вниз; кто едет вплотную к уже подписанному — без подписи, чтобы буквы не слиплись
+  const labeled: Car[] = [];
+  const labels = ranked.slice(0, TOP).map((i) => {
+    const car = cars[i];
+    const free = labeled.every((other) => Math.hypot(other.x - car.x, other.y - car.y) > LABEL_GAP);
+    if (free) labeled.push(car);
+    return free ? `${ranked.indexOf(i) + 1} ${racers[i].nick}` : null;
   });
+  for (let k = TOP - 1; k >= 0; k--) {
+    const i = ranked[k];
+    if (i !== undefined) drawCar(ctx, cars[i], { color: racers[i].color, label: labels[k], cam });
+  }
 }
 
 function drawStrip(ranked: number[]): void {
