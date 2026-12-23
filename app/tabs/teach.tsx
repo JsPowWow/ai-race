@@ -71,7 +71,7 @@ mount(element('#teachTries'), () => (
 ));
 mount(element('#teachPanel'), () => (
   <>
-    <h2 className="parts-title">Детали набора</h2>
+    <h2 className="parts-title">Заезды и мозг</h2>
     <Runs />
     <section className="block library"><BrainLibrary /></section>
     <microscope.View />
