@@ -404,11 +404,14 @@ const onTable: ToCanvas = (x, y, z) => ({ ...lift(x, y, z), k: 1 });
 /** Подпись над машиной — в пикселях экрана: наклон пола не должен сплющивать буквы */
 function drawLabel(ctx: Ctx, label: string, at: Point, p: Palette): void {
   const m = ctx.getTransform();
-  const x = m.a * at.x + m.c * at.y + m.e, y = m.b * at.x + m.d * at.y + m.f;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.font = `600 13px ${UI_FONT}`;
   ctx.textAlign = 'center';
+  // машина у края кадра — подпись не обрезается краем холста, а прижимается к нему
+  const half = ctx.measureText(label).width / 2 + 3, { width } = ctx.canvas;
+  const x = Math.min(Math.max(m.a * at.x + m.c * at.y + m.e, half), Math.max(half, width - half));
+  const y = Math.max(m.b * at.x + m.d * at.y + m.f, 15);
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgb(0 0 0 / 0.65)';
   ctx.strokeText(label, x, y);
   ctx.fillStyle = p.kerb2;
