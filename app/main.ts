@@ -16,6 +16,7 @@ import { secs, pct } from './format.ts';
 import { element } from './dom.ts';
 import { initTheme } from './theme.ts';
 import { lookChanged } from './look.ts';
+import { yourControl } from './variants.ts';
 import { trainTab, updateTraining, isTraining } from './tabs/train.tsx';
 import { codeTab, runAllTests } from './tabs/code.tsx';
 import { examTab } from './tabs/exam.tsx';
@@ -112,11 +113,17 @@ function renderChampion(): void {
     parts.push('Мозг не обучен');
   } else {
     parts.push('Мозг: ', bold(brainTitle()));
-    const last = state.history.at(-1);
-    if (last && state.generation > 0 && !state.handEdited) {
-      parts.push(...(last.finished ? [' · доехал за ', bold(secs(last.ticks))] : [' · проехал ', bold(pct(last.progressPct))]));
+    // как едет именно твой мозг — контрольный заезд (тот же, что на табло «Рост мозга»), а не лучший роя
+    const yours = yourControl();
+    if (yours) {
+      const done = yours.legs.filter((leg) => leg.seconds !== null).length;
+      parts.push(' · доезжает ', bold(`${done} из ${yours.legs.length}`), ' контрольных');
     }
-    if (isTraining()) parts.push(' · ', bold('рой учит'));
+  }
+  // рой учит свой вариант: его лучший — отдельно, чтобы не путать с твоим мозгом
+  const last = state.history.at(-1);
+  if (isTraining()) {
+    parts.push(' · рой: ', bold(last && state.generation > 0 ? (last.finished ? `лучший ${secs(last.ticks)}` : `лучший ${pct(last.progressPct)}`) : 'учится'));
   }
   const text = parts.map((p) => (isString(p) ? p : p.textContent)).join('');
   if (text === chipText) return; // зовём дважды в секунду — страницу трогаем, только когда текст другой

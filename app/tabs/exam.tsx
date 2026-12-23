@@ -12,7 +12,7 @@ import { secs, pct } from '../format.ts';
 import { element } from '../dom.ts';
 import { championCar, KNOWN_COUNT, UNKNOWN_COUNT } from './exam-run.ts';
 import type { ExamResult } from './exam-run.ts';
-import { Results, results, selected, check } from './exam-results.tsx';
+import { Results, results, selected } from './exam-results.tsx';
 import { Submit, refreshCarFile } from './exam-submit.tsx';
 import { checkLogin, loginLooksValid } from './exam-login.tsx';
 
@@ -29,7 +29,6 @@ mount(element('#examPanel'), () => (
 ));
 mount(element('#examToolbar'), () => (
   <>
-    <button className="btn primary" id="eRun" onClick={check}>Проверить мозг</button>
     <span className="note" id="eReplayNote">Щёлкни строку в таблице, чтобы посмотреть заезд</span>
   </>
 ));

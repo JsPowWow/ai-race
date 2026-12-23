@@ -46,5 +46,10 @@
   .code-box, #codeEditor { min-height: 55vh; }
   #codeEditor, .gutter { font-size: 12.5px; }
   #codeEditor { padding: 12px; }
-  .gutter { padding: 12px 6px 12px 8px; }
+  /* узкий экран: строки переносятся — иначе комментарии и код уходят за край и читать приходится, листая вбок.
+     Номера строк при переносе разъехались бы с текстом, поэтому колонку номеров прячем: строку с ошибкой
+     называет сообщение под редактором */
+  .code-box { grid-template-columns: minmax(0, 1fr); }
+  .gutter { display: none; }
+  #codeEditor { white-space: pre-wrap; overflow-wrap: anywhere; }
 }

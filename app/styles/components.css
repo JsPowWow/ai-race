@@ -287,3 +287,14 @@ details .btn { margin-block-start: 6px; }
   .offer-actions { inline-size: 100%; }
   .offer-actions .btn { flex: 1; }
 }
+
+/* Сенсорный экран: мелкие кнопки и галочки получают зону нажатия ~40 px — рисунок прежний, растёт только то,
+   куда можно попасть пальцем (невидимая рамка ::after или поля вокруг) */
+@media (pointer: coarse) {
+  .layer button, .colors button, .colors .custom-color { position: relative; }
+  .layer button::after { content: ""; position: absolute; inset: -4px; }
+  .colors button::after, .colors .custom-color::after { content: ""; position: absolute; inset: -5px; } /* 30 + 2×5 = 40 */
+  .layer button { inline-size: 32px; block-size: 32px; }
+  .check { min-block-size: 40px; }
+  .check input, .entrants input[type="checkbox"] { width: 22px; height: 22px; }
+}

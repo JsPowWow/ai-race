@@ -1,14 +1,19 @@
 // «Я учу», обучение на заездах: мозг учится повторять за тобой — по эпохе за кадр, чтобы было видно,
 // как падает ошибка. Учёба продолжает копию твоего мозга; выученное — новый вариант: контрольный заезд
 // против твоего мозга, и если лучше — «Взять» (app/variants.ts). Сам мозг учёба не меняет.
+//
+// Учим не один мозг, а несколько попыток с разных случайных весов (TRIES) и берём ту, что дальше проехала
+// трассу урока. Одни и те же заезды с клавиатуры (руль короткими нажатиями) дают то готовый мозг, то
+// заглохший у старта: в опыте доезжала одна попытка из двух-трёх. Из пяти — почти всегда хоть одна (tools/teach-tries.mjs).
 import { signal, effect, canvas } from '@reely/dommy';
 import { isPlainObject } from '@reely/basics';
 import { createBrain, cloneBrain, checkBrain } from '../../engine/net/brain.ts';
 import type { Brain } from '../../engine/net/brain.ts';
 import { trainEpoch, agreement, TEACH_THINK } from '../../engine/learn/imitation.ts';
+import { controlRun } from '../../engine/course/control.ts';
 import type { Sample } from '../../engine/learn/imitation.ts';
 import { drawSeries } from '../../engine/draw/netviz.ts';
-import { state, sizesOf, brainTitle, thinkVariant, thinkVariants, on } from '../state.ts';
+import { state, sizesOf, brainTitle, thinkVariant, thinkVariants, thinkFn, on } from '../state.ts';
 import { stored } from '../storage.ts';
 import { bestRun, trainingSamples } from '../runs.ts';
 import { propose, yourLessonLeg } from '../variants.ts';
@@ -22,6 +27,7 @@ import { Seg, type Choice } from '../components/controls.tsx';
 export const lessonTrack = (): Track => withTraffic(getTrainingTrack(state.drive.trackId), state.drive.traffic);
 
 const sec = (s: number) => `${num(s)} с`;
+const triesText = (n: number) => `${n} ${plural(n, 'попытки', 'попыток', 'попыток')}`;
 
 /**
  * Ты против мозга на трассе урока: твой лучший финиш из «Моих заездов» (та же трасса и те же машины)
@@ -66,10 +72,16 @@ const isSettings = (v: unknown): v is Settings =>
 const settings = stored<Settings>('teach', { epochs: 20, rate: 0.05 }, isSettings);
 const change = (next: Partial<Settings>) => settings.update((now) => ({ ...now, ...next }));
 
-/** Идёт обучение: чему учим (копию мозга — на странице он не меняется, пока не доучится) и на чём */
-type Lesson = { brain: Brain; samples: Sample[]; total: number; runs: number; fresh: boolean; before: string };
+/** Сколько попыток учить разом: каждая — с своих случайных весов, берём лучшую */
+export const TRIES = 5;
+
+/**
+ * Идёт обучение: чему учим (попытки — копии мозга, на странице он не меняется, пока не доучится) и на чём.
+ * Попытки учатся по очереди, по эпохе за кадр: done — сколько эпох уже прошло у всех вместе.
+ */
+type Lesson = { brains: Brain[]; samples: Sample[]; total: number; runs: number; fresh: boolean; before: string; done: number; round: number[] };
 export const lesson = signal<Lesson | null>(null);
-/** Ошибка после каждой эпохи — для графика; после обучения остаётся на экране */
+/** Средняя по попыткам ошибка после каждой эпохи — для графика; после обучения остаётся на экране */
 const losses = signal<readonly number[]>([]);
 /** Эпох уже прошло */
 export const epoch = () => losses.value.length;
@@ -97,11 +109,14 @@ export function thinkSwitch(): string {
 export function startTraining(): void {
   const { samples, runs } = trainingSamples(sizesOf()[0]);
   if (samples.length < MIN_SAMPLES || !canLearn()) return;
+  // есть мозг — первая попытка продолжает его, остальные начинают с новых случайных весов: вдруг твой застрял
+  const start = (i: number): Brain => (state.champion && i === 0 ? cloneBrain(state.champion) : createBrain(sizesOf()));
   lesson.value = {
-    brain: state.champion ? cloneBrain(state.champion) : createBrain(sizesOf()),
+    brains: Array.from({ length: TRIES }, (_, i) => start(i)),
     samples, total: settings.peek().epochs, runs: runs.length,
     fresh: !state.champion,
     before: brainTitle(),
+    done: 0, round: [],
   };
   losses.value = [];
   stopped.value = '';
@@ -117,7 +132,7 @@ function stop(why: string): void {
 on('car', () => stop('Обучение остановлено: ты пересел в другую машину.'));
 on('config', () => {
   const now = lesson.peek();
-  if (now && checkBrain(now.brain, sizesOf())) stop('Обучение остановлено: поменялась форма сети, выученное к ней не подходит.');
+  if (now && checkBrain(now.brains[0], sizesOf())) stop('Обучение остановлено: поменялась форма сети, выученное к ней не подходит.');
 });
 
 /** Что показать, когда доучился: текст баннера и стал ли вариант твоим мозгом */
@@ -130,26 +145,44 @@ export type Learned = { text: string; taken: boolean };
 export function trainStep(): Learned | null {
   const now = lesson.peek();
   if (!now) return null;
-  const loss = trainEpoch(now.brain, now.samples, settings.peek().rate);
-  losses.update((list) => [...list, loss]);
-  if (losses.peek().length < now.total) return null;
+  const turn = now.done % TRIES;
+  now.round.push(trainEpoch(now.brains[turn], now.samples, settings.peek().rate));
+  now.done++;
+  if (turn === TRIES - 1) { // эпоха прошла у всех попыток — точка на графике
+    const mean = now.round.reduce((a, b) => a + b, 0) / TRIES;
+    now.round = [];
+    losses.update((list) => [...list, mean]);
+  }
+  if (now.done < now.total * TRIES) return null;
   lesson.value = null;
-  const match = Math.round(agreement(now.brain, now.samples) * 100);
+  const { brain, finished } = bestTry(now.brains);
+  const match = Math.round(agreement(brain, now.samples) * 100);
   const switched = state.config.think !== TEACH_THINK;
   const base = now.before.replace(/ \+ твои заезды.*$/, ''); // «… + твои заезды + твои заезды» не копим
   const runs = `${now.runs} ${plural(now.runs, 'заезде', 'заездах', 'заездах')}`;
   const attempt = propose({
-    brain: now.brain,
+    brain,
     config: { ...state.config, think: TEACH_THINK },
     by: 'teach',
     note: now.fresh ? `обучен на ${runs}` : `${base} + твои заезды`,
   }, `учёба на ${runs}`);
-  const repeats = `Мозг повторяет тебя в ${match}% примеров`;
+  const outcome = finished ? `доехали ${finished} из ${triesText(TRIES)}, взял лучшую` : `ни одна из ${triesText(TRIES)} не доехала`;
+  const repeats = `Мозг повторяет тебя в ${match}% примеров (${outcome})`;
   if (!attempt) return { text: `${repeats}. Едет так же, как твой`, taken: false };
-  if (attempt.mark === 'first') return { text: `${repeats} и едет сам${switched ? `, думает теперь «${titleOf(TEACH_THINK)}»` : ''}`, taken: true };
+  const advice = finished ? '' : '. Прокатись ещё пару чистых кругов — плавнее, без рывков руля — или поставь «Много» в «Как учится»';
+  if (attempt.mark === 'first') return { text: `${repeats}${finished ? ' и едет сам' : ''}${switched ? `, думает теперь «${titleOf(TEACH_THINK)}»` : ''}${advice}`, taken: true };
   if (attempt.taken) return { text: `Новый вариант лучше: ${attempt.text}. Взят — прежний в «Истории»`, taken: true };
-  if (attempt.mark === 'better') return { text: `Новый вариант лучше: ${attempt.text}. «Взять» — под трассой`, taken: false };
-  return { text: `${attempt.mark === 'worse' ? 'Новый вариант хуже' : 'Новый вариант едет так же'}: ${attempt.text}. Твой мозг остался прежним`, taken: false };
+  if (attempt.mark === 'better') return { text: `Новый вариант лучше: ${attempt.text}. Жми «Взять мозг лучше» на трассе`, taken: false };
+  return { text: `${attempt.mark === 'worse' ? 'Новый вариант хуже' : 'Новый вариант едет так же'}: ${attempt.text}. Твой мозг остался прежним${advice}`, taken: false };
+}
+
+/** Лучшая попытка — та, что быстрее (или дальше) проехала трассу урока; и сколько попыток доехали */
+function bestTry(brains: Brain[]): { brain: Brain; finished: number } {
+  const track = lessonTrack();
+  const think = thinkFn(TEACH_THINK);
+  const runs = brains.map((brain) => controlRun([track], { brain, think, sensors: state.config.sensors }));
+  const best = runs.reduce((b, r, i) => (r.score < runs[b].score ? i : b), 0);
+  return { brain: brains[best], finished: runs.filter((r) => r.legs[0].seconds !== null).length };
 }
 
 // ── «Как учится»: график ошибки, эпохи и шаг ──
@@ -163,7 +196,7 @@ function summary(): string {
   const loss = losses.value.at(-1);
   if (loss === undefined) return 'Здесь появится график ошибки: чем ниже, тем точнее мозг повторяет за тобой.';
   const total = lesson.value?.total;
-  return `Эпоха ${epoch()}${total ? ` из ${total}` : ''} · ошибка ${loss.toFixed(3)}`;
+  return `Эпоха ${epoch()}${total ? ` из ${total}` : ''} · ошибка ${loss.toFixed(3)} (средняя у ${TRIES} попыток)`;
 }
 
 export function LearnBox(): Node {
@@ -184,7 +217,7 @@ export function LearnBox(): Node {
         <span className="lbl">Как сильно поправлять</span>
         <Seg label="Как сильно поправлять" items={RATES} value={() => settings.value.rate} pick={(rate) => change({ rate })} />
       </div>
-      <p className="hint">Повторять — сколько раз пройти по всем твоим примерам (один проход — эпоха). Поправлять — насколько сильно двигать веса за раз: слишком сильно — мозг скачет и не учится. Учится копия твоего мозга: что выйдет — новый вариант. Он проедет контрольный заезд, и под трассой будет видно, лучше он или хуже. Вариант мозга станет «Плавный» — обучение на примерах работает с плавными кривыми.</p>
+      <p className="hint">Повторять — сколько раз пройти по всем твоим примерам (один проход — эпоха). Поправлять — насколько сильно двигать веса за раз: слишком сильно — мозг скачет и не учится. Учатся сразу {triesText(TRIES)} с разных случайных весов (есть мозг — одна продолжает его): с одних и тех же примеров они выходят разными. Лучшая по трассе урока — новый вариант: он проедет контрольный заезд, и под трассой будет видно, лучше он или хуже.</p>
     </details>
   );
 }

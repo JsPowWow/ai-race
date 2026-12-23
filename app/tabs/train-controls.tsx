@@ -11,6 +11,8 @@ import {
   isRunning, isStarted, toggleRunning, endGeneration, setTrackSetting, results, currentTrack, leaderSlowdowns, generationsShown,
 } from './train-swarm.ts';
 import { swarmAdvice } from './train-advice.ts';
+import { offer, autoTake } from '../variants.ts';
+import { TakeShortcut } from '../components/tries.tsx';
 import { Growth } from './train-growth.tsx';
 
 const SPEEDS: Choice<Speed>[] = [
@@ -32,6 +34,7 @@ export function TrainToolbar(): Node {
       </button>
       <button className="btn small" id="tEndGen" title="Не ждать, пока доедут все: оценить машины сейчас"
         disabled={() => !isStarted()} onClick={endGeneration}>Закончить поколение</button>
+      <TakeShortcut source="train" className="btn brain take-now" />
       <Seg label="Скорость" items={SPEEDS} value={() => train().speed} pick={(speed) => setTrain('speed', speed)} />
       <label className="inline">Трасса{' '}
         <Select id="tTrack" items={TRACKS} value={() => train().trackId} pick={(id) => setTrackSetting('trackId', id)} />
@@ -80,6 +83,7 @@ export function SwarmNow(): Node {
     track: currentTrack(),
     slowdowns: leaderSlowdowns(),
     timeBonus: train().ownFitness || train().parts.includes('finish'),
+    offer: !!offer('train') && !autoTake.value,
   });
   return (
     <>

@@ -19,7 +19,8 @@ type Check =
   | { status: 'checking' } // ждём ответа
   | { status: 'found'; user: GitHubUser }
   | { status: 'missing' } // такого нет
-  | { status: 'unknown' }; // GitHub не ответил: нет сети, лимит
+  | { status: 'limited' } // GitHub не пускает: лимит 60 проверок в час с одного адреса (в классе за одним роутером — быстро)
+  | { status: 'unknown' }; // GitHub не ответил: нет сети
 
 /** Логин, как он в поле (пока печатают — вместе с пробелами) */
 const typed = signal<string>(state.login ?? '');
@@ -47,12 +48,17 @@ function onType(value: string): void {
   checkSoon();
 }
 
+/** GitHub уже сказал «лимит» — до перезагрузки больше не спрашиваем: каждый лишний запрос — снова отказ */
+let limited = false;
+
 async function askGitHub(login: string): Promise<Check> {
+  if (limited) return { status: 'limited' };
   const ask = async (_attempt: number, signal: AbortSignal): Promise<Check> => {
     const res = await fetch(`https://api.github.com/users/${encodeURIComponent(login)}`, { headers: { Accept: 'application/vnd.github+json' }, signal });
     if (res.status === 404) return { status: 'missing' };
     if (res.ok) return { status: 'found', user: (await res.json()) as GitHubUser };
-    return { status: 'unknown' }; // GitHub ответил, но не пустил (лимит запросов) — повторять незачем
+    if (res.status === 403 || res.status === 429) limited = true;
+    return { status: limited ? 'limited' : 'unknown' }; // GitHub ответил, но не пустил — повторять незачем
   };
   try {
     return await retry(ask, { retries: 1, delay: 1000, timeout: GITHUB_TIMEOUT_MS });
@@ -97,7 +103,8 @@ function hint(): Hint {
   if (!check || check.status === 'checking') return say('Проверяем на GitHub…');
   if (check.status === 'found') return { tone: 'good', text: '', user: check.user };
   if (check.status === 'missing') return say('Такого пользователя на GitHub нет — проверь, нет ли опечатки.', 'bad');
-  return say('Не получилось проверить на GitHub — просто убедись, что логин верный.');
+  if (check.status === 'limited') return say('GitHub сейчас не даёт проверять логины (лимит проверок) — скачивать можно, просто убедись, что логин верный.');
+  return say('Не получилось проверить на GitHub — скачивать можно, просто убедись, что логин верный.');
 }
 
 function FoundUser({ user }: { user: () => GitHubUser }): Node {

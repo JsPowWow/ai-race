@@ -70,6 +70,10 @@ export function Results(): Node {
   return (
     <section className="block">
       <h2>Результаты</h2>
+      <div className="row">
+        <button className="btn primary" id="eRun" onClick={check}>Проверить мозг</button>
+      </div>
+      <p className="hint">Здесь — с попутными и встречными машинами, как на гонке. На «Я учу» ты учил без них: мозг, который доезжал там, здесь может разбиться.</p>
       <div className="table-wrap">
         <table className="results" id="examTable">
           <thead><tr><th>Трасса</th><th>Итог</th><th className="num">Время</th></tr></thead>
@@ -90,7 +94,7 @@ export function Results(): Node {
             <Show when={() => !results.value.length}>
               {() => (
                 <tr className="empty">
-                  <td colSpan={3}>Нажми «Проверить мозг»: он проедет {KNOWN_COUNT} знакомые и {UNKNOWN_COUNT} незнакомые трассы. Как на гонке — с попутными и встречными машинами.</td>
+                  <td colSpan={3}>Нажми «Проверить мозг»: он проедет {KNOWN_COUNT} знакомые и {UNKNOWN_COUNT} незнакомые трассы.</td>
                 </tr>
               )}
             </Show>

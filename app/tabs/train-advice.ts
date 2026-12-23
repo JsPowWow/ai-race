@@ -24,6 +24,8 @@ export type SwarmNow = {
   slowdowns: number;
   /** фитнес хвалит за время: «Мой вариант» или галочка «Бонус за финиш и время» */
   timeBonus: boolean;
+  /** рой нашёл мозг лучше твоего, и он ждёт «Взять» */
+  offer: boolean;
 };
 
 /** Поколения подряд на той же трассе, что сейчас, — только их и можно сравнивать */
@@ -33,13 +35,17 @@ function sameTrackHistory(history: HistoryEntry[], track: Track | null): History
   return history.slice(from);
 }
 
-export function swarmAdvice({ started, running, trained, history, track, slowdowns, timeBonus }: SwarmNow): string {
+export function swarmAdvice({ started, running, trained, history, track, slowdowns, timeBonus, offer }: SwarmNow): string {
   if (!started) {
     return trained
       ? 'Нажми «Старт»: рой начнёт с твоего мозга и будет приносить варианты лучше — их видно на табло «Рост мозга».'
       : 'Нажми «Старт»: сто машин со случайными мозгами поедут разом. Сначала почти все разобьются — это нормально.';
   }
-  if (!running) return 'Пауза. «Продолжить» — рой пойдёт дальше с того же места.';
+  // лучше твоего уже есть — главное сейчас «Взять», а не крутить рецепт
+  if (!running) return offer
+    ? 'Пауза. Рой уже нашёл мозг лучше твоего — «Взять мозг лучше» рядом с «Продолжить», чем он лучше — на табло «Рост мозга».'
+    : 'Пауза. «Продолжить» — рой пойдёт дальше с того же места.';
+  if (offer) return 'Рой нашёл мозг лучше твоего — жми «Взять мозг лучше» рядом с «Паузой». Чем он лучше, видно на табло «Рост мозга». Возьмёшь — рой продолжит уже с него.';
   const h = sameTrackHistory(history, track), last = h.at(-1);
   if (!track || !last) return 'Смотри, какая машина уедет дальше всех: от неё пойдёт следующее поколение. Долго — жми «Турбо».';
   const maze = track.islands.length > 0;
@@ -58,12 +64,12 @@ export function swarmAdvice({ started, running, trained, history, track, slowdow
       return 'Здесь рой уже доехал. Цель урока — «Змейка» с машинами: выбери её в «Трасса».';
     }
     return timeBonus
-      ? `${SAME_GENS} поколений подряд никто не обогнал лучшего. Попробуй «Смелую» мутацию или другую трассу.`
+      ? `${SAME_GENS} поколений подряд никто не обогнал лучшего. Попробуй «Смелую» в «Как меняем детей» («Рецепт роя») или другую трассу.`
       : `Рой доехал — и больше не ускоряется: без бонуса за время все доехавшие для него равны. ${finishBonus}`;
   }
   const before = h.at(-STUCK_GENS - 1);
   if (!last.finished && before && h.slice(-STUCK_GENS).every((e) => !e.finished && e.best <= before.best)) {
-    return `${STUCK_GENS} поколений без улучшения: рой застрял на ${pct(last.progressPct)} — лучший бьётся в одном и том же месте. Помоги: в «Рецепте роя» поставь галочку «${FITNESS_PARTS.careful.title}» или выбери «Смелую» мутацию, или поставь «Без машин», а потом верни встречных.`;
+    return `${STUCK_GENS} поколений без улучшения: рой застрял на ${pct(last.progressPct)} — лучший бьётся в одном и том же месте. Помоги: в «Рецепте роя» поставь галочку «${FITNESS_PARTS.careful.title}» или выбери «Смелую» в «Как меняем детей», или поставь «Без машин», а потом верни встречных.`;
   }
   if (last.finished) return `Лучший доехал за ${secs(last.ticks)}. Рой ищет мозг, который фитнес оценит ещё выше.`;
   return `Лучший в прошлом поколении проехал ${pct(last.progressPct)}. Пусть линия на графике ползёт вверх.`;

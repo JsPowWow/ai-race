@@ -81,7 +81,8 @@ export function start(): void {
   if (!race.cars.length) return showBanner('Добавь участников');
   startCountdown();
   started.value = true;
-  emit('did', 'race:start');
+  // шаг урока «Старт» — когда в гонке есть твоя машина (свой мозг или гибрид), а не одни боты
+  if (entrants.peek().some((e) => e.source === 'mine' || e.source === 'cross')) emit('did', 'race:start');
 }
 
 /** Кадр гонки: отсчёт, потом speed тиков */

@@ -83,7 +83,8 @@ export function Submit(): Node {
       <LoginField />
       <div className="row">
         <button className="btn primary" id="pSeal" hidden={() => !downloadable.value} disabled={() => !!sealBlocker()}
-          title={() => sealBlocker() || null} onClick={seal}>Скачать для сдачи</button>
+          onClick={seal}>Скачать для сдачи</button>
+        <span className="note" id="pSealWhy" hidden={() => !downloadable.value || !sealBlocker()}>{sealBlocker}</span>
       </div>
       <p className="hint">Файл для сдачи запечатан ключом финала: открыть его могут только ведущие. Поэтому его можно спокойно выкладывать в пул-реквест — никто не подсмотрит твои веса и код.</p>
       <details>

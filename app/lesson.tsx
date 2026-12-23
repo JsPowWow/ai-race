@@ -2,7 +2,7 @@
 // Цель — сразу под названием. «Готово» отмечает шаг и открывает следующий. Теория и влияние на гонку — под «Что изучаем».
 // Отметки запоминаются в браузере по номерам шагов; сменились шаги (LESSONS_VERSION) — старые отметки забываем.
 // Тексты уроков — app/lessons.ts; здесь только вид и отметки. Урок рисуется один раз и дальше обновляется сам.
-import { mount, signal, effect } from '@reely/dommy';
+import { mount, signal, effect, Show } from '@reely/dommy';
 import { isPlainObject } from '@reely/basics';
 import { LESSONS, LESSONS_VERSION, PAGES } from './lessons.ts';
 import type { LessonTab } from './lessons.ts';
@@ -115,6 +115,12 @@ function goalNow(tab: LessonTab): Goal | null {
   return { share: l.progress, text: `Мозг сейчас проезжает ${pct(l.progress * 100)} этой трассы и сходит`, reached: false };
 }
 
+/** Следующий урок по порядку (у последнего — null) */
+function nextLesson(tab: LessonTab): LessonTab | null {
+  const order = Object.keys(LESSONS) as LessonTab[];
+  return order[order.indexOf(tab) + 1] ?? null;
+}
+
 function GoalMeter({ tab }: { tab: LessonTab }): Node {
   const goal = () => goalNow(tab);
   return (
@@ -124,6 +130,9 @@ function GoalMeter({ tab }: { tab: LessonTab }): Node {
         <span className="goal-fill" styles={{ '--g': () => String(goal()?.share ?? 0) }} />
       </span>
       <span className="goal-text">{() => `${cheering.value === tab ? 'Есть! ' : ''}${goal()?.text ?? ''}`}</span>
+      <Show when={() => goal()?.reached && nextLesson(tab)}>
+        {(next) => <a className="btn small primary goal-next" href={`#${next()}`}>Дальше: {LESSONS[next()].title} →</a>}
+      </Show>
     </div>
   );
 }

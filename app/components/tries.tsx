@@ -141,3 +141,20 @@ function PowerCell({ power, base = null, mark }: { power: number; base?: number 
     </span>
   );
 }
+
+/**
+ * «Взять» на виду — у кнопок трассы, а не только на табло под ней (там его не видно, пока не прокрутишь).
+ * Есть вариант лучше твоего мозга — кнопка горит; взял — прежний мозг в «Истории», как и с табло.
+ */
+export function TakeShortcut({ source, className }: { source: Source; className: string }): Node {
+  return (
+    <Show when={() => !autoTake.value && offer(source)}>
+      {(o) => (
+        <button className={className} id={`${source}TakeNow`} onClick={() => take(source)}
+          title={() => `${labelOf(o().attempt)}: ${o().attempt.text}`}>
+          <span aria-hidden="true">▲</span> <span>Взять мозг лучше</span>
+        </button>
+      )}
+    </Show>
+  );
+}

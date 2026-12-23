@@ -174,3 +174,13 @@ details.fold:not([open]) { gap: 0; }
 .history[open] summary { margin-block-end: 6px; }
 .lib-name { display: flex; flex-direction: column; min-inline-size: 0; }
 .lib-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* «Взять мозг лучше» у трассы: зелёный, как строка «лучше» на табло «Рост мозга» */
+.view-btn.take-now { color: var(--hud-up); }
+
+/* Одна колонка (телефон, узкое окно): блоки по порядку дела — трасса, «Мои заезды» с «Учить на заездах»,
+   «Рост мозга», потом «История» и микроскоп. Иначе до «Учить» надо пролистать всё табло «Рост мозга» */
+@media (max-width: 1000px) {
+  body[data-tab="teach"] .stage, body[data-tab="teach"] .panel, body[data-tab="teach"] #teachPanel { display: contents; }
+  body[data-tab="teach"] #teachTries { order: 2; }
+  body[data-tab="teach"] #teachPanel > :nth-child(n + 3) { order: 3; }
+}

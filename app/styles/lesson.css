@@ -99,3 +99,13 @@
   .step-action { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .lesson-dots button { transition: none; } }
+/* цель достигнута — сразу дорога дальше: ссылка на следующий урок */
+.goal-next { text-decoration: none; }
+
+/* Сенсорный экран: кружки шагов, «Подробнее» и «Что изучаем и зачем» — зона нажатия ~40 px */
+@media (pointer: coarse) {
+  .lesson-dots button { position: relative; }
+  .lesson-dots button::after { content: ""; position: absolute; inset: -7px -3px; }
+  .step-more:not([hidden]) { padding-block: 10px; margin-block: -8px; }
+  .lesson-more summary { padding-block: 10px; }
+}

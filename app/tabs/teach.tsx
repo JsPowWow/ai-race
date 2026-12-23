@@ -25,7 +25,7 @@ import type { Mode } from './teach-toolbar.tsx';
 import { Runs } from './teach-runs.tsx';
 import { trainStep, redrawLoss, lessonTrack, duel } from './teach-learn.tsx';
 import { createMicroscope } from './network-editor.tsx';
-import { Tries } from '../components/tries.tsx';
+import { Tries, TakeShortcut } from '../components/tries.tsx';
 import { makeGhost, stepGhost, ghostGap, type Ghost } from './teach-ghost.ts';
 import { controlNames } from '../variants.ts';
 import { ViewSwitch, SoundSwitch, cockpitOn, soundOn } from './teach-view.tsx';
@@ -52,7 +52,18 @@ const microscope = createMicroscope({
   onEdit: () => (mode.peek() === 'brain' ? resetCar() : setMode('brain')), // поправил вес — смотри, как мозг едет теперь
 });
 
-mount(element('#teachView'), () => <><SoundSwitch /><ViewSwitch /></>);
+mount(element('#teachView'), () => (
+  <>
+    <TakeShortcut source="teach" className="view-btn take-now" />
+    <button className="view-btn" id="dSeat" title="Кто рулит: ты или мозг"
+      aria={{ ariaLabel: 'Едет мозг', ariaPressed: () => mode.value === 'brain' }}
+      onClick={() => setMode(mode.peek() === 'brain' ? 'me' : 'brain')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 12v8M12 12 5.5 9M12 12l6.5-3" /></svg>
+      <span>Едет мозг</span>
+    </button>
+    <SoundSwitch /><ViewSwitch />
+  </>
+));
 mount(element('#teachToolbar'), () => <DriveBar mode={() => mode.value} onMode={setMode} onRestart={resetCar} />);
 mount(element('#teachTries'), () => (
   <Tries source="teach" empty="Научи мозг на своих заездах: новый вариант проедет контрольный заезд против твоего мозга, и будет видно, стал ли он лучше."
@@ -182,7 +193,10 @@ function finishRun({ interrupted = false } = {}): void {
   if (saved && typeof saved !== 'string' && runs.filter((r) => r.status === 'finished').length >= 2) emit('did', 'runs'); // 2 чистых заезда — шаг 1 урока
   if (interrupted) return;
   const head = car.status === 'finished' ? `Финиш! ${secs(car.finishTick ?? car.ticks)}.` : RESULT_TEXT[car.status] ?? '';
-  const note = !saved ? '' : typeof saved === 'string' ? saved : `Заезд записан: ${saved.packed.length} ${plural(saved.packed.length, 'пример', 'примера', 'примеров')}`;
+  const examples = (n: number) => `${n} ${plural(n, 'пример', 'примера', 'примеров')}`;
+  // после аварии последнюю секунду не учим (keptFromRun) — поэтому примеров меньше, чем было «запись N» на табло
+  const cut = car.status === 'crashed' ? ' — секунду перед аварией мозг не увидит' : '';
+  const note = !saved ? '' : typeof saved === 'string' ? saved : `Заезд записан: ${examples(saved.packed.length)}${cut}`;
   showBanner(note, RESTART_DELAY + 400, head);
 }
 
