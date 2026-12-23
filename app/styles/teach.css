@@ -66,7 +66,7 @@ body:not([data-tab="teach"]) .pad { display: none; }
 
 /* «Вид из машины»: кнопка в правом верхнем углу трассы — тот же тёмный пластик, что табло; нажата — горит жёлтым */
 .view-switch { position: absolute; inset-inline-end: 12px; inset-block-start: 12px; z-index: 2; display: flex; gap: 8px; }
-body:not([data-tab="teach"]) .view-switch { display: none; }
+body:not([data-tab="teach"]) #teachView { display: none; }
 /* табло слева — до кнопок справа, дальше переносится на вторую строку (ширину кнопок меряет teach.tsx) */
 @media (min-width: 701px) {
   body[data-tab="teach"] .hud { max-inline-size: calc(100% - 36px - var(--switch-w, 0px)); }
@@ -219,4 +219,9 @@ details.fold:not([open]) { gap: 0; }
   body[data-tab="teach"] .stage, body[data-tab="teach"] .panel, body[data-tab="teach"] #teachPanel { display: contents; }
   body[data-tab="teach"] #teachTries { order: 2; }
   body[data-tab="teach"] #teachPanel > :nth-child(n + 3) { order: 3; }
+}
+
+/* «Гонка»: та же кнопка вида в правом верхнем углу; на телефоне — в правом нижнем, педалей под трассой тут нет */
+@media (max-width: 700px) {
+  #raceView { inset-block: auto 12px; }
 }

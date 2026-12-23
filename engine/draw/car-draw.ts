@@ -3,7 +3,7 @@
 import { CAR, wheelAngle, rays, type Car, type BodyKind } from '../world/car.ts';
 import { VEHICLES, type TrafficSpot } from '../world/traffic.ts';
 import { bodyOf, trafficBody, axleOf, isGlass, type Body } from './bodies.ts';
-import { beamOf, lightsOn } from './headlights.ts';
+import { beamOf, tailOf, tailGlow, lightsOn, type Beam } from './headlights.ts';
 import { marksOf, paintTreads, paintSparks, type ToCanvas } from './marks.ts';
 import { sceneryMoves } from './scenery-draw.ts';
 import { clearOf } from '../core/paint.ts';
@@ -273,6 +273,10 @@ function wing(ctx: Ctx, car: CarView, c: Cut, color: string): void {
   if (!c.plan.wing) return;
   const hw = c.W * 0.46, z0 = c.deck + 3 * FLAT, z1 = c.deck + 4.4 * FLAT;
   const pts = outline(car, [[-c.L * 0.41, -hw], [-c.L * 0.41, hw], [-c.L * 0.49, hw], [-c.L * 0.49, -hw]]);
+  for (const side of [-1, 1]) { // две тёмные стойки: крыло стоит на них, а не парит над багажником
+    const w = side * c.W * 0.3, strut = outline(car, [[-c.L * 0.43, w - 0.6], [-c.L * 0.43, w + 0.6], [-c.L * 0.47, w + 0.6], [-c.L * 0.47, w - 0.6]]);
+    shell(ctx, strut, strut, c.deck, z0, 'rgb(30 32 37)', 0);
+  }
   shell(ctx, pts, pts, z0, z1, color, 0.2);
   fillPoly(ctx, lifted(pts, z1), color); tone(ctx, -0.12);
 }
@@ -309,12 +313,28 @@ function numberSpot(car: CarView, c: Cut): Point {
 
 /** Свет фар на асфальте перед машиной (ночью — в тёмной теме): складывается со светом соседей */
 function beam(ctx: Ctx, car: CarView, c: Cut, color: string): void {
-  const b = beamOf(car, c.L, c.W);
+  pool(ctx, beamOf(car, c.L, c.W), color, 1, true);
+}
+
+/** Красный отсвет стоп-сигналов позади: тормоз — ярко, ночью — тлеет и без тормоза */
+function tail(ctx: Ctx, car: CarView, c: Cut, p: Palette): void {
+  const night = lightsOn(p.headlight), k = tailGlow(car.controls?.brake ?? 0, night);
+  if (k) pool(ctx, tailOf(car, c.L, c.W), p.brakeGlow, k, night, true);
+}
+
+/**
+ * Пятно света на столе: от машины яркое, к краю тает. add — складывать со светом соседей (ночью), иначе — просто поверх;
+ * round — тает кругом от бампера (отсвет стоп-сигналов), а не полосой вдоль луча (фары)
+ */
+function pool(ctx: Ctx, b: Beam, color: string, alpha: number, add: boolean, round = false): void {
   const from = lift(b.from.x, b.from.y, 0), to = lift(b.to.x, b.to.y, 0);
-  const glow = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
+  const glow = round
+    ? ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, Math.hypot(to.x - from.x, to.y - from.y))
+    : ctx.createLinearGradient(from.x, from.y, to.x, to.y);
   glow.addColorStop(0, color); glow.addColorStop(1, clearOf(color));
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  if (add) ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha *= alpha;
   fillPoly(ctx, lifted(b.quad, 0), glow);
   ctx.restore();
 }
@@ -336,7 +356,10 @@ export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = nul
     polyPath(ctx, outline(car, c.box, 1.35)); ctx.closePath();
     ctx.lineWidth = 3; ctx.strokeStyle = p.you; ctx.stroke();
   }
-  if (!car.done && alpha > 0.5 && lightsOn(p.headlight)) beam(ctx, car, c, p.headlight);
+  if (!car.done && alpha > 0.5) {
+    if (lightsOn(p.headlight)) beam(ctx, car, c, p.headlight);
+    tail(ctx, car, c, p);
+  }
   shadow(ctx, car, c);
   drawWheels(ctx, car, c, false);
   const base = outline(car, c.base), top = outline(car, c.top);
@@ -464,7 +487,11 @@ export function drawTraffic(ctx: Ctx, traffic: TrafficSpot[] | null | undefined)
   if (!traffic) return;
   const p = getPalette();
   // сначала свет фар всех машин, потом сами машины: пятно ложится на асфальт, а не на крышу соседа
-  if (lightsOn(p.headlight)) for (const o of traffic) beam(ctx, o, cutOf(trafficBody(o), VEHICLES[o.kind]), p.headlight);
+  if (lightsOn(p.headlight)) for (const o of traffic) {
+    const c = cutOf(trafficBody(o), VEHICLES[o.kind]);
+    beam(ctx, o, c, p.headlight);
+    tail(ctx, o, c, p);
+  }
   for (const o of traffic) {
     const color = o.oncoming ? p.trafficOncoming : p.traffic;
     const c = cutOf(trafficBody(o), VEHICLES[o.kind]);

@@ -17,7 +17,7 @@ import { tint, clearOf } from '../../core/paint.ts';
 import { rays, CAR, type BodyKind } from '../../world/car.ts';
 import { VEHICLES, type TrafficSpot } from '../../world/traffic.ts';
 import { trafficBody, isGlass } from '../bodies.ts';
-import { beamOf, lightsOn, BEAM } from '../headlights.ts';
+import { beamOf, tailOf, tailGlow, lightsOn, BEAM, type Beam } from '../headlights.ts';
 import { marksOf, paintTreads, paintSparks, type ToCanvas } from '../marks.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -33,8 +33,8 @@ type Item = { f: number; haze: number; draw: () => void };
 
 /** Машина в виде из машины: какая, каким цветом, прозрачность и подпись над ней («мозг», «ты») */
 export type CockpitCar = { car: CarView; color: string; body?: BodyKind | null; alpha?: number; label?: string | null };
-/** Что на трассе в этом кадре */
-export type CockpitScene = { me: CockpitCar; ghost?: CockpitCar | null; traffic?: TrafficSpot[] | null; tick?: number; dpr?: number };
+/** Что на трассе в этом кадре: ты, призрак («Я учу»), соперники («Гонка») и поток */
+export type CockpitScene = { me: CockpitCar; ghost?: CockpitCar | null; others?: readonly CockpitCar[]; traffic?: TrafficSpot[] | null; tick?: number; dpr?: number };
 
 const KERB = { h: 6, w: 7, dash: 16 }; // бордюр: высота, ширина, длина блока — как в виде сверху
 const DASH = 20, GAP = 28, LINE = 2.6, EDGE_INSET = 12; // пунктир и сплошная — как в render.ts
@@ -257,15 +257,32 @@ function airOf(p: Palette, horizon: number, far: number, near: number): Air | nu
 /** Свет фар на асфальте (ночью): трапеция на столе, к дальнему краю тает. Складывается со светом соседей */
 function headBeam(ctx: Ctx, v: View, car: Point & { angle: number }, size: { length: number; width: number }, color: string): void {
   if (visible(v, car.x, car.y, BEAM.reach + size.length) === null) return;
-  const b = beamOf(car, size.length, size.width);
+  pool(ctx, v, beamOf(car, size.length, size.width), color);
+}
+
+/** Пятно света на асфальте: у машины яркое, к краю тает — полосой вдоль луча или кругом от бампера (round) */
+function pool(ctx: Ctx, v: View, b: Beam, color: string, round = false): void {
   const pts = clipNear(v, flat(b.quad, 0.1));
   const to = project(v, b.to.x, b.to.y, 0);
-  if (pts.length < 3 || !to) return; // светит назад, на камеру — пятна не видно
+  if (pts.length < 3 || !to) return; // светит на камеру из-за её спины — пятна не видно
   const from = project(v, b.from.x, b.from.y, 0) ?? pts[0];
-  const glow = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
+  const glow = round
+    ? ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, Math.hypot(to.x - from.x, to.y - from.y))
+    : ctx.createLinearGradient(from.x, from.y, to.x, to.y);
   glow.addColorStop(0, color); glow.addColorStop(1, clearOf(color));
   ctx.beginPath(); addPoly(ctx, pts);
   ctx.fillStyle = glow; ctx.fill();
+}
+
+/** Красный отсвет стоп-сигналов позади машины: тормоз — ярко, ночью — тлеет и без тормоза */
+function tailPool(ctx: Ctx, v: View, car: CarView, size: { length: number; width: number }, p: Palette, night: boolean): void {
+  const k = car.done ? 0 : tailGlow(car.controls?.brake ?? 0, night);
+  if (!k || visible(v, car.x, car.y, size.length) === null) return;
+  ctx.save();
+  ctx.globalAlpha *= k;
+  if (night) ctx.globalCompositeOperation = 'lighter';
+  pool(ctx, v, tailOf(car, size.length, size.width), p.brakeGlow, true);
+  ctx.restore();
 }
 
 /** Софтбокс фотостудии: мягкое светлое пятно на стене над горизонтом — за трассой глубина, а не чёрная дыра */
@@ -329,9 +346,14 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const o of scene.traffic ?? []) headBeam(ctx, v, o, VEHICLES[o.kind], p.headlight);
-    if (!scene.me.car.done) headBeam(ctx, v, scene.me.car, CAR, p.headlight);
+    for (const c of [scene.me, ...(scene.others ?? [])]) if (!c.car.done) headBeam(ctx, v, c.car, CAR, p.headlight);
     ctx.restore();
   }
+  // стоп-сигналы: тормозит машина впереди — позади неё красное пятно (днём тоже), ночью задние фонари тлеют у всех.
+  // У своей нет: она у самой камеры, пятно ушло бы за кадр клином — свой тормоз видно по фонарям на корме
+  const night = lightsOn(p.headlight);
+  if (night) for (const o of scene.traffic ?? []) tailPool(ctx, v, o, VEHICLES[o.kind], p, night);
+  for (const c of [scene.ghost, ...(scene.others ?? [])]) if (c && (c.alpha ?? 1) > 0.5) tailPool(ctx, v, c.car, CAR, p, night);
 
   // всё, у чего есть высота, — по глубине
   const items: Item[] = [];
@@ -357,8 +379,15 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
     add(works.x, works.y, 20, () => worksSign(ctx, v, works.x, works.y, p));
   });
   for (const o of scene.traffic ?? []) add(o.x, o.y, VEHICLES[o.kind].length * 0.7, () => vehicle(ctx, v, o, p));
-  const ghost = scene.ghost;
-  if (ghost) add(ghost.car.x, ghost.car.y, 30, () => carShape(ctx, v, ghost, p, dpr));
+  // соперник между камерой и своей машиной (в гонке машины едут сквозь друг друга) — прозрачный и без подписи:
+  // иначе он закрыл бы свою машину, а его подпись улетела бы вверх кадра
+  const meF = toCamera(v, scene.me.car.x, scene.me.car.y, 0).f;
+  for (const rival of [scene.ghost, ...(scene.others ?? [])]) {
+    if (!rival) continue;
+    const near = toCamera(v, rival.car.x, rival.car.y, 0).f < meF;
+    const look = near ? { ...rival, alpha: (rival.alpha ?? 1) * 0.35, label: null } : rival;
+    add(rival.car.x, rival.car.y, 30, () => carShape(ctx, v, look, p, dpr));
+  }
   items.sort((a, b) => b.f - a.f);
   for (const item of items) {
     ctx.globalAlpha = fade(v, item.f / item.haze);

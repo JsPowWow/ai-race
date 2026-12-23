@@ -7,10 +7,11 @@ import { CAR } from '../../world/car.ts';
 import { MONO_FONT, UI_FONT } from '../render.ts';
 
 export type DashColors = { bg: string; ink: string; muted: string; digit: string; you: string; ghost: string };
-/** Кто на карте: ты (со стрелкой), призрак и машины потока */
+/** Кто на карте: ты (со стрелкой), призрак, соперники (каждый своим цветом) и машины потока */
 export type DashScene = {
   me: Point & { angle: number; speed?: number };
   ghost?: Point | null;
+  others?: readonly { car: Point; color: string }[];
   traffic?: readonly Point[] | null;
 };
 /** Где приборка на холсте, px холста: середина круга и его радиус */
@@ -96,6 +97,7 @@ export function drawDash(ctx: CanvasRenderingContext2D, track: Track, scene: Das
   const local = (p: Point): Point => ({ x: (p.x - map.cx) * map.scale, y: (p.y - map.cy) * map.scale });
   for (const t of scene.traffic ?? []) dot(local(t), 1.6, c.muted, 0.9);
   if (scene.ghost) dot(local(scene.ghost), 3, c.ghost, 0.8);
+  for (const o of scene.others ?? []) dot(local(o.car), 2.6, o.color, 0.95);
   ctx.globalAlpha = 1;
 
   // ты — стрелка по ходу машины, с тёмной обводкой, чтобы не терялась на линии трассы

@@ -29,7 +29,8 @@ import { createMicroscope } from './network-editor.tsx';
 import { Tries, TakeShortcut } from '../components/tries.tsx';
 import { makeGhost, stepGhost, ghostGap, type Ghost } from './teach-ghost.ts';
 import { controlNames } from '../variants.ts';
-import { ViewSwitch, SoundSwitch, cockpitOn, soundOn } from './teach-view.tsx';
+import { SoundSwitch, soundOn } from './teach-view.tsx';
+import { ViewSwitch, cockpitOn } from '../components/view-switch.tsx';
 import { hearFrame } from '../engine-sound.ts';
 import { aimStick } from '../joystick.ts';
 import { TILT } from '../../engine/core/tilt.ts';
@@ -77,7 +78,7 @@ mount(element('#teachView'), () => {
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 12v8M12 12 5.5 9M12 12l6.5-3" /></svg>
         <span>Едет мозг</span>
       </button>
-      <SoundSwitch /><ViewSwitch />
+      <SoundSwitch /><ViewSwitch id="dView" />
     </>
   );
 });

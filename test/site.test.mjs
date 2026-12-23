@@ -94,6 +94,26 @@ for (const screen of SCREENS) {
   });
 }
 
+for (const screen of SCREENS) {
+  test(`${screen.name}: «Гонка» из машины — камера за участником, соперники рядом, без ошибок`, async () => {
+    const { page, problems, close } = await openPage(screen);
+    await page.goto(`${base}#race`);
+    await page.waitForFunction(() => document.body.dataset.tab === 'race');
+    assert.ok(await page.isHidden('#dView'), 'кнопка «Я учу» на гонке не видна — у гонки своя');
+    await page.click('#rView');
+    assert.equal(await page.getAttribute('#rView', 'aria-pressed'), 'true');
+    await page.waitForFunction(() => document.querySelector('#stage').getAttribute('aria-label') === 'Трасса, вид из машины');
+    await page.click('#rStart');
+    await page.waitForFunction(() => /место/.test(document.querySelector('#hud').textContent), null, { timeout: 5000 });
+    const { scroll, width } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: innerWidth }));
+    assert.ok(scroll <= width, `горизонтальная прокрутка (${scroll} > ${width})`);
+    await page.keyboard.press('KeyV'); // V и на гонке — снова вся трасса сверху
+    await page.waitForFunction(() => document.querySelector('#stage').getAttribute('aria-label') === 'Трасса');
+    await close();
+    assert.deepEqual(problems, []);
+  });
+}
+
 test('телефон: вместо кнопок — джойстик; сверху палец по ходу машины — газ, машина едет, отпустил — всё отжато', async () => {
   const { page, problems, close } = await openPage(SCREENS[1]);
   await page.goto(`${base}#teach`);

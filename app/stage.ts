@@ -88,7 +88,7 @@ const chase = new Chase();
 export type RideView = 'top' | 'cockpit';
 
 /**
- * Кадр заезда за одной машиной: scene.me с сенсорами и номером, полупрозрачный призрак, трафик.
+ * Кадр заезда за одной машиной: scene.me с сенсорами и номером, полупрозрачный призрак или соперники, трафик.
  * Одна сцена — оба вида. Из машины всё высокое (машины, деревья) рисуется одним списком по глубине:
  * в перспективе дерево может стоять перед машиной, поэтому машины вкладка поверх не дорисовывает
  */
@@ -99,11 +99,11 @@ export function drawRide(track: Track, scene: CockpitScene, view: RideView = 'to
     setStageLabel('Трасса, вид из машины');
     chase.follow(me.car, calm.value ? CHASE.calm : CHASE.smooth, calm.value); // меньше движения — камера поворачивает мягче
     drawCockpit(ctx, track, viewOf(chase, canvas), { ...scene, dpr });
-    drawDash(ctx, track, { me: me.car, ghost: ghost?.car, traffic }, dashPlace(), { ...dashColors(), you: me.color, ghost: ghost?.color ?? '' }, dpr);
+    drawDash(ctx, track, { me: { ...me.car, speed: me.car.done ? 0 : me.car.speed }, ghost: ghost?.car, others: scene.others, traffic }, dashPlace(), { ...dashColors(), you: me.color, ghost: ghost?.color ?? '' }, dpr);
     return;
   }
   drawScene(track, { camera: 'follow', follow: me.car, traffic, tick });
-  if (ghost) paintCar(ghost.car, { color: ghost.color, body: ghost.body, alpha: ghost.alpha, label: ghost.label });
+  for (const rival of [ghost, ...(scene.others ?? [])]) if (rival) paintCar(rival.car, { color: rival.color, body: rival.body, alpha: rival.alpha, label: rival.label });
   paintCar(me.car, { color: me.color, body: me.body, sensors: true, number: 1, marks: true });
 }
 

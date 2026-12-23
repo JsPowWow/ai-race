@@ -1,0 +1,47 @@
+// Кнопка на трассе «Вид из машины» (#25) — на «Я учу» и на «Гонке». Нажал (или клавиша V) — камера садится
+// позади машины; нажал ещё раз — снова вид сверху. Выбор один на обе вкладки, его помнит браузер.
+// Это только картинка: рулить, учить и гоняться можно в обоих видах.
+import { signal } from '@reely/dommy';
+import { isBoolean } from '@reely/basics';
+import { listen } from '@reely/dommy-kit';
+import { stored } from '../storage.ts';
+import { state } from '../state.ts';
+import { isTyping, calm } from '../ui.ts';
+import { showBanner } from '../stage.ts';
+
+const cockpit = stored('cockpit', false, isBoolean);
+/** На каких вкладках трассу можно смотреть из машины */
+const TABS = new Set(['teach', 'race']);
+
+/** Включён ли вид из машины */
+export const cockpitOn = (): boolean => cockpit.peek();
+
+const warned = signal(false); // подсказку про укачивание показываем один раз
+
+export function toggleCockpit(): void {
+  cockpit.update((on) => !on);
+  if (cockpit.peek() && calm.value && !warned.peek()) {
+    warned.value = true;
+    showBanner('Если укачивает — нажми «Вид из машины» ещё раз или V: вернётся вид сверху', 3600);
+  }
+}
+
+// V — как в гоночных играх. Не когда печатаешь в поле
+listen(window, 'keydown', (e) => {
+  if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !TABS.has(state.tab) || isTyping(e.target)) return;
+  e.preventDefault();
+  toggleCockpit();
+});
+
+/** Кнопка в углу трассы: тёмный пластик, как табло; нажата — значит, смотришь из машины */
+export function ViewSwitch({ id }: { id: string }): Node {
+  return (
+    <button className="view-btn" id={id} title="Вид из машины (V)"
+      aria={{ ariaLabel: 'Вид из машины', ariaPressed: cockpit }} onClick={toggleCockpit}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 16v-4l2.5-5h11l2.5 5v4z" /><path d="M8 11h8" /><path d="M6 16v2.5M18 16v2.5" />
+      </svg>
+      <span>Вид из машины</span>
+    </button>
+  );
+}

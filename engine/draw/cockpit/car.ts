@@ -70,10 +70,10 @@ export function drawCockpitCar(ctx: Ctx, v: View, car: CarView, color: string, p
   solid(ctx, v, body(at, rings, paint));
   if (plan.bed !== undefined) bed(ctx, v, at, plan);
   // антикрыло — за кабиной: камера сзади — сначала кабина, потом крыло поверх; спереди (витрина) — наоборот
-  const wing = plan.wing ? slab(at, -L, -L + 3.6, W - 1, plan.deck + 3, plan.deck + 4.4, paint) : null;
-  if (wing && !behind) solid(ctx, v, wing);
+  const wing = plan.wing ? spoiler(at, plan.deck, paint) : null;
+  if (wing && !behind) for (const part of wing) solid(ctx, v, part);
   solid(ctx, v, cabin(at, plan, paint));
-  if (wing && behind) solid(ctx, v, wing);
+  if (wing && behind) for (const part of wing) solid(ctx, v, part);
   if (behind) lamps(ctx, v, at, rings[0], p, (car.controls?.brake ?? 0) > 0); // задние фонари видно только сзади
   else headlamps(ctx, v, at, rings[rings.length - 1]);
   for (const side of wheels) if (side.near) for (const w of side.list) solid(ctx, v, w);
@@ -124,6 +124,18 @@ function slab(at: (u: number, w: number, z: number) => P3, u0: number, u1: numbe
   const q = (z: number): P3[] => [at(u1, -hw, z), at(u1, hw, z), at(u0, hw, z), at(u0, -hw, z)];
   const b = q(z0), t = q(z1);
   return [{ pts: t, color: paint }, { pts: b, color: TRIM }, ...[0, 1, 2, 3].map((k) => ({ pts: [b[k], b[(k + 1) % 4], t[(k + 1) % 4], t[k]], color: paint }))];
+}
+
+/** Антикрыло спорткара: две тёмные стойки на крышке багажника и плоскость на них — сначала стойки, крыло поверх */
+function spoiler(at: (u: number, w: number, z: number) => P3, deck: number, paint: string): Face[][] {
+  const STRUT = { u0: -L + 1.2, u1: -L + 2.6, w: W - 4.2, half: 0.6 };
+  const strut = (side: number): Face[] => {
+    const w = side * STRUT.w;
+    const q = (z: number): P3[] => [at(STRUT.u1, w - STRUT.half, z), at(STRUT.u1, w + STRUT.half, z), at(STRUT.u0, w + STRUT.half, z), at(STRUT.u0, w - STRUT.half, z)];
+    const b = q(deck - 0.4), t = q(deck + 3);
+    return [0, 1, 2, 3].map((k) => ({ pts: [b[k], b[(k + 1) % 4], t[(k + 1) % 4], t[k]], color: TRIM }));
+  };
+  return [strut(-1), strut(1), slab(at, -L, -L + 3.6, W - 1, deck + 3, deck + 4.4, paint)];
 }
 
 /** Открытый кузов пикапа: тёмный пол чуть ниже бортов */

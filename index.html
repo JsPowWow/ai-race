@@ -13,8 +13,8 @@
 <script>try{const t=JSON.parse(localStorage.getItem('ai-race:theme'));if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
 <link rel="preload" href="app/generated/assets/rubik-cyrillic-DveCct9I.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app/generated/app.css?v=a60011cd7a">
-<script type="module" src="app/generated/app.js?v=6a6bf7d10a"></script>
+<link rel="stylesheet" href="app/generated/app.css?v=c7b1ace95c">
+<script type="module" src="app/generated/app.js?v=be50e91c1c"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">К содержимому</a>
@@ -185,6 +185,8 @@
       <div class="countdown" id="countdown" hidden><span></span></div>
       <!-- «Я учу»: вид сверху или из машины — app/tabs/teach-view.tsx -->
       <div class="view-switch" id="teachView"></div>
+      <!-- «Гонка»: та же кнопка вида — app/tabs/race.tsx -->
+      <div class="view-switch" data-panel="race" id="raceView" hidden></div>
       <div class="pad" aria-label="Управление касанием">
         <div class="pad-steer">
           <button data-key="ArrowLeft" aria-label="Влево"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>

@@ -6,16 +6,18 @@
 import { mount, Show } from '@reely/dommy';
 import { TRAFFIC_LEVELS, type TrafficLevel } from '../../engine/world/traffic.ts';
 import { state, persist } from '../state.ts';
-import { drawScene, paintCar, paintSensors, trafficOn, setHud } from '../stage.ts';
-import { field } from '../ui.ts';
+import { drawScene, drawRide, paintCar, paintSensors, trafficOn, setHud, lapText } from '../stage.ts';
+import { field, bold } from '../ui.ts';
 import { secs } from '../format.ts';
 import { element } from '../dom.ts';
 import { Seg, Select, type Choice } from '../components/controls.tsx';
+import { ViewSwitch, cockpitOn } from '../components/view-switch.tsx';
 import { Entrants, entrants, addMine } from './race-entrants.tsx';
 import { Board, Awards } from './race-board.tsx';
 import './race-flaps.tsx';
 import { race, prepare, start, tickRace, speed, started } from './race-run.ts';
-import { standings } from './race-results.ts';
+import { standings, type Racer } from './race-results.ts';
+import type { Entrant } from './race-entrants.tsx';
 
 const SPEEDS: Choice<number>[] = [1, 2, 4, 8].map((x) => ({ id: x, title: `×${x}` }));
 
@@ -78,6 +80,48 @@ mount(element('#racePanel'), () => (
 ));
 mount(element('#raceToolbar'), Toolbar);
 mount(element('#raceAwards'), Awards);
+mount(element('#raceView'), () => <ViewSwitch id="rView" />);
+
+/**
+ * За кем камера из машины: за твоей машиной (свой мозг, потом гибрид), а если тебя в гонке нет — за первым в списке.
+ * Не за лидером: лидер меняется на каждом обгоне, и камера прыгала бы с машины на машину
+ */
+function seat(cars: readonly Racer<Entrant>[]): Racer<Entrant> | undefined {
+  return cars.find((r) => r.entrant.source === 'mine') ?? cars.find((r) => r.entrant.source === 'cross') ?? cars[0];
+}
+/** Разбился — даём досмотреть аварию (2 секунды), потом камера пересаживается к лидеру среди едущих: гонка-то идёт */
+const WATCH_CRASH = 120;
+/** К кому пересели после аварии. Один раз: лидеры вровень меняются местами каждый кадр — камера не должна метаться */
+let rider: Racer<Entrant> | null = null;
+
+function seatNow(order: readonly Racer<Entrant>[]): Racer<Entrant> | undefined {
+  const mine = seat(race.cars);
+  if (!mine || mine.car.status !== 'crashed' || race.tick - mine.car.ticks < WATCH_CRASH) {
+    rider = null; // новый заезд или ещё досматриваем аварию
+    return mine;
+  }
+  if (!rider || !race.cars.includes(rider) || (rider.car.status === 'crashed' && race.tick - rider.car.ticks >= WATCH_CRASH)) {
+    rider = order.find((r) => !r.car.done) ?? rider ?? mine;
+  }
+  return rider;
+}
+
+/** Гонка из машины: соперники рядом в перспективе, на приборке — все точками своих цветов; на табло — твоё место и круг */
+function drawFromSeat(order: readonly Racer<Entrant>[]): void {
+  const { track } = race;
+  const mine = seatNow(order);
+  if (!track || !mine) return;
+  const look = ({ entrant, car }: Racer<Entrant>) => ({ car, color: entrant.color, body: entrant.body, alpha: car.status === 'crashed' ? 0.5 : 1 });
+  const others = order.filter((r) => r !== mine).map((r) => ({ ...look(r), label: r.entrant.name }));
+  drawRide(track, { me: look(mine), others, traffic: trafficOn(track, race.tick), tick: race.tick }, 'cockpit');
+  setHud([
+    bold(mine.entrant.name),
+    field('место', `${order.indexOf(mine) + 1}/${order.length}`),
+    mine.car.status === 'finished' ? 'финиш' : lapText(track, mine.car.bestS),
+    field('время', secs(race.tick)),
+    race.running ? `×${speed.peek()}` : !race.finished && 'ждём старта',
+  ]);
+}
 
 export const raceTab = {
   enter(): void {
@@ -87,6 +131,7 @@ export const raceTab = {
     tickRace(frameNo);
     const { track } = race;
     if (!track) return;
+    if (cockpitOn()) return drawFromSeat(standings(race.cars));
     drawScene(track, { traffic: trafficOn(track, race.tick), tick: race.tick });
     const [leader] = standings(race.cars);
     for (const { entrant, car } of race.cars) {
