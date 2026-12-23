@@ -2,12 +2,14 @@
 // Цель — сразу под названием. «Готово» отмечает шаг и открывает следующий. Теория и влияние на гонку — под «Что изучаем».
 // Отметки запоминаются в браузере по номерам шагов; сменились шаги (LESSONS_VERSION) — старые отметки забываем.
 // Тексты уроков — app/lessons.ts; здесь только вид и отметки. Урок рисуется один раз и дальше обновляется сам.
-import { mount, signal } from '@reely/dommy';
+import { mount, signal, untracked } from '@reely/dommy';
 import { isPlainObject } from '@reely/basics';
 import { LESSONS, LESSONS_VERSION } from './lessons.ts';
 import type { LessonTab } from './lessons.ts';
 import { stored } from './storage.ts';
-import { on } from './state.ts';
+import { on, state } from './state.ts';
+import { yours } from './variants.ts';
+import { num, pct } from './format.ts';
 import { element } from './dom.ts';
 import { Keyed } from '@reely/dommy';
 import { TextWithCode } from './components/text-with-code.tsx';
@@ -90,6 +92,54 @@ function Step({ tab }: { tab: LessonTab }): Node {
   );
 }
 
+/**
+ * Далеко ли до цели урока: твой мозг на той трассе контрольного заезда, которую называет цель. Та же мерка,
+ * что на табло «Рост мозга», — поэтому «цель достигнута» и строки табло никогда не спорят
+ */
+function GoalMeter({ tab, leg }: { tab: LessonTab; leg: number }): Node {
+  const now = () => yours()?.legs[leg] ?? null;
+  const reached = () => now()?.seconds != null;
+  const text = () => {
+    const l = now();
+    if (!l) return 'Мозга пока нет — до цели далеко';
+    if (l.seconds !== null) return `${cheering.value === tab ? 'Есть! ' : ''}Цель достигнута: мозг доехал за ${num(l.seconds)} с`;
+    return `Мозг сейчас проезжает ${pct(l.progress * 100)} этой трассы и сходит`;
+  };
+  return (
+    <div className="goal-meter" data-reached={() => String(reached())} data-cheer={() => String(cheering.value === tab)} aria={{ role: 'status' }}>
+      <span className="goal-bar" aria={{ ariaHidden: true }}>
+        <span className="goal-fill" styles={{ '--g': () => String(now()?.seconds != null ? 1 : now()?.progress ?? 0) }} />
+      </span>
+      <span className="goal-text">{text}</span>
+    </div>
+  );
+}
+
+// Цель урока достигнута, пока ты на странице, — это момент: индикатор цели вспыхивает и говорит «Есть!».
+// Не баннер над трассой: его в ту же минуту занимает то, что ты нажал («Взять», рекорд). При загрузке страницы
+// (цель была достигнута раньше) не хвалим: прежнее значение ещё неизвестно
+const wasReached: Partial<Record<LessonTab, boolean>> = {};
+/** Только что достигли цели на этой вкладке — индикатор празднует */
+const cheering = signal<LessonTab | null>(null);
+let cheerTimer = 0;
+/** Номер трассы контрольного, которую называет цель урока (у урока без такой цели — undefined) */
+const goalLegOf = (tab: LessonTab): number | undefined => { const l = LESSONS[tab]; return 'goalLeg' in l ? l.goalLeg : undefined; };
+/** Доехал ли твой мозг трассу цели урока — без подписки: зовут из обработчиков, а не из вида */
+const goalReached = (leg: number): boolean => untracked(() => yours()?.legs[leg]?.seconds != null);
+on('champion', () => queueMicrotask(cheer));
+function cheer(): void {
+  const tab = shownTab.peek();
+  const leg = tab ? goalLegOf(tab) : undefined;
+  if (!tab || leg === undefined || !state.champion) return;
+  const reached = goalReached(leg);
+  if (reached && wasReached[tab] === false) {
+    cheering.value = tab;
+    clearTimeout(cheerTimer);
+    cheerTimer = window.setTimeout(() => (cheering.value = null), 6000);
+  }
+  wasReached[tab] = reached;
+}
+
 function LessonCard({ tab }: { tab: LessonTab }): Node {
   const lesson = LESSONS[tab];
   const isDone = (i: number) => doneSteps(tab).has(i);
@@ -110,21 +160,22 @@ function LessonCard({ tab }: { tab: LessonTab }): Node {
         </ol>
       </div>
       <p className="lesson-goal"><b>Цель:</b> <TextWithCode text={lesson.goal} /></p>
+      {goalLegOf(tab) !== undefined && <GoalMeter tab={tab} leg={goalLegOf(tab) ?? 0} />}
       <Step tab={tab} />
       <details className="lesson-more" open={moreOpen[tab] ?? false} onToggle={(e) => (moreOpen[tab] = e.currentTarget.open)}>
         <summary>Что изучаем и зачем</summary>
         <div className="lesson-more-body">
           <section>
-            <h3>Что изучаем</h3>
+            <h2>Что изучаем</h2>
             <p><span className="tag js">JS</span><TextWithCode text={lesson.learn.js} /></p>
             <p><span className="tag ai">ИИ</span><TextWithCode text={lesson.learn.ai} /></p>
           </section>
           <section>
-            <h3>Простыми словами</h3>
+            <h2>Простыми словами</h2>
             <p><TextWithCode text={lesson.theory} /></p>
           </section>
           <section>
-            <h3>Как это влияет на гонку</h3>
+            <h2>Как это влияет на гонку</h2>
             <p><TextWithCode text={lesson.impact} /></p>
           </section>
         </div>
@@ -139,6 +190,8 @@ mount(element('#lesson'), () => <Keyed value={() => shownTab.value}>{(tab) => (t
 /** Показать урок вкладки tab (у вкладки без урока — ничего) */
 export function renderLesson(tab: string): void {
   shownTab.value = isLessonTab(tab) ? tab : null;
+  const leg = isLessonTab(tab) ? goalLegOf(tab) : undefined;
+  if (isLessonTab(tab) && leg !== undefined && wasReached[tab] === undefined) wasReached[tab] = goalReached(leg);
 }
 
 // Шаг отмечается сам, когда ученик сделал то, что в нём сказано (lessons.ts → auto). Снять отметку можно кнопкой.

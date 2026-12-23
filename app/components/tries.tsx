@@ -3,8 +3,7 @@
 // Ячейка — время финиша или «сход» с пройденной долей; зелёная — лучше твоего мозга на этой трассе, красная — хуже.
 // По строке видно, кто принёс вариант (ты или рой) и что он дал; вариант лучше — «Взять» прямо в его строке.
 import { For, Show } from '@reely/dommy';
-import { autoTake, dismiss, feed, offer, take, yourControl, CONTROL_NAMES, type Attempt, type LegMark, type Source } from '../variants.ts';
-import { fromEvents } from '../signals.ts';
+import { autoTake, dismiss, feed, offer, take, yours, CONTROL_NAMES, type Attempt, type LegMark, type Source } from '../variants.ts';
 import { num, pct } from '../format.ts';
 
 const WORDS: Record<Attempt['mark'], string> = { better: 'лучше', worse: 'хуже', same: 'так же', first: 'первый мозг' };
@@ -20,9 +19,6 @@ function versus(power: number, base: number): string {
   const digits = points(power) === points(base) ? 1 : 0;
   return `сила ${num(power * 100, digits)} против ${num(base * 100, digits)} у твоего мозга`;
 }
-
-/** Твой мозг на контрольном: пересчитываем, когда он сменился */
-const yours = fromEvents(['champion', 'config', 'car', 'reset'], () => yourControl());
 
 /** Ячейка трассы: «22,3 с» или «сход 40%» */
 const cellText = (leg: LegMark): string => (leg.seconds === null ? `сход ${pct(leg.progress * 100)}` : `${num(leg.seconds)} с`);

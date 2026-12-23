@@ -106,7 +106,8 @@ export const state: CarData & {
   /** Выбранная машина гаража: её поля лежат прямо здесь, гараж загрузит их при старте */
   ...blankCar(),
   train: {
-    trackId: 'warmup', seed: 'тренировка', traffic: 'all', parents: 2, parts: DEFAULT_PARTS, ownFitness: false,
+    // как в уроке 2: рой учится на «Змейке» с попутными и встречными
+    trackId: 'snake', seed: 'тренировка', traffic: 'all', parents: 2, parts: DEFAULT_PARTS, ownFitness: false,
     mutation: 'spot', population: 100, rate: 0.1, speed: '1', camera: 'fit', ...load('train', {}),
   },
   drive: { trackId: 'warmup', traffic: 'none', ...(load('drive', null) ?? load('garage', {})) },

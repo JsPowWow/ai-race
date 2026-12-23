@@ -30,7 +30,9 @@ const sec = (s: number) => `${num(s)} с`;
 export const duel = fromEvents(['save', 'champion', 'config', 'car', 'reset'], (): string => {
   const track = lessonTrack();
   const best = bestRun(track.name, state.drive.traffic);
-  const you = best ? best.ticks / 60 : null;
+  // секунды — до десятых, как на экране: иначе «22,4 и 22,3 — быстрее на 0,2»
+  const tenths = (s: number) => Math.round(s * 10) / 10;
+  const you = best ? tenths(best.ticks / 60) : null;
   let leg;
   try {
     leg = yourLessonLeg(track);
@@ -41,9 +43,10 @@ export const duel = fromEvents(['save', 'champion', 'config', 'car', 'reset'], (
   const youText = you === null ? 'ты: ещё не доезжал' : `ты: ${sec(you)}`;
   if (!leg) return `${youText} · мозга пока нет`;
   if (leg.seconds === null) return `${youText} · мозг: ${leg.status === 'crashed' ? `разбивается на ${leg.lap}-м круге` : 'не доезжает'}`;
-  const brainText = `${youText} · мозг: ${sec(leg.seconds)}`;
+  const brain = tenths(leg.seconds);
+  const brainText = `${youText} · мозг: ${sec(brain)}`;
   if (you === null) return brainText;
-  const diff = you - leg.seconds;
+  const diff = tenths(you - brain);
   if (Math.abs(diff) < 0.1) return `${brainText} — поровну`;
   return `${brainText} — ${diff < 0 ? 'ты' : 'мозг'} быстрее на ${sec(Math.abs(diff))}`;
 });

@@ -8,6 +8,8 @@ import { num } from '../format.ts';
 export type SwarmSetup = {
   track: string; traffic: TrafficLevel; parts: string[]; own: boolean;
   mutation: string; rate: number; population: number; parents: 1 | 2; think: string;
+  /** Сколько раз правили файлы студента с открытия страницы: { mutate: 2 } — mutate.js поправлен дважды */
+  code: Record<string, number>;
 };
 
 const partTitle = (id: string) => `«${FITNESS_PARTS[id]?.title ?? id}»`;
@@ -27,5 +29,6 @@ export function setupChanges(before: SwarmSetup | null, now: SwarmSetup): string
   if (before.population !== now.population) out.push(`машин ${before.population} → ${now.population}`);
   if (before.parents !== now.parents) out.push(`родителей ${now.parents}`);
   if (before.think !== now.think) out.push(`думает «${now.think}»`);
+  for (const [id, n] of Object.entries(now.code)) if (n !== (before.code[id] ?? 0)) out.push(`поправил ${id}.js`);
   return out;
 }

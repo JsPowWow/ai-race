@@ -11,6 +11,7 @@ import { withTraffic, type TrafficLevel } from '../engine/world/traffic.ts';
 import { state, thinkFn, on, type Shape } from './state.ts';
 import { setBrain } from './library.ts';
 import { stored } from './storage.ts';
+import { fromEvents } from './signals.ts';
 
 export type Source = 'teach' | 'train';
 
@@ -79,12 +80,12 @@ const drive = (brain: Brain, config: Shape, tracks: readonly Track[]): ControlRe
   controlRun(tracks, { brain: cloneBrain(brain), think: thinkFn(config.think), sensors: config.sensors });
 
 /** Твой мозг на трассах: считаем раз, пока мозг тот же (сменился — кэш чистит on('champion')) */
-let yours = new Map<string, ControlResult>();
+let yourCache = new Map<string, ControlResult>();
 function yourResult(tracks: readonly Track[]): ControlResult | null {
   if (!state.champion) return null;
   const key = tracksKey(tracks);
-  let result = yours.get(key);
-  if (!result) yours.set(key, (result = drive(state.champion, state.config, tracks)));
+  let result = yourCache.get(key);
+  if (!result) yourCache.set(key, (result = drive(state.champion, state.config, tracks)));
   return result;
 }
 
@@ -173,18 +174,25 @@ export function dismiss(source: Source): void {
 
 // Твой мозг сменился (взяли вариант, вернули из «Истории», поправили руками): прежние сравнения уже не про него
 on('champion', () => {
-  yours = new Map();
+  yourCache = new Map();
   offers.value = { teach: null, train: null };
 });
 // Другая форма сети: и твой мозг проедет иначе, и варианты старой формы уже не подходят
 on('config', () => {
-  yours = new Map();
+  yourCache = new Map();
   offers.value = { teach: null, train: null };
 });
 // Другая машина или сброс — её попытки начинаются заново
 const forget = () => {
+  yourCache = new Map(); // у другой машины — другой мозг
   feeds.value = { teach: [], train: [] };
   offers.value = { teach: null, train: null };
 };
 on('car', forget);
 on('reset', forget);
+
+/**
+ * Твой мозг на контрольном как сигнал (табло «Рост мозга», цель урока). Объявлен после обработчиков выше:
+ * на смену мозга сначала чистится кэш, потом сигнал пересчитывается
+ */
+export const yours = fromEvents(['champion', 'config', 'car', 'reset'], () => yourControl());

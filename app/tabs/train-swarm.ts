@@ -158,9 +158,12 @@ function saveOften(): void {
 
 /** Чем рой учился в прошлом поколении — чтобы отметить, что поменяли (после перезагрузки сравнивать не с чем) */
 let lastSetup: SwarmSetup | null = null;
+/** Правки кода студента (вкладка «Код») — по файлам: поправил mutate.js — засечка на графике роста */
+const codeEdits: Record<string, number> = {};
+on('code', (id: string) => (codeEdits[id] = (codeEdits[id] ?? 0) + 1));
 function setupOf(trackName: string, population: number): SwarmSetup {
   const t = train();
-  return { track: trackName, traffic: t.traffic, parts: t.parts, own: t.ownFitness, mutation: t.mutation, rate: t.rate, population, parents: t.parents, think: thinkVariant(state.config.think)?.title ?? state.config.think };
+  return { track: trackName, traffic: t.traffic, parts: t.parts, own: t.ownFitness, mutation: t.mutation, rate: t.rate, population, parents: t.parents, think: thinkVariant(state.config.think)?.title ?? state.config.think, code: { ...codeEdits } };
 }
 
 /** На трассе есть развилка со знаком */

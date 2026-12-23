@@ -47,7 +47,7 @@ export function Growth(): Node {
       <div className="growth-head">
         <h2>Как растёт рой</h2>
         <dl className="growth-stats">
-          <div><dt>Поколение</dt><dd>{() => String(last()?.gen ?? '—')}</dd></div>
+          <div><dt>Поколений</dt><dd>{() => String(last()?.gen ?? '—')}</dd></div>
           <div><dt>Лучшая</dt><dd id="stBest">{best}</dd></div>
           <div><dt>Доехали</dt><dd id="stFin">{finishers}</dd></div>
         </dl>

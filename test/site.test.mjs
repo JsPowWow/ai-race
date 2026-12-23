@@ -159,6 +159,7 @@ test('«Я учу»: заезд с другими глазами виден, о�
   assert.match(await page.textContent('#runsOthers'), /1 заезд записан с другими глазами/);
   assert.match(await page.textContent('#teachStatus'), /^1 заезд, 250 примеров/);
   assert.match(await page.textContent('#teachThink'), /с «Ступенька» на «Плавный»/, 'заранее говорим, что вариант мозга сменится');
+  assert.match(await page.textContent('#lesson .goal-meter'), /Мозга пока нет/, 'цель урока: видно, далеко ли до неё');
 
   await page.click('#teachGo');
   await page.waitForFunction(() => document.querySelector('[aria-label="Кто рулит"] [data-value="brain"]').getAttribute('aria-pressed') === 'true', null, { timeout: 10000 });
@@ -166,6 +167,8 @@ test('«Я учу»: заезд с другими глазами виден, о�
   assert.ok(await page.isHidden('#teachThink'), 'мозг уже плавный — предупреждать не о чем');
   assert.match(await page.textContent('#lrSummary'), /^Эпоха 20 · ошибка/);
   assert.match(await page.textContent('#champChip'), /обучен на 1 заезде/);
+  // мозг появился — индикатор цели меряет его на «Разминке» той же меркой, что табло «Рост мозга»
+  assert.match(await page.textContent('#lesson .goal-meter'), /Цель достигнута|проезжает \d+% этой трассы/);
   assert.match(await page.textContent('#teachDuel'), /^ты: 0,7 с · мозг: /, 'твоё лучшее время рядом с временем мозга');
   // едет мозг — рядом призраком твой лучший заезд (#10); на табло — на сколько он впереди или сзади
   await page.waitForFunction(() => /ты (впереди на|сзади на|рядом)/.test(document.querySelector('#hud').textContent), null, { timeout: 5000 });
