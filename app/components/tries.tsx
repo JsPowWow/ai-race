@@ -2,7 +2,7 @@
 // контрольного заезда (одна мерка на весь сайт, app/variants.ts), строки — твой мозг и попытки, новые сверху.
 // Ячейка — время финиша или «сход» с пройденной долей; зелёная — лучше твоего мозга на этой трассе, красная — хуже.
 // По строке видно, кто принёс вариант (ты или рой) и что он дал; вариант лучше — «Взять» прямо в его строке.
-import { For, Show } from '@reely/dommy';
+import { For, Keyed, Show } from '@reely/dommy';
 import { autoTake, dismiss, feed, offer, take, yours, CONTROL_NAMES, type Attempt, type LegMark, type Source } from '../variants.ts';
 import { num, pct } from '../format.ts';
 
@@ -79,7 +79,7 @@ export function Tries({ source, empty, control, duel }: {
             )}
           </Show>
         </div>
-        <For each={list} by={(a) => `${a.id}:${a.count}`}>
+        <For each={list} by={(a) => a.id}>
           {(a) => (
             <div className="timing-row" role="row" data-mark={() => a().mark} data-taken={() => String(a().taken)}
               data-offer={() => String(waiting()?.attempt === a())} title={() => describe(a())}>
@@ -89,10 +89,17 @@ export function Tries({ source, empty, control, duel }: {
                 <span className="timing-label">{() => labelOf(a())}</span>
                 <Show when={() => a().taken}>{() => <span className="taken-chip">взят</span>}</Show>
               </span>
-              {a().legs.map((leg, i) => (
-                <span className="timing-cell" role="cell" data-done={String(leg.seconds !== null)} data-vs={cellMark(leg, a().baseLegs?.[i])}>{cellText(leg)}</span>
-              ))}
-              <PowerCell power={a().power} base={a().base} mark={a().mark} />
+              {/* слитая строка («поколения 29–88») получает новую попытку с тем же id — ячейки строим заново */}
+              <Keyed value={a}>
+                {(now) => (
+                  <>
+                    {now.legs.map((leg, i) => (
+                      <span className="timing-cell" role="cell" data-done={String(leg.seconds !== null)} data-vs={cellMark(leg, now.baseLegs?.[i])}>{cellText(leg)}</span>
+                    ))}
+                    <PowerCell power={now.power} base={now.base} mark={now.mark} />
+                  </>
+                )}
+              </Keyed>
             </div>
           )}
         </For>
