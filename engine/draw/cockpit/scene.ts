@@ -290,7 +290,14 @@ function airOf(p: Palette, horizon: number, far: number, near: number): Air | nu
 /** Свет фар на асфальте (ночью): трапеция на столе, к дальнему краю тает. Складывается со светом соседей */
 function headBeam(ctx: Ctx, v: View, car: Point & { angle: number }, size: { length: number; width: number }, color: string): void {
   if (visible(v, car.x, car.y, BEAM.reach + size.length) === null) return;
+  // машина между камерой и своей (или за камерой) светит под самую камеру — пятно легло бы ярким клином
+  // с низа кадра. Чем ближе к камере, тем тусклее; своя стоит в CHASE.back — у неё свет полный
+  const k = Math.min(1, toCamera(v, car.x, car.y, 0).f / CHASE.back);
+  if (k <= 0.05) return;
+  const was = ctx.globalAlpha;
+  ctx.globalAlpha = was * k * k;
   pool(ctx, v, beamOf(car, size.length, size.width), color);
+  ctx.globalAlpha = was;
 }
 
 /** Пятно света на асфальте: у машины яркое, к краю тает — полосой вдоль луча или кругом от бампера (round) */
@@ -298,7 +305,9 @@ function pool(ctx: Ctx, v: View, b: Beam, color: string, round = false): void {
   const pts = clipNear(v, flat(b.quad, 0.1));
   const to = project(v, b.to.x, b.to.y, 0);
   if (pts.length < 3 || !to) return; // светит на камеру из-за её спины — пятна не видно
-  const from = project(v, b.from.x, b.from.y, 0) ?? pts[0];
+  // фары машины за спиной камеры: луч обрезался бы у камеры и лёг ярким клином с самого низа кадра, поверх своей машины
+  const from = project(v, b.from.x, b.from.y, 0);
+  if (!from) return;
   const glow = round
     ? ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, Math.hypot(to.x - from.x, to.y - from.y))
     : ctx.createLinearGradient(from.x, from.y, to.x, to.y);
@@ -461,7 +470,13 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   for (const o of scene.traffic ?? []) {
     const before = items.length;
     add(o.x, o.y, VEHICLES[o.kind].length * 0.7, (c) => vehicle(c, v, o, p));
-    if (items.length > before) byNearCorner(o.poly);
+    if (items.length > before) {
+      byNearCorner(o.poly);
+      // попутная, что обгоняет сквозь камеру, легла бы крышей на полкадра — у камеры она прозрачная, как дом.
+      // Запас в полмашины: та, что идёт рядом со своей, остаётся плотной
+      const item = items[before];
+      item.near = item.f + CAR.length / 2;
+    }
   }
   // соперник между камерой и своей машиной (в гонке машины едут сквозь друг друга) — прозрачный и без подписи:
   // иначе он закрыл бы свою машину, а его подпись улетела бы вверх кадра

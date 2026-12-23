@@ -57,9 +57,12 @@ export function drawDash(ctx: CanvasRenderingContext2D, track: Track, scene: Das
   const map = mapOf(track);
   const { x, y, r } = at;
   ctx.save();
-  // подложка — тёмное стекло
+  // подложка — тёмное стекло; снизу язычок под «км/ч»: подпись не должна лежать на домах. Один путь — одна заливка,
+  // иначе там, где круг и язычок накрывают друг друга, стекло было бы темнее
   ctx.fillStyle = c.bg;
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.roundRect(x - 19 * dpr, y + r - 6 * dpr, 38 * dpr, 19 * dpr, 7 * dpr);
+  ctx.fill();
 
   // спидометр: тусклая дорожка и яркая дуга до нынешней скорости
   const fast = Math.min(1, Math.max(0, scene.me.speed ?? 0) / CAR.maxSpeed);
@@ -119,6 +122,6 @@ export function drawDash(ctx: CanvasRenderingContext2D, track: Track, scene: Das
   ctx.fillText(String(kmh), x, y + r - 3 * dpr);
   ctx.fillStyle = c.muted;
   ctx.font = `500 ${9 * dpr}px ${UI_FONT}`;
-  ctx.fillText('км/ч', x, y + r + 9 * dpr);
+  ctx.fillText('км/ч', x, y + r + 8 * dpr);
   ctx.restore();
 }
