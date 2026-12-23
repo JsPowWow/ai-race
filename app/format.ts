@@ -1,5 +1,6 @@
 // Числа и слова для людей: десятичная запятая, секунды, размер файла, «1 заезд — 5 заездов».
 // Без DOM — проверяется тестами в Node (test/app/format.test.mjs).
+import { plural as pluralOf } from '@reely/strings';
 
 /** Число с запятой, как пишут по-русски: num(12.44) → «12,4» */
 export const num = (x: number, digits = 1): string => x.toFixed(digits).replace('.', ',');
@@ -17,10 +18,6 @@ export function bytes(n: number): string {
   return `${i ? num(n) : n} ${units[i]}`;
 }
 
-/** Форма слова для числа n: plural(n, 'заезд', 'заезда', 'заездов') */
-export function plural(n: number, one: string, few: string, many: string): string {
-  const tens = n % 100, ones = n % 10;
-  if (tens >= 11 && tens <= 14) return many;
-  if (ones === 1) return one;
-  return ones >= 2 && ones <= 4 ? few : many;
-}
+/** Форма слова для числа n: plural(n, 'заезд', 'заезда', 'заездов'). Правила — русские, из Intl (@reely/strings) */
+export const plural = (n: number, one: string, few: string, many: string): string =>
+  pluralOf(n, { one, few, many, other: few }, 'ru');

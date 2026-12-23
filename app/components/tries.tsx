@@ -87,7 +87,7 @@ export function Tries({ source, empty, control, duel }: {
                 <span className="who-chip" data-who={source}>{WHO[source]}</span>
                 <span className="try-mark" data-mark={() => a().mark} aria={{ ariaHidden: true }} />
                 <span className="timing-label">{() => labelOf(a())}</span>
-                <Show when={() => a().taken}>{() => <span className="taken-chip">взят</span>}</Show>
+                <Show when={() => a().taken}><span className="taken-chip">взят</span></Show>
               </span>
               {/* слитая строка («поколения 29–88») получает новую попытку с тем же id — ячейки строим заново */}
               <Keyed value={a}>
@@ -103,7 +103,7 @@ export function Tries({ source, empty, control, duel }: {
             </div>
           )}
         </For>
-        <Show when={() => !last()}>{() => <p className="timing-empty">{empty}</p>}</Show>
+        <Show when={() => !last()}><p className="timing-empty">{empty}</p></Show>
       </div>
       <p className="sr-only" aria={{ ariaLive: 'polite' }}>{() => { const a = last(); return a ? describe(a) : ''; }}</p>
       <Show when={waiting}>

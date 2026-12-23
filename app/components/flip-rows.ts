@@ -16,7 +16,7 @@ export function flipRows(): FlipRows {
     attach: (el) => {
       list = el;
     },
-    // списка ещё нет на странице (или он спрятан) — просто меняем, анимировать нечего
-    run: (change) => (list?.isConnected && list.getClientRects().length ? flip(list, change) : change()),
+    // списка ещё нет или он спрятан — flip() просто меняет: анимировать нечего (@reely/dommy-kit 0.2.5)
+    run: (change) => flip(list, change),
   };
 }
