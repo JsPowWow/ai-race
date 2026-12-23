@@ -3,11 +3,10 @@
 // x — вправо вдоль щита или стены, y — вниз, а размер — w × h в пикселях трассы.
 // Печать плоская, как наклейка из набора: заливки без градиентов и теней.
 import { adAt, type Ad, type BoardSize, type Prop } from '../world/scenery.ts';
-import { UI_FONT, type Palette } from './render.ts';
+import { UI_FONT, MONO_FONT, type Palette } from './render.ts';
 
 type Ctx = CanvasRenderingContext2D;
 
-const MONO_FONT = '"JetBrains Mono", ui-monospace, monospace';
 /** Цвета чужих марок — их собственные: от темы сайта они не зависят, как настоящий логотип на щите */
 const BRAND = {
   rsInk: '#000000', rs: '#ffb749',   // RS School: чёрный круг, янтарные буквы

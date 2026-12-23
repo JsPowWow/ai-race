@@ -2,6 +2,7 @@
 // Здесь только счёт: где камера и куда на экране попадает точка трассы. Рисует engine/draw/cockpit/scene.ts.
 // Проекция — обычная «камера-обскура»: что дальше, то меньше и ближе к горизонту (так же у Раду, understanding_ai).
 import type { Point } from '../../world/track.ts';
+import { CAR } from '../../world/car.ts';
 
 /** Камера: где стоит, куда смотрит, на какой высоте, px */
 export const CHASE = {
@@ -13,10 +14,12 @@ export const CHASE = {
   ahead: 24,    // камера смотрит на точку чуть впереди машины
   smooth: 0.1,  // какую долю пути камера догоняет за кадр: плавно, но не отстаёт
   calm: 0.05,   // то же, если в системе просили меньше движения
+  rush: 14,     // на полном газу обзор шире на столько градусов: обочины бегут быстрее — чувствуется скорость
+  shake: 7,     // встряска при аварии: на сколько px прыгает горизонт в первый миг
 };
 
-/** Где камера на столе и куда смотрит */
-export type Pose = Point & { angle: number };
+/** Где камера на столе и куда смотрит. fov — обзор, градусы (нет — CHASE.fov); bob — сдвиг горизонта, px экрана */
+export type Pose = Point & { angle: number; fov?: number; bob?: number };
 /**
  * Всё, что нужно для проекции: камера, её оси и экран.
  * focal — сколько пикселей экрана на «шаг вбок на шаг вперёд», cx — середина экрана, horizon — где горизонт
@@ -28,10 +31,10 @@ export type CamPoint = { f: number; s: number; u: number };
 export type ScreenPoint = Point & { f: number };
 
 export function viewOf(pose: Pose, { width, height }: { width: number; height: number }): View {
-  const focal = width / 2 / Math.tan((CHASE.fov * Math.PI) / 360);
+  const focal = width / 2 / Math.tan(((pose.fov ?? CHASE.fov) * Math.PI) / 360);
   // Своя машина — у нижнего края, горизонт — где получится: на широком экране выше, на телефоне ниже середины
   const carY = height * 0.82, carDepth = CHASE.back;
-  const horizon = Math.max(height * 0.2, Math.min(height * 0.5, carY - (CHASE.height / carDepth) * focal));
+  const horizon = Math.max(height * 0.2, Math.min(height * 0.5, carY - (CHASE.height / carDepth) * focal)) + (pose.bob ?? 0);
   return {
     ...pose, z: CHASE.height, cos: Math.cos(pose.angle), sin: Math.sin(pose.angle),
     focal, cx: width / 2, horizon, near: CHASE.near, range: CHASE.range,
@@ -83,11 +86,27 @@ const turn = (a: number, b: number): number => Math.atan2(Math.sin(a - b), Math.
  * машина не убегает из кадра и не наезжает на камеру.
  */
 export class Chase {
-  x = 0; y = 0; angle = 0;
+  x = 0; y = 0; angle = 0; fov = CHASE.fov; bob = 0;
   private last: Point | null = null;
+  private crashed = false;
+  private shake = 0; // 1 — в миг удара, дальше гаснет
+  private frame = 0;
 
-  /** Новый кадр. smooth — какую долю пути до нужного места камера проходит за кадр */
-  follow(car: Pose, smooth = CHASE.smooth): void {
+  /**
+   * Новый кадр. smooth — какую долю пути до нужного места камера проходит за кадр.
+   * calm — человек просил меньше движения: без встряски и без «дыхания» обзора
+   */
+  follow(car: Pose & { speed?: number; status?: string }, smooth = CHASE.smooth, calm = false): void {
+    this.frame++;
+    // обзор шире на скорости, догоняет плавно — как будто вжимает в кресло
+    const fast = Math.max(0, Math.min(1, (car.speed ?? 0) / CAR.maxSpeed));
+    this.fov += ((calm ? CHASE.fov : CHASE.fov + CHASE.rush * fast * fast) - this.fov) * 0.06;
+    // удар: горизонт дёргается и успокаивается за полсекунды
+    const crashed = car.status === 'crashed';
+    if (crashed && !this.crashed && !calm) this.shake = 1;
+    this.crashed = crashed;
+    this.shake *= 0.88;
+    this.bob = this.shake > 0.02 ? Math.sin(this.frame * 2.1) * CHASE.shake * this.shake : 0;
     const jumped = !this.last || Math.hypot(car.x - this.last.x, car.y - this.last.y) > 40
       || Math.abs(turn(car.angle, this.angle)) > 1.6; // машину поставили на старт
     this.last = { x: car.x, y: car.y };

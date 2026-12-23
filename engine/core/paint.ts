@@ -50,10 +50,10 @@ function rgbText([r, g, b]: number[], a: number): string {
 }
 
 /**
- * Тот же цвет, но совсем прозрачный — для градиента «в никуда». Градиент к 'transparent' идёт через
+ * Тот же цвет, но совсем прозрачный (или с прозрачностью alpha) — для градиента «в никуда». Градиент к 'transparent' идёт через
  * прозрачный чёрный: на середине вышла бы серая полоса
  */
-export function clearOf(color: string): string {
+export function clearOf(color: string, alpha = 0): string {
   const c = parseColor(color);
-  return c ? rgbText(c, 0) : 'transparent';
+  return c ? rgbText(c, alpha) : 'transparent';
 }

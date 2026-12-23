@@ -1,9 +1,10 @@
 // Холст с трассой: камера, отрисовка сцены, подсказки поверх (HUD, баннер).
-import { Camera, fitCanvas, clear, drawTrack } from '../engine/draw/render.ts';
+import { Camera, fitCanvas, clear, drawTrack, cssColor } from '../engine/draw/render.ts';
 import { drawTraffic, drawCar, drawSensors, drawPack, type CarView, type CarLook, type PackCar } from '../engine/draw/car-draw.ts';
 import { TILT } from '../engine/core/tilt.ts';
 import { Chase, viewOf, CHASE } from '../engine/draw/cockpit/camera.ts';
 import { drawCockpit, type CockpitScene } from '../engine/draw/cockpit/scene.ts';
+import { drawDash, type DashColors, type DashPlace } from '../engine/draw/cockpit/dash.ts';
 import { setSceneryMotion } from '../engine/draw/scenery-draw.ts';
 import { trafficAt, type TrafficSpot } from '../engine/world/traffic.ts';
 import { lapOf, type Track } from '../engine/world/track.ts';
@@ -96,13 +97,31 @@ export function drawRide(track: Track, scene: CockpitScene, view: RideView = 'to
   if (view === 'cockpit') {
     fitViewport(track, 'follow');
     setStageLabel('Трасса, вид из машины');
-    chase.follow(me.car, calm.value ? CHASE.calm : CHASE.smooth); // меньше движения — камера поворачивает мягче
+    chase.follow(me.car, calm.value ? CHASE.calm : CHASE.smooth, calm.value); // меньше движения — камера поворачивает мягче
     drawCockpit(ctx, track, viewOf(chase, canvas), { ...scene, dpr });
+    drawDash(ctx, track, { me: me.car, ghost: ghost?.car, traffic }, dashPlace(), { ...dashColors(), you: me.color, ghost: ghost?.color ?? '' }, dpr);
     return;
   }
   drawScene(track, { camera: 'follow', follow: me.car, traffic, tick });
   if (ghost) paintCar(ghost.car, { color: ghost.color, body: ghost.body, alpha: ghost.alpha, label: ghost.label });
   paintCar(me.car, { color: me.color, body: me.body, sensors: true, number: 1 });
+}
+
+/**
+ * Где приборка (мини-карта со спидометром): на широком экране — справа под кнопками вида,
+ * на телефоне — в левом нижнем углу дороги (табло сверху там в две строки, кнопка вида — справа внизу)
+ */
+function dashPlace(): DashPlace {
+  const r = (phone.value ? 46 : 62) * dpr;
+  return phone.value
+    ? { x: r + 10 * dpr, y: canvas.height - r - 22 * dpr, r }
+    : { x: canvas.width - r - 16 * dpr, y: r + 64 * dpr, r };
+}
+
+let dashInk: Omit<DashColors, 'you' | 'ghost'> | null = null;
+/** Цвета приборки — тёмное табло в обеих темах, поэтому читаем один раз; ты и призрак — своими цветами */
+function dashColors(): Omit<DashColors, 'you' | 'ghost'> {
+  return (dashInk ??= { bg: cssColor('--hud-bg'), ink: cssColor('--hud-ink'), muted: cssColor('--hud-muted'), digit: cssColor('--hud-digit') });
 }
 
 /** Подпись холста для читалки экрана: какой вид сейчас */

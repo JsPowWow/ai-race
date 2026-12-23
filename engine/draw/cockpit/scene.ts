@@ -252,6 +252,29 @@ function airOf(p: Palette, horizon: number, far: number, near: number): Air | nu
   return air;
 }
 
+/** Софтбокс фотостудии: мягкое светлое пятно на стене над горизонтом — за трассой глубина, а не чёрная дыра */
+function softbox(ctx: Ctx, W: number, horizon: number, color: string): void {
+  const r = W * 0.75;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, W, horizon + 1); ctx.clip();
+  ctx.translate(W / 2, horizon);
+  ctx.scale(1, Math.min(0.5, (horizon * 1.1) / r)); // пятно приплюснуто: свет растекается по стене вширь
+  const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  grad.addColorStop(0, color); grad.addColorStop(0.5, clearOf(color, 0.5)); grad.addColorStop(1, clearOf(color));
+  ctx.fillStyle = grad;
+  ctx.fillRect(-r, -r, r * 2, r);
+  ctx.restore();
+}
+
+/** Виньетка: углы кадра чуть темнее — взгляд сам собирается на дороге, как в кино */
+function vignette(ctx: Ctx, W: number, H: number, color: string): void {
+  const far = Math.hypot(W, H) / 2;
+  const grad = ctx.createRadialGradient(W / 2, H * 0.55, far * 0.5, W / 2, H * 0.55, far * 1.05);
+  grad.addColorStop(0, clearOf(color)); grad.addColorStop(1, color);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+}
+
 /** Нарисовать вид из машины. ctx — холст в пикселях экрана */
 export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene): void {
   const p = getPalette();
@@ -261,6 +284,7 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   const y = (d: number): number => v.horizon + (v.z / d) * v.focal; // где на экране земля на расстоянии d
   const air = airOf(p, v.horizon, y(v.range * 0.85), y(v.range * 0.45));
   if (air) ctx.drawImage(air.sky, 0, 0, 1, air.sky.height, 0, 0, W, v.horizon + 1);
+  softbox(ctx, W, v.horizon, p.skyGlow);
   ctx.fillStyle = p.board; ctx.fillRect(0, v.horizon, W, H - v.horizon);
 
   const g = groundOf(track);
@@ -315,6 +339,7 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   ctx.globalAlpha = 1;
   beams(ctx, v, scene.me.car, p, dpr);
   carShape(ctx, v, scene.me, p, dpr);
+  vignette(ctx, W, H, p.vignette);
 }
 
 /**

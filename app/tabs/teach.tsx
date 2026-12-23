@@ -49,6 +49,15 @@ let recording: Sample[] | null = null; // идущий заезд — начин
 let trace: Trace | null = null; // что «горит» в сети на этом кадре (когда едет мозг)
 /** До какого тика табло пишет «газ отпущен»: помощник включается и выключается у порога скорости — надпись не мигает */
 let easedTill = 0;
+/** Сколько раз уже показали «газ отпущен»: с клавиатуры руль всегда до упора — после пары раз подсказка только мешает */
+let easeHints = 0;
+/** С какого тика идёт нынешний случай: надпись висит не дольше двух секунд — дальше и так понятно */
+let easeFrom = 0;
+const EASE_HINTS = 3;
+/** Круги заезда: сколько проехано и на каком тике начат нынешний — на черте табло скажет время круга */
+let laps = { done: 0, from: 0 };
+/** Лучший круг на каждой трассе, тиков — пока открыта страница */
+const bestLap = new Map<string, number>();
 
 const microscope = createMicroscope({
   trace: () => (mode.peek() === 'brain' ? trace : null),
@@ -115,7 +124,10 @@ onLook(() => {
 function drive(): void {
   let traffic = trafficOn(track, car.ticks);
   // рулишь сам — нажатое попадает в машину с помощником газа: руль до упора на скорости — газ отпущен
-  if (mode.peek() === 'me' && !car.done && applyKeys(car.speed)) easedTill = car.ticks + 45;
+  if (mode.peek() === 'me' && !car.done && applyKeys(car.speed)) {
+    if (car.ticks >= easedTill) { easeHints++; easeFrom = car.ticks; } // новый случай, а не тот же поворот
+    if (easeHints <= EASE_HINTS) easedTill = car.ticks + 45;
+  }
   // и машина ждёт на старте, пока не нажмёшь что-нибудь: иначе заглохнет, пока тянешься к клавишам
   const c = car.controls;
   const waiting = mode.peek() === 'me' && car.ticks === 0 && !(c.gas || c.brake || c.left || c.right);
@@ -131,6 +143,7 @@ function drive(): void {
     trace = byBrain ? (live.think.feedForward.lastTrace ?? null) : null;
     stepGhost(ghost, track, traffic, car); // с тем же трафиком, что видела твоя машина на этом тике
     if (!byBrain) record();
+    lapSplit();
     traffic = trafficOn(track, car.ticks);
   }
   const me = mode.peek() === 'me';
@@ -152,8 +165,22 @@ function drive(): void {
     field('пройдено', pct(carReport(car, track).progressPct)),
     field('время', secs(car.ticks)),
     ghostGap(ghost),
-    car.ticks < easedTill && '<b class="word">газ отпущен</b> — руль до упора',
+    car.ticks < easedTill && car.ticks - easeFrom < 120 && '<b class="word">газ отпущен</b> — руль до упора',
   ]);
+}
+
+/** Пересёк черту, а заезд ещё не кончился — время круга на табло, лучший круг — с пометкой */
+function lapSplit(): void {
+  const done = Math.floor(car.bestS / track.lap);
+  if (done <= laps.done) return;
+  const time = car.ticks - laps.from;
+  laps = { done, from: car.ticks };
+  if (car.done || done >= track.laps) return; // последний круг — это финиш, у него свой праздник
+  const best = bestLap.get(track.id);
+  const record = best === undefined || time < best;
+  if (record) bestLap.set(track.id, time);
+  const delta = best === undefined || record ? '' : ` · лучший ${secs(best)}`;
+  showBanner(`${secs(time)}${record && best !== undefined ? ' — лучший круг!' : delta}`, 2200, `Круг ${done}`);
 }
 
 /** Машина на старт. Недоеханный заезд записываем как «прервал» */
@@ -165,6 +192,7 @@ function resetCar(): void {
   ghost = makeGhost(track, mode.peek() === 'brain');
   restartAt = 0;
   easedTill = 0;
+  laps = { done: 0, from: 0 };
   recording = null;
   trace = null;
   steerWith(mode.peek() === 'me' ? car.controls : null, { onTouch: () => setMode('me') }); // тронул пульт — рулишь ты
