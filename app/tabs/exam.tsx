@@ -29,7 +29,7 @@ mount(element('#examPanel'), () => (
 ));
 mount(element('#examToolbar'), () => (
   <>
-    <button className="btn primary" id="eRun" onClick={check}>Проверить чемпиона</button>
+    <button className="btn primary" id="eRun" onClick={check}>Проверить мозг</button>
     <span className="note" id="eReplayNote">Щёлкни строку в таблице, чтобы посмотреть заезд</span>
   </>
 ));
@@ -57,7 +57,7 @@ export const examTab = {
   frame(): void {
     if (!replay) {
       drawScene(getTrainingTrack('warmup'));
-      setHud([bold('Экзамен'), `чемпион проедет ${KNOWN_COUNT + UNKNOWN_COUNT} трасс`]);
+      setHud([bold('Экзамен'), `мозг проедет ${KNOWN_COUNT + UNKNOWN_COUNT} трасс`]);
       return;
     }
     const { car, result } = replay;

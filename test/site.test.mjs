@@ -239,6 +239,9 @@ test('«Учится само»: рой идёт, панель и кнопки �
   await page.waitForFunction(() => document.body.dataset.tab === 'train');
   assert.equal(await page.textContent('#tToggle'), 'Старт');
   assert.ok(await page.isDisabled('#tEndGen'), 'пока роя нет, заканчивать нечего');
+  // урок 3: дети — из mutate.js и crossover.js студента; рой с ними идёт без ошибок
+  await page.selectOption('#tMutation', 'own');
+  assert.match(await page.textContent('#tMutationHint'), /mutate\(\) и crossover\(\)/);
   await page.click('.toolbar[data-for="train"] button:has-text("Турбо")');
   assert.equal(await page.getAttribute('.toolbar[data-for="train"] button:has-text("Турбо")', 'aria-pressed'), 'true');
   await page.click('#tToggle');

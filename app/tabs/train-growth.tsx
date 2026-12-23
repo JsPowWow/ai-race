@@ -56,7 +56,7 @@ export function Growth(): Node {
         elementRef={(canvas) => (chart = canvas)} />
       <p className="legend" id="chartLegend" hidden={() => !results().history.length}>
         <span className="sw line" />лучшая машина проехала <span className="sw bar" />доехали из роя <span className="sw dot" />финиш
-        <span className="sw mark" />поменял рецепт
+        <span className="sw mark" />что-то поменял
       </p>
       <Show when={() => changes().length > 0}>
         {() => (

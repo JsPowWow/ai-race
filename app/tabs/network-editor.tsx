@@ -134,7 +134,7 @@ export function createMicroscope({ trace, onEdit }: MicroscopeOptions) {
           onPointerMove={hover} onPointerLeave={() => hover(null)} onClick={pick} />
         <p className="legend"><span className="sw pos" />положительный вес <span className="sw neg" />отрицательный <span className="sw act" />нейрон сработал</p>
         <div className="wedit" id="wEdit">
-          <p id="wLabel" className="hint" hidden={() => value.value !== null}>Щёлкни связь или нейрон на схеме, чтобы поменять вес руками. Попробуй: удали скрытый слой, нажми «Все веса в ноль», опусти порог «Газа» ниже нуля — и научи машину отворачивать от бордюров.</p>
+          <p id="wLabel" className="hint" hidden={() => value.value !== null}>Щёлкни связь или нейрон на схеме, чтобы поменять вес руками. Попробуй: нажми «Все веса в ноль» (а скрытый слой можно убрать на «Профиле»), опусти порог «Газа» ниже нуля — и научи машину отворачивать от бордюров.</p>
           <div className="field" id="wRow" hidden={() => value.value === null}>
             <label htmlFor="wVal" id="wName">{title}</label>
             {/* значение приходит сюда после каждой правки — то же, что уже на ползунке, так что тянуть его не мешает */}

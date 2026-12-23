@@ -24,7 +24,7 @@ export function setupChanges(before: SwarmSetup | null, now: SwarmSetup): string
   for (const id of now.parts) if (!before.parts.includes(id)) out.push(`+ ${partTitle(id)}`);
   for (const id of before.parts) if (!now.parts.includes(id)) out.push(`− ${partTitle(id)}`);
   if (before.own !== now.own) out.push(now.own ? 'свой fitness из fitness.js' : 'фитнес по галочкам');
-  if (before.mutation !== now.mutation) out.push(`дети: «${MUTATIONS[now.mutation]?.title ?? now.mutation}»`);
+  if (before.mutation !== now.mutation) out.push(now.mutation === 'own' ? 'дети: мой mutate.js и crossover.js' : `дети: «${MUTATIONS[now.mutation]?.title ?? now.mutation}»`);
   if (before.rate !== now.rate) out.push(`мутация ${num(before.rate, 2)} → ${num(now.rate, 2)}`);
   if (before.population !== now.population) out.push(`машин ${before.population} → ${now.population}`);
   if (before.parents !== now.parents) out.push(`родителей ${now.parents}`);

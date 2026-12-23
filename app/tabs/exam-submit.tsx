@@ -67,7 +67,7 @@ export function Submit(): Node {
   async function copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(json());
-      message.value = 'Скопировано. Отправь преподавателю или вставь на вкладке «Гонка».';
+      message.value = 'Скопировано. Вставь на вкладке «Гонка»; сдаётся только запечатанный файл.';
     } catch {
       // буфер обмена не пустил (нет разрешения, старый браузер) — покажем текст и выделим его
       if (jsonBox) jsonBox.open = true;

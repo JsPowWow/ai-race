@@ -36,7 +36,7 @@ function sameTrackHistory(history: HistoryEntry[], track: Track | null): History
 export function swarmAdvice({ started, running, trained, history, track, slowdowns, timeBonus }: SwarmNow): string {
   if (!started) {
     return trained
-      ? 'Нажми «Старт»: рой начнёт с текущего мозга и будет его улучшать.'
+      ? 'Нажми «Старт»: рой начнёт с твоего мозга и будет приносить варианты лучше — их видно на табло «Рост мозга».'
       : 'Нажми «Старт»: сто машин со случайными мозгами поедут разом. Сначала почти все разобьются — это нормально.';
   }
   if (!running) return 'Пауза. «Продолжить» — рой пойдёт дальше с того же места.';

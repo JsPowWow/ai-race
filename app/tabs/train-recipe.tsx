@@ -7,7 +7,7 @@ import { changeShape } from '../library.ts';
 import { fromEvents, variants, SHAPE_EVENTS } from '../signals.ts';
 import { Seg, Select } from '../components/controls.tsx';
 import { train, setTrain } from './train-settings.ts';
-import { mutationId, setParents } from './train-swarm.ts';
+import { mutationId, setParents, OWN_MUTATION } from './train-swarm.ts';
 
 type CheckProps = { id: string; title: string; hint: string; checked: () => boolean; disabled?: () => boolean; toggle: (on: boolean) => void };
 
@@ -52,7 +52,10 @@ function FitnessParts(): Node {
   );
 }
 
-const MUTATION_CHOICES = Object.entries(MUTATIONS).map(([id, { title }]) => ({ id, title }));
+/** Встроенные рецепты и «Мой код» — mutate.js и crossover.js студента (урок 3) */
+const OWN_HINT = 'Дети — из твоих mutate() и crossover() (вкладка «Код»): правишь код — со следующего поколения рой учится с ним.';
+const MUTATION_CHOICES = [...Object.entries(MUTATIONS).map(([id, { title }]) => ({ id, title })), { id: OWN_MUTATION, title: 'Мой код: mutate.js и crossover.js' }];
+const mutationHint = (id: string) => (id === OWN_MUTATION ? OWN_HINT : MUTATIONS[id].hint);
 
 /** Вариант мозга в машине: меняют и здесь, и в «Профиле» */
 const think = fromEvents(SHAPE_EVENTS, (): string => state.config.think);
@@ -72,7 +75,7 @@ export function Recipe(): Node {
         <label htmlFor="tMutation">Как меняем детей</label>
         <Select id="tMutation" items={MUTATION_CHOICES} value={() => mutationId(train().mutation)} pick={(id) => setTrain('mutation', id)} />
       </div>
-      <p className="hint" id="tMutationHint">{() => MUTATIONS[mutationId(train().mutation)].hint}</p>
+      <p className="hint" id="tMutationHint">{() => mutationHint(mutationId(train().mutation))}</p>
       <div className="field wide">
         <label htmlFor="tThink">Как думает мозг</label>
         <Select id="tThink" items={thinkChoices} value={shownThink} pick={setThink} />

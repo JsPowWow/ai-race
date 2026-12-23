@@ -87,7 +87,7 @@ export function BrainLibrary(): Node {
       <details className="history" hidden={() => !count()} open={historyOpen}
         onToggle={(e) => (historyOpen.value = e.currentTarget.open)}>
         <summary>{() => `История · ${count()}`}</summary>
-        <p className="hint">Перед каждым обучением, стартом роя, ручной правкой и сбросом мозг сохраняется сам. Звёздочка — закрепить версию навсегда, остальные хранятся {HISTORY_MAX} последних.</p>
+        <p className="hint">Прежний мозг сохраняется сам, когда ты берёшь новый («Взять», «Вернуть»), правишь веса руками, сбрасываешь или меняешь сборку. Звёздочка — закрепить версию навсегда, остальные хранятся {HISTORY_MAX} последних.</p>
         <ol className="lib-list">
           <For each={() => brain().versions} by={(v) => v.id}>{(version) => <VersionRow version={version} />}</For>
         </ol>

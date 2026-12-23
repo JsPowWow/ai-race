@@ -16,6 +16,7 @@ test('каждая перемена — короткой строкой', () => 
   assert.deepEqual(setupChanges(base, { ...base, track: 'Разминка', traffic: 'none' }), ['трасса «Разминка»', 'машины: без машин']);
   assert.deepEqual(setupChanges(base, { ...base, own: true }), ['свой fitness из fitness.js']);
   assert.deepEqual(setupChanges(base, { ...base, parents: 1 }), ['родителей 1']);
+  assert.deepEqual(setupChanges(base, { ...base, mutation: 'own' }), ['дети: мой mutate.js и crossover.js']);
 });
 
 test('поправил код студента — тоже перемена: «Сравни до и после» работает и для mutate.js', () => {

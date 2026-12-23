@@ -198,7 +198,7 @@ export function Entrants(): Node {
         <Show when={() => !entrants.value.length}>{() => <li className="kind">Нет участников</li>}</Show>
       </ul>
       <div className="row">
-        <button className="btn small" id="rAddMine" onClick={addMine}>+ Мой чемпион</button>
+        <button className="btn small" id="rAddMine" onClick={addMine}>+ Мой мозг</button>
         <FileButton id="rFiles" multiple onFiles={addFiles}>Загрузить .json</FileButton>
         <button className="btn small" id="rCross" disabled={() => !crossable()} onClick={cross}>Скрестить</button>
       </div>

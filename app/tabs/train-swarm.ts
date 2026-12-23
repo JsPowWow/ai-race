@@ -84,7 +84,9 @@ export function trackForGeneration(gen: number, { trackId, seed, traffic }: Trai
 }
 
 /** Мутация по id; неизвестная (например, из старых настроек) — «Точечная» */
-export const mutationId = (id: string): string => (id in MUTATIONS ? id : 'spot');
+/** «Мой код»: дети — из mutate.js и crossover.js студента (урок 3), а не из встроенных рецептов */
+export const OWN_MUTATION = 'own';
+export const mutationId = (id: string): string => (id in MUTATIONS || id === OWN_MUTATION ? id : 'spot');
 
 /** Твой мозг едет рядом с роем, как соперник: видно, обогнал ли его рой. В отбор он не идёт */
 const yours = new WeakSet<Rival>();
@@ -99,14 +101,16 @@ function yourRival(): Rival[] {
 /** Рецепт и настройки роя — берутся заново с каждого поколения: новый рецепт действует со следующего */
 function recipe(): Omit<EvolutionOptions, 'parent' | 'parent2'> {
   const t = train();
+  const own = mutationId(t.mutation) === OWN_MUTATION;
   return {
     sizes: sizesOf(),
     sensors: { ...state.config.sensors },
     think: thinkFn(),
-    mutate: MUTATIONS[mutationId(t.mutation)].mutate,
+    // «Мой код» — mutate() и crossover() из student/*.js (ошибки в них рой ловит сам и показывает), иначе — встроенные
+    mutate: own ? live.mutate.mutate : MUTATIONS[mutationId(t.mutation)].mutate,
     // «Мой вариант» — функция fitness из student/fitness.js, иначе — из галочек
     fitness: t.ownFitness ? live.fitness.fitness : fitnessOf(t.parts),
-    crossover,
+    crossover: own ? live.crossover.crossover : crossover,
     parents: t.parents,
     population: t.population,
     rate: t.rate,

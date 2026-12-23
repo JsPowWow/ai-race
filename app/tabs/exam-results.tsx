@@ -66,7 +66,7 @@ export function Results(): Node {
             <Show when={() => !results.value.length}>
               {() => (
                 <tr className="empty">
-                  <td colSpan={3}>Нажми «Проверить чемпиона»: он проедет {KNOWN_COUNT} знакомые и {UNKNOWN_COUNT} незнакомые трассы. Как на гонке — с попутными и встречными машинами.</td>
+                  <td colSpan={3}>Нажми «Проверить мозг»: он проедет {KNOWN_COUNT} знакомые и {UNKNOWN_COUNT} незнакомые трассы. Как на гонке — с попутными и встречными машинами.</td>
                 </tr>
               )}
             </Show>
