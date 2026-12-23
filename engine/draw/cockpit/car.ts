@@ -7,6 +7,7 @@ import type { CarView } from '../car-draw.ts';
 import { tint } from '../../core/paint.ts';
 import { wheelAngle, CAR, WHEELBASE, type BodyKind } from '../../world/car.ts';
 import { bodyOf, isGlass, type Body } from '../bodies.ts';
+import { AIR } from '../../world/hills.ts';
 import type { Point } from '../../world/track.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -17,7 +18,6 @@ type Face = { pts: P3[]; color: string; glass?: boolean };
 const L = CAR.length / 2, W = CAR.width / 2;
 /** Колесо — как в виде сверху: радиус, ширина, где по бокам (чуть торчит из-под корпуса) */
 const TYRE = { r: 4.6, w: 3.6, at: W + 0.2, sides: 16 };
-const AIR_LIFT = 6; // на сколько px поднимается машина, когда на вершине горки почти взлетает (Car.air)
 const RUBBER = '#18191d', SIDEWALL = '#2c2e34', RIM = '#cdd2d9', HUB = '#6f7680';
 const TRIM = 'rgb(30 32 37)', GLASS = 'rgb(34 44 58)';
 /** Солнце сверху слева — как у теней трассы */
@@ -52,7 +52,7 @@ function sectionsOf(plan: Body): Section[] {
 export function drawCockpitCar(ctx: Ctx, v: View, car: CarView, color: string, p: Palette, alpha = 1, kind: BodyKind | null = null): void {
   const plan = bodyOf(kind);
   const paint = car.status === 'crashed' ? p.crashed : color;
-  const up = (car.air ?? 0) * AIR_LIFT; // на вершине горки кузов приподнимается на подвеске, тень остаётся на дороге
+  const up = (car.air ?? 0) * AIR.lift; // на вершине горки кузов приподнимается на подвеске, тень остаётся на дороге
   const at = (u: number, w: number, z: number): P3 => local(car, u, w, z + up);
   // где камера относительно машины: справа или слева от её боков — так решаем, какие колёса закрыты корпусом
   const camW = -(v.x - car.x) * Math.sin(car.angle) + (v.y - car.y) * Math.cos(car.angle);

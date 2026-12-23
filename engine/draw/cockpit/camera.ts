@@ -16,6 +16,7 @@ export const CHASE = {
   calm: 0.05,   // то же, если в системе просили меньше движения
   rush: 14,     // на полном газу обзор шире на столько градусов: обочины бегут быстрее — чувствуется скорость
   shake: 7,     // встряска при аварии: на сколько px прыгает горизонт в первый миг
+  land: 0.4,    // приземление с вершины горки — встряска на такую долю аварийной
   pitch: 0.6,   // на «Горках» камера наклоняется вслед за дорогой — на такую долю уклона: подъём виден стеной, но не закрывает небо
 };
 
@@ -101,13 +102,14 @@ export class Chase {
   private last: Point | null = null;
   private crashed = false;
   private shake = 0; // 1 — в миг удара, дальше гаснет
+  private air = 0; // машина была в воздухе на прошлом кадре (горки)
   private frame = 0;
 
   /**
    * Новый кадр. smooth — какую долю пути до нужного места камера проходит за кадр.
    * calm — человек просил меньше движения: без встряски и без «дыхания» обзора. ground — высота стола (горки)
    */
-  follow(car: Pose & { speed?: number; status?: string }, smooth = CHASE.smooth, calm = false, ground: Ground | null = null): void {
+  follow(car: Pose & { speed?: number; status?: string; air?: number }, smooth = CHASE.smooth, calm = false, ground: Ground | null = null): void {
     this.frame++;
     // обзор шире на скорости, догоняет плавно — как будто вжимает в кресло
     const fast = Math.max(0, Math.min(1, (car.speed ?? 0) / CAR.maxSpeed));
@@ -116,6 +118,10 @@ export class Chase {
     const crashed = car.status === 'crashed';
     if (crashed && !this.crashed && !calm) this.shake = 1;
     this.crashed = crashed;
+    // приземлились после вершины горки: камеру встряхивает чуть-чуть, как подвеску
+    const air = car.air ?? 0;
+    if (this.air > 0.4 && air < 0.1 && !calm) this.shake = Math.max(this.shake, CHASE.land);
+    this.air = air;
     this.shake *= 0.88;
     this.bob = this.shake > 0.02 ? Math.sin(this.frame * 2.1) * CHASE.shake * this.shake : 0;
     const jumped = !this.last || Math.hypot(car.x - this.last.x, car.y - this.last.y) > 40

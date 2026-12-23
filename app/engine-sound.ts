@@ -11,7 +11,7 @@ type Motor = { saw: OscillatorNode; sub: OscillatorNode; beat: OscillatorNode; f
 
 /** Что звучит в этом кадре: твоя машина и чужие (трафик, призрак) */
 export type Hearing = {
-  me: Point & { angle: number; speed: number; gas: number; done: boolean };
+  me: Point & { angle: number; speed: number; gas: number; done: boolean; hill?: number; air?: number };
   others: (Point & { speed: number; loud?: number })[];
 };
 
@@ -76,7 +76,7 @@ export function hearFrame(frame: Hearing | null): void {
   if (audio.state === 'suspended') void audio.resume();
   sleepSoon(); // кадры перестали приходить (ушли с вкладки, свернули окно) — заснём
   const { me } = frame;
-  const t = toneOf(me.speed, me.gas);
+  const t = toneOf(me.speed, me.gas, me.hill, me.air);
   tune(mine, audio, t.freq, t.cutoff, me.done ? 0 : t.gain * 0.5, 0);
   const near = frame.others
     .map((o) => ({ o, ear: heard(me, o) }))

@@ -9,13 +9,18 @@ export type Tone = { freq: number; cutoff: number; gain: number };
 /** Мотор на холостом и на полной скорости */
 const MOTOR = { idle: 42, top: 150, gasLift: 22 };
 
-/** Тон мотора при скорости speed (px за тик, назад — тоже) и газе gas (0…1) */
-export function toneOf(speed: number, gas: number): Tone {
+/**
+ * Тон мотора при скорости speed (px за тик, назад — тоже) и газе gas (0…1).
+ * На «Горках»: hill — уклон под колёсами (Car.hill, в горку больше нуля) — в горку на газу мотор натужно рычит, ниже и громче;
+ * air — машина на вершине почти в воздухе (Car.air) — колёса раскручиваются вхолостую, тон подскакивает
+ */
+export function toneOf(speed: number, gas: number, hill = 0, air = 0): Tone {
   const fast = Math.min(1, Math.abs(speed) / CAR.maxSpeed);
+  const strain = Math.max(0, Math.min(1, hill / 0.3)) * gas; // 0,3 — самый крутой подъём «Горок»
   return {
-    freq: MOTOR.idle + (MOTOR.top - MOTOR.idle) * fast + MOTOR.gasLift * gas,
-    cutoff: 380 + 900 * fast + 1500 * gas,
-    gain: 0.35 + 0.25 * fast + 0.4 * gas,
+    freq: MOTOR.idle + (MOTOR.top - MOTOR.idle) * fast + MOTOR.gasLift * gas - 14 * strain + 34 * air * gas,
+    cutoff: 380 + 900 * fast + 1500 * gas + 900 * strain,
+    gain: Math.min(1, 0.35 + 0.25 * fast + 0.4 * gas + 0.12 * strain),
   };
 }
 

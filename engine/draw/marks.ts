@@ -92,24 +92,26 @@ const TREAD_W = 2.6, SPARK_W = 1.8;
 export function paintTreads(ctx: CanvasRenderingContext2D, m: Memory, to: ToCanvas, color: string): void {
   if (m.treads.length < 2) return;
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  const hw = TREAD_W / 2;
   for (let level = 0; level < 4; level++) {
     ctx.globalAlpha = 0.6 * ((level + 1) / 4);
-    ctx.beginPath();
-    let width = 0;
+    // след — полоска на асфальте: четыре угла по отдельности, так из машины ближний конец шире дальнего, как и должно быть
+    const path = new Path2D();
     for (let i = 1; i < m.treads.length; i++) {
       const a = m.treads[i - 1], b = m.treads[i];
       if (!a || !b || Math.min(3, Math.floor((1 - (m.tick - b.tick) / TREAD_LIFE) * 4)) !== level) continue;
       for (const side of ['l', 'r'] as const) {
-        const p = to(a[side].x, a[side].y, 0.05), q = to(b[side].x, b[side].y, 0.05);
-        if (!p || !q) continue;
-        ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
-        width = Math.max(width, TREAD_W * q.k);
+        const p = a[side], q = b[side], len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+        const nx = (-(q.y - p.y) / len) * hw, ny = ((q.x - p.x) / len) * hw;
+        const c = [to(p.x + nx, p.y + ny, 0.05), to(q.x + nx, q.y + ny, 0.05), to(q.x - nx, q.y - ny, 0.05), to(p.x - nx, p.y - ny, 0.05)];
+        if (c.some((x) => !x)) continue;
+        path.moveTo(c[0]!.x, c[0]!.y);
+        for (let k = 1; k < 4; k++) path.lineTo(c[k]!.x, c[k]!.y);
+        path.closePath();
       }
     }
-    ctx.lineWidth = width || TREAD_W;
-    ctx.stroke();
+    ctx.fill(path);
   }
   ctx.restore();
 }

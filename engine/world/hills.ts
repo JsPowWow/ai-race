@@ -18,7 +18,7 @@ export const OVERSPEED = 1.25;
  * Вершина на скорости: дорога уходит вниз быстрее, чем машину прижимает к ней, — машина «легчает» и почти взлетает.
  * LIGHT — с какого «подброса» (скорость² × изгиб) это начинается и где машина уже в воздухе; руль тогда слушается на SLIP хуже
  */
-export const AIR = { light: 0.06, slip: 0.5 };
+export const AIR = { light: 0.06, slip: 0.5, lift: 6 }; // lift — на сколько px машина на рисунке приподнимается над тенью
 
 /** Высота кольца в каждой точке центральной линии: горки — «шапочки» косинуса, на стыках складываются */
 export function heightsOf(center: number, cum: Float64Array, lap: number, hills: readonly Hill[]): Float32Array {
@@ -113,18 +113,46 @@ function nearest(track: Track, h: Float32Array, x: number, y: number): { d: numb
   return d === Infinity ? null : { d, height };
 }
 
-/**
- * Высота стола в точке (x, y): на дороге и бордюрах — высота дороги, на откосе насыпи — плавно вниз, дальше — 0.
- * По ней поднимается всё, что стоит в этой точке: асфальт, разметка, машины, деревья у подножия
- */
-export function groundAt(track: Track, x: number, y: number): number {
-  const h = track.hills;
-  const near = h && nearest(track, h, x, y);
+/** Высота стола в точке по ближайшему отрезку горки: на дороге — дорога, на откосе — плавно вниз, дальше — 0 */
+function exactGround(track: Track, h: Float32Array, x: number, y: number): number {
+  const near = nearest(track, h, x, y);
   if (!near) return 0;
   const off = near.d - topHalf(track);
   if (off <= 0) return near.height;
   const k = off / footOf(near.height);
   return k >= 1 ? 0 : near.height * (1 - k * k * (3 - 2 * k)); // откос: сверху и снизу пологий, посередине круче
+}
+
+/** Шаг сетки высот, px: внутри клетки высоту доводим между узлами — глазу хватает, а вид из машины спрашивает тысячи точек за кадр */
+const STEP = 8, SIDE = CELL / STEP + 1;
+const rasters = new WeakMap<Track, (Float32Array | null)[]>();
+
+/**
+ * Высота стола в точке (x, y): на дороге и бордюрах — высота дороги, на откосе насыпи — плавно вниз, дальше — 0.
+ * По ней поднимается всё, что стоит в этой точке: асфальт, разметка, машины, деревья у подножия.
+ * Только для рисунка: узлы сетки ячейки считаются при первом вопросе к ней
+ */
+export function groundAt(track: Track, x: number, y: number): number {
+  const h = track.hills;
+  if (!h) return 0;
+  const index = indexOf(track);
+  const gx = (x - index.minX) / CELL, gy = (y - index.minY) / CELL;
+  const col = Math.floor(gx), row = Math.floor(gy);
+  if (col < 0 || row < 0 || col >= index.cols || row >= index.rows) return 0;
+  const cell = row * index.cols + col;
+  if (!index.cells[cell].length) return 0; // рядом горок нет — стол
+  let list = rasters.get(track);
+  if (!list) rasters.set(track, (list = new Array(index.cells.length).fill(null)));
+  let grid = list[cell];
+  if (!grid) {
+    grid = list[cell] = new Float32Array(SIDE * SIDE);
+    const x0 = index.minX + col * CELL, y0 = index.minY + row * CELL;
+    for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) grid[j * SIDE + i] = exactGround(track, h, x0 + i * STEP, y0 + j * STEP);
+  }
+  const fx = (gx - col) * (SIDE - 1), fy = (gy - row) * (SIDE - 1);
+  const i = Math.min(SIDE - 2, Math.floor(fx)), j = Math.min(SIDE - 2, Math.floor(fy)), tx = fx - i, ty = fy - j;
+  const at = j * SIDE + i;
+  return lerp(lerp(grid[at], grid[at + 1], tx), lerp(grid[at + SIDE], grid[at + SIDE + 1], tx), ty);
 }
 
 /** Задевает ли круг радиусом r (r ≤ 64) насыпь: дом, дерево и щит на откос не ставим */

@@ -163,6 +163,21 @@ function drawBanks(ctx: Ctx, track: Track, p: Palette): void {
   for (const [color, path] of paths) { ctx.fillStyle = color; ctx.fill(path); }
 }
 
+/** «Горки» сверху: чем выше дорога, тем светлее асфальт — ближе к лампе над столом. Вершины видно и без вида из машины */
+function drawCrests(ctx: Ctx, track: Track): void {
+  const h = track.hills, { left, right } = track;
+  if (!h) return;
+  const STEPS = 8, top = Math.max(...h), paths = Array.from({ length: STEPS }, () => new Path2D());
+  for (let i = 0; i < left.length - 1; i++) {
+    const k = Math.round(((h[i] + h[i + 1]) / 2 / top) * STEPS);
+    if (k < 1) continue;
+    const path = paths[k - 1];
+    path.moveTo(left[i].x, left[i].y); path.lineTo(left[i + 1].x, left[i + 1].y);
+    path.lineTo(right[i + 1].x, right[i + 1].y); path.lineTo(right[i].x, right[i].y); path.closePath();
+  }
+  paths.forEach((path, k) => { ctx.fillStyle = `rgb(255 255 255 / ${(0.1 * (k + 1)) / STEPS})`; ctx.fill(path); });
+}
+
 function drawGround(ctx: Ctx, track: Track, cam: View, p: Palette, tick: number | null): void {
   const px = 1 / cam.scale;
   const roads = track.roads;
@@ -182,6 +197,7 @@ function drawGround(ctx: Ctx, track: Track, cam: View, p: Palette, tick: number 
     for (const road of roads) { roadPath(ctx, road); ctx.fill(); }
     ctx.globalAlpha = 1;
   }
+  if (track.hills) drawCrests(ctx, track);
   drawSkids(ctx, track, p); // следы шин — под разметкой: разметка должна читаться
   for (const road of roads) {
     // разметка: пунктир между полосами, сплошные у края. Боты едут посередине полос

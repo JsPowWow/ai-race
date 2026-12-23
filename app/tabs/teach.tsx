@@ -156,7 +156,7 @@ function drive(): void {
   // стик: из машины «вперёд» — всегда вверх по экрану; сверху — куда машина смотрит на экране (пол сжат по высоте)
   aimStick(cockpitOn() ? null : Math.atan2(Math.sin(car.angle) * TILT, Math.cos(car.angle)), waiting);
   hearFrame(soundOn() ? {
-    me: { x: car.x, y: car.y, angle: car.angle, speed: car.speed, gas: Math.min(1, car.controls.gas), done: car.done },
+    me: { x: car.x, y: car.y, angle: car.angle, speed: car.speed, gas: Math.min(1, car.controls.gas), done: car.done, hill: car.hill, air: car.air },
     others: [...(traffic ?? []), ...(ghost ? [{ x: ghost.car.x, y: ghost.car.y, speed: ghost.car.speed, loud: 0.6 }] : [])],
   } : null);
   setHud([

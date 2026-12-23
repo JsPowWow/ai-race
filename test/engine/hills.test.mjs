@@ -48,7 +48,7 @@ test('насыпь: на дороге — высота дороги, на отк
   assert.ok(Math.abs(at(edge - 1) - top.h) < 1, 'бордюр — ещё наверху');
   const half = at(edge + footOf(top.h) / 2);
   assert.ok(half > 5 && half < top.h - 5, `середина откоса ${half.toFixed(1)}`);
-  assert.equal(at(edge + footOf(top.h) + 4), 0, 'за подножием — стол');
+  assert.ok(at(edge + footOf(top.h) + 10) < 0.1, 'за подножием — стол');
 });
 
 /** Пускает машину накатом (без газа) с полной скорости из точки s по ходу трассы, сколько скорости осталось через n тиков */

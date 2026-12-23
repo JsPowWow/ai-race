@@ -21,3 +21,11 @@ test('чужая машина: ближе — громче, справа по х
   assert.ok(heard(me, { x: 0, y: -60 }).pan < -0.5, 'слева — левее');
   assert.equal(heard(me, { x: HEAR.range + 1, y: 0 }).gain, 0);
 });
+
+test('на «Горках» мотор слышно: в горку на газу — ниже, ярче и громче, на вершине в воздухе — взвывает', () => {
+  const flat = toneOf(CAR.maxSpeed * 0.8, 1), climb = toneOf(CAR.maxSpeed * 0.8, 1, 0.3), air = toneOf(CAR.maxSpeed * 0.8, 1, 0, 1);
+  assert.ok(climb.freq < flat.freq && climb.cutoff > flat.cutoff && climb.gain > flat.gain, 'в горку мотор тянет натужно');
+  assert.ok(air.freq > flat.freq + 20, 'колёса в воздухе — обороты подскочили');
+  assert.deepEqual(toneOf(CAR.maxSpeed, 1, -0.3), toneOf(CAR.maxSpeed, 1), 'с горки мотор не надрывается');
+  assert.ok(climb.gain <= 1);
+});

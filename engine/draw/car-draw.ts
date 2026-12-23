@@ -9,6 +9,7 @@ import { sceneryMoves } from './scenery-draw.ts';
 import { clearOf } from '../core/paint.ts';
 import type { Point } from '../world/track.ts';
 import { RISE, lift, local, prism, cap } from '../core/tilt.ts';
+import { AIR } from '../world/hills.ts';
 import { getPalette, UI_FONT, type Camera, type Palette } from './render.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -361,6 +362,8 @@ export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = nul
     tail(ctx, car, c, p);
   }
   shadow(ctx, car, c);
+  const up = (car.air ?? 0) * AIR.lift * RISE; // на вершине горки машина приподнимается, тень остаётся на дороге
+  if (up) ctx.translate(0, -up);
   drawWheels(ctx, car, c, false);
   const base = outline(car, c.base), top = outline(car, c.top);
   shell(ctx, base, top, FLOOR, c.deck, body);
