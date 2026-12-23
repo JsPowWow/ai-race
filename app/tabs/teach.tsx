@@ -13,7 +13,7 @@ import { cssColor } from '../../engine/draw/render.ts';
 import { state, thinkFn, on, emit } from '../state.ts';
 import { live } from '../student-code.ts';
 import { runs, addRun, type RunStatus } from '../runs.ts';
-import { steerWith } from '../manual-drive.ts';
+import { steerWith, applyKeys } from '../manual-drive.ts';
 import { drawRide, trafficOn, setHud, lapText, showBanner } from '../stage.ts';
 import { field } from '../ui.ts';
 import { num, secs, pct, plural } from '../format.ts';
@@ -44,6 +44,8 @@ let ghost: Ghost | null = null;
 let restartAt = 0;
 let recording: Sample[] | null = null; // идущий заезд — начинается, как только машина тронулась
 let trace: Trace | null = null; // что «горит» в сети на этом кадре (когда едет мозг)
+/** До какого тика табло пишет «газ отпущен»: помощник включается и выключается у порога скорости — надпись не мигает */
+let easedTill = 0;
 
 const microscope = createMicroscope({
   trace: () => (mode.peek() === 'brain' ? trace : null),
@@ -93,7 +95,9 @@ onLook(() => {
 /** Шаг машины и кадр трассы */
 function drive(): void {
   let traffic = trafficOn(track, car.ticks);
-  // рулишь сам — машина ждёт на старте, пока не нажмёшь что-нибудь: иначе заглохнет, пока тянешься к клавишам
+  // рулишь сам — нажатое попадает в машину с помощником газа: руль до упора на скорости — газ отпущен
+  if (mode.peek() === 'me' && !car.done && applyKeys(car.speed)) easedTill = car.ticks + 45;
+  // и машина ждёт на старте, пока не нажмёшь что-нибудь: иначе заглохнет, пока тянешься к клавишам
   const c = car.controls;
   const waiting = mode.peek() === 'me' && car.ticks === 0 && !(c.gas || c.brake || c.left || c.right);
   if (car.done) {
@@ -129,6 +133,7 @@ function drive(): void {
     field('пройдено', pct(carReport(car, track).progressPct)),
     field('время', secs(car.ticks)),
     ghostGap(ghost),
+    car.ticks < easedTill && '<b class="word">газ отпущен</b> — руль до упора',
   ]);
 }
 
@@ -140,6 +145,7 @@ function resetCar(): void {
   car = new Car(track, { ...(byBrain ? { brain: state.champion, think: thinkFn() } : {}), sensors: state.config.sensors });
   ghost = makeGhost(track, mode.peek() === 'brain');
   restartAt = 0;
+  easedTill = 0;
   recording = null;
   trace = null;
   steerWith(mode.peek() === 'me' ? car.controls : null, { onTouch: () => setMode('me') }); // тронул пульт — рулишь ты

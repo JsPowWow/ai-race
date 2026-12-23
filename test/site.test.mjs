@@ -99,6 +99,7 @@ test('телефон: вместо кнопок — джойстик; сверх
   await page.goto(`${base}#teach`);
   await page.waitForFunction(() => document.body.dataset.tab === 'teach');
   assert.ok(await page.isVisible('#stick') && await page.isHidden('.pad .gas'), 'под пальцем — джойстик, кнопок нет');
+  await page.locator('#stick').scrollIntoViewIfNeeded(); // карточка урока сверху бывает высокой — джойстик ниже первого экрана
   const box = await page.locator('#stick').boundingBox();
   const x = box.x + box.width * 0.3, y = box.y + box.height / 2;
   await page.mouse.move(x, y);
@@ -121,6 +122,20 @@ test('«Я учу»: машина ждёт на старте, пока не на
   await page.waitForTimeout(3600); // дольше, чем машина стоит до «заглох» (CAR.stallTicks = 3 с)
   const banner = await page.evaluate(() => { const b = document.querySelector('#banner'); return b && !b.hidden ? b.textContent : ''; });
   assert.doesNotMatch(banner, /Заглох/);
+  await close();
+  assert.deepEqual(problems, []);
+});
+
+test('«Я учу»: руль до упора на скорости — газ отпускается сам, табло это говорит (#29)', async () => {
+  const { page, problems, close } = await openPage(SCREENS[0]);
+  await page.goto(`${base}#teach`);
+  await page.waitForFunction(() => document.body.dataset.tab === 'teach');
+  await page.keyboard.down('ArrowUp');
+  await page.waitForFunction(() => /скорость [4-9]/.test(document.querySelector('#hud').textContent), null, { timeout: 3000 });
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => /газ отпущен/.test(document.querySelector('#hud').textContent), null, { timeout: 2000 });
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('ArrowUp');
   await close();
   assert.deepEqual(problems, []);
 });

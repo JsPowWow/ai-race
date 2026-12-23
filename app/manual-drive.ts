@@ -1,13 +1,16 @@
 // Ручное управление: клавиатура, кнопки и джойстик на экране (app/joystick.ts) → функция студента handleKey().
-// Вкладка, где сейчас можно рулить руками, отдаёт сюда controls своей машины.
+// Вкладка, где сейчас можно рулить руками, отдаёт сюда controls своей машины. handleKey() пишет в «нажато»,
+// а в машину оно попадает каждый тик через applyKeys() — с помощником газа (app/drive-assist.ts).
 import { live } from './student-code.ts';
 import { showBanner } from './stage.ts';
 import { $$, isTyping } from './ui.ts';
 import type { Controls } from '../engine/world/car.ts';
 import { hold, listen } from '@reely/dommy-kit';
 import { messageOf } from '@reely/basics';
+import { assistGas } from './drive-assist.ts';
 
 let target: Controls | null = null; // пульт машины, которой рулят руками
+const pressed: Controls = { gas: 0, brake: 0, left: 0, right: 0 }; // что сейчас нажато: сюда пишет handleKey()
 let onPadTouch: (() => void) | null = null;
 
 /** controls — чем рулить; onTouch — что сделать, если нажали кнопку на экране, а руками пока не рулят */
@@ -20,7 +23,7 @@ export function steerWith(controls: Controls | null, { onTouch = null }: { onTou
 export function press(key: string, down: boolean): boolean {
   if (!target) return false;
   try {
-    return !!live.controls.handleKey(key, down, target);
+    return !!live.controls.handleKey(key, down, pressed);
   } catch (e) {
     showBanner(`Ошибка в handleKey(): ${messageOf(e)}`, 3000);
     return false;
@@ -36,8 +39,19 @@ listen(window, 'keyup', (e) => {
   if (!isTyping(e.target)) press(e.key, false);
 });
 listen(window, 'blur', () => {
-  if (target) Object.assign(target, { gas: 0, brake: 0, left: 0, right: 0 }); // отпустили окно — отпустили и кнопки
+  Object.assign(pressed, { gas: 0, brake: 0, left: 0, right: 0 }); // отпустили окно — отпустили и кнопки
 });
+
+/**
+ * Нажатое — в пульт машины, один раз за тик перед её шагом. Руль до упора на скорости — газ отпущен,
+ * иначе машина не впишется в поворот. true — помощник отпустил газ (видно на табло)
+ */
+export function applyKeys(speed: number): boolean {
+  if (!target) return false;
+  const { eased, ...controls } = assistGas(pressed, speed);
+  Object.assign(target, controls);
+  return eased;
+}
 
 /** Тронули пульт или джойстик на экране: если руками пока не рулят — вкладка пересадит тебя за руль */
 export function touchPad(): void {
