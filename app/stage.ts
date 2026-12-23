@@ -104,7 +104,7 @@ export function drawRide(track: Track, scene: CockpitScene, view: RideView = 'to
   }
   drawScene(track, { camera: 'follow', follow: me.car, traffic, tick });
   if (ghost) paintCar(ghost.car, { color: ghost.color, body: ghost.body, alpha: ghost.alpha, label: ghost.label });
-  paintCar(me.car, { color: me.color, body: me.body, sensors: true, number: 1 });
+  paintCar(me.car, { color: me.color, body: me.body, sensors: true, number: 1, marks: true });
 }
 
 /**

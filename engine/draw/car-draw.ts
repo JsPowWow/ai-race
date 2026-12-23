@@ -4,6 +4,8 @@ import { CAR, wheelAngle, rays, type Car, type BodyKind } from '../world/car.ts'
 import { VEHICLES, type TrafficSpot } from '../world/traffic.ts';
 import { bodyOf, trafficBody, axleOf, isGlass, type Body } from './bodies.ts';
 import { beamOf, lightsOn } from './headlights.ts';
+import { marksOf, paintTreads, paintSparks, type ToCanvas } from './marks.ts';
+import { sceneryMoves } from './scenery-draw.ts';
 import { clearOf } from '../core/paint.ts';
 import type { Point } from '../world/track.ts';
 import { RISE, lift, local, prism, cap } from '../core/tilt.ts';
@@ -11,7 +13,7 @@ import { getPalette, UI_FONT, type Camera, type Palette } from './render.ts';
 
 type Ctx = CanvasRenderingContext2D;
 /** Что нужно, чтобы нарисовать машину: где она и (если есть) что делает. Подходит и Car, и запись заезда */
-export type CarView = Pick<Car, 'x' | 'y' | 'angle'> & Partial<Pick<Car, 'status' | 'done' | 'controls' | 'steer' | 'speed' | 'rayT' | 'sensors' | 'roll'>>;
+export type CarView = Pick<Car, 'x' | 'y' | 'angle'> & Partial<Pick<Car, 'status' | 'done' | 'controls' | 'steer' | 'speed' | 'rayT' | 'sensors' | 'roll' | 'ticks'>>;
 /** Машина в стае финала: только место, цвет и прозрачность */
 export type PackCar = { x: number; y: number; angle: number; color: string; alpha?: number };
 
@@ -25,6 +27,8 @@ function polyPath(ctx: Ctx, pts: Point[]): void {
 export type CarLook = {
   color?: string | null; body?: BodyKind | null; alpha?: number; sensors?: boolean; label?: string | null; highlight?: boolean;
   cam?: Camera | null; number?: number | string | null; ghost?: boolean;
+  /** Тянуть за машиной следы шин в заносе и сыпать искрами при аварии — для машины, за которой следим */
+  marks?: boolean;
 };
 
 const L = CAR.length, W = CAR.width;
@@ -319,9 +323,11 @@ function beam(ctx: Ctx, car: CarView, c: Cut, color: string): void {
  * Слот-кар под наклоном: литой корпус с бликом сверху слева, круглые колёса, кабина со стеклом, белый круг под номер.
  * Кузов — из выкройки (bodies.ts). Разбитая — серая. Колёса повёрнуты рулём, при тормозе горят стоп-сигналы — видно, что делает водитель
  */
-export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = null, alpha = 1, sensors = false, label = null, highlight = false, number = null, ghost = false }: CarLook = {}): void {
+export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = null, alpha = 1, sensors = false, label = null, highlight = false, number = null, ghost = false, marks = false }: CarLook = {}): void {
   const p = getPalette(), c = cutOf(bodyOf(kind));
   if (ghost) return drawGhost(ctx, car, c, color ?? p.you, alpha, p);
+  const trail = marks ? marksOf(car) : null;
+  if (trail) paintTreads(ctx, trail, onTable, p.skid);
   if (sensors && !car.done) drawSensors(ctx, car);
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -362,8 +368,12 @@ export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = nul
     ctx.fillText(String(number), at.x, at.y + 1);
   }
   ctx.restore();
+  if (trail && sceneryMoves()) paintSparks(ctx, trail, onTable, p.spark);
   if (label) drawLabel(ctx, label, lift(car.x, car.y, c.roof + 14), p);
 }
+
+/** Сверху стол и холст в одних единицах — камера уже в ctx; высоту даёт наклон */
+const onTable: ToCanvas = (x, y, z) => ({ ...lift(x, y, z), k: 1 });
 
 /** Подпись над машиной — в пикселях экрана: наклон пола не должен сплющивать буквы */
 function drawLabel(ctx: Ctx, label: string, at: Point, p: Palette): void {

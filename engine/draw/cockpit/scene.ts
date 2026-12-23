@@ -18,6 +18,7 @@ import { rays, CAR, type BodyKind } from '../../world/car.ts';
 import { VEHICLES, type TrafficSpot } from '../../world/traffic.ts';
 import { trafficBody, isGlass } from '../bodies.ts';
 import { beamOf, lightsOn, BEAM } from '../headlights.ts';
+import { marksOf, paintTreads, paintSparks, type ToCanvas } from '../marks.ts';
 
 type Ctx = CanvasRenderingContext2D;
 type P3 = Point & { z: number };
@@ -319,6 +320,10 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   fillFlats(ctx, v, g.checker.filter((c) => c.dark), p.checkDark, 0.3);
   // туман у горизонта: дальняя дорога растворяется в столе
   if (air) ctx.drawImage(air.fog, 0, 0, 1, air.fog.height, 0, v.horizon - 1, W, air.fog.height);
+  // следы шин своей машины в заносе — на асфальте, под всем высоким
+  const toView: ToCanvas = (x, y, z) => { const q = project(v, x, y, z); return q && { x: q.x, y: q.y, k: v.focal / q.f }; };
+  const trail = marksOf(scene.me.car);
+  paintTreads(ctx, trail, toView, p.skid);
   // ночью у машин горят фары: пятна света на асфальте — до всего высокого, чтобы лечь под машины
   if (lightsOn(p.headlight)) {
     ctx.save();
@@ -362,6 +367,7 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   ctx.globalAlpha = 1;
   beams(ctx, v, scene.me.car, p, dpr);
   carShape(ctx, v, scene.me, p, dpr);
+  if (sceneryMoves()) paintSparks(ctx, trail, toView, p.spark);
   vignette(ctx, W, H, p.vignette);
 }
 
