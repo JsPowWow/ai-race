@@ -1,4 +1,4 @@
-// «Учится само», табло-флапы у трассы: не весь рой (сто одинаковых машин), а лучший роя в этом поколении,
+// «Учится само», табло-флапы у трассы: не весь рой (сто машин), а лучшие роя в этом поколении,
 // твой мозг (он едет рядом, в отбор не идёт) и соперники. Новое поколение — табло перещёлкивается заново.
 import { mount, signal } from '@reely/dommy';
 import { carReport, type Car } from '../../engine/world/car.ts';
@@ -23,6 +23,8 @@ const COLUMNS: readonly FlapColumn<Key>[] = [
 ];
 /** Три раза в секунду: флапы успевают долистаться */
 const EVERY_FRAMES = 20;
+/** Сколько машин роя на табло: видно, что их много и они борются, а твой мозг не теряется внизу */
+const TOP = 8;
 
 const rows = signal<readonly FlapRow<Key>[]>([]);
 const title = signal('Рой');
@@ -37,11 +39,11 @@ function resultOf(car: Car, track: Track): string {
   return `${Math.floor(carReport(car, track).progressPct)}%`;
 }
 
-/** Сначала доехавшие (кто быстрее), потом — кто дальше уехал */
+/** Как на живом табло: доехавшие (кто быстрее), потом кто ещё едет, потом сошедшие — внутри кто дальше уехал */
+const stage = (car: Car) => (car.status === 'finished' ? 0 : car.status === 'driving' ? 1 : 2);
 const ahead = (a: Car, b: Car) => {
-  const fa = a.status === 'finished', fb = b.status === 'finished';
-  if (fa !== fb) return fa ? -1 : 1;
-  return fa ? (a.finishTick ?? 0) - (b.finishTick ?? 0) : b.bestS - a.bestS;
+  if (stage(a) !== stage(b)) return stage(a) - stage(b);
+  return stage(a) === 0 ? (a.finishTick ?? 0) - (b.finishTick ?? 0) : b.bestS - a.bestS;
 };
 
 /** Перещёлкнуть табло: кто едет — по местам */
@@ -60,9 +62,12 @@ function show(heading: string, track: Track, shown: Shown[]): void {
 }
 
 let frames = 0;
+let shownGen = -1;
 /** Зовёт кадр вкладки: lead — лидер роя сейчас */
 export function updateTrainFlaps(evo: Evolution | null, lead: Car | null, generation: number): void {
-  if (frames++ % EVERY_FRAMES) return;
+  // новое поколение — сразу, чтобы номер на табло не отставал от счётчика над трассой
+  if (frames++ % EVERY_FRAMES && generation === shownGen) return;
+  shownGen = generation;
   if (!evo) {
     // до старта табло не пустое: кто выйдет на трассу — рой и твой мозг рядом
     const me = state.profile, n = train().population; // на табло 12 букв на имя: «Рой × 100»
@@ -75,7 +80,10 @@ export function updateTrainFlaps(evo: Evolution | null, lead: Car | null, genera
   }
   const me = state.profile;
   const shown: Shown[] = [];
-  if (lead) shown.push({ id: 'lead', car: lead, name: 'Лучший роя', color: me.color });
+  if (lead) shown.push({ id: 'lead', car: lead, name: 'Лидер роя', color: me.color });
+  // номер — место машины в поколении: строка не меняет имя, пока табло перещёлкивается
+  const best = evo.cars.map((car, i) => ({ car, i })).filter(({ car }) => car !== lead).sort((a, b) => ahead(a.car, b.car)).slice(0, TOP - 1);
+  for (const { car, i } of best) shown.push({ id: `car-${i}`, car, name: `Машина №${i + 1}`, color: me.color });
   evo.rivalCars.forEach((car, i) => {
     const rival = evo.rivals[i];
     if (rival && isYours(rival)) {

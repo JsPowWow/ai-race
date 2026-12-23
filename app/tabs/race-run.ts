@@ -81,8 +81,6 @@ export function start(): void {
   if (!race.cars.length) return showBanner('Добавь участников');
   startCountdown();
   started.value = true;
-  // шаг урока «Старт» — когда в гонке есть твоя машина (свой мозг или гибрид), а не одни боты
-  if (entrants.peek().some((e) => e.source === 'mine' || e.source === 'cross')) emit('did', 'race:start');
 }
 
 /** Кадр гонки: отсчёт, потом speed тиков */
@@ -123,6 +121,9 @@ function finish(): void {
   awards.value = [...(you ? [{ ...you, you: true }] : []), ...nominations(race.cars, race.track)];
   const [winner] = standings(race.cars);
   showBanner(winner?.car.status === 'finished' ? `Победил ${winner.entrant.name}!` : 'Никто не доехал', 3000);
+  // шаг урока «Гонка» засчитан, когда доехала гонка с твоей машиной (свой мозг или гибрид), а не одни боты:
+  // следующий шаг — «разбери, почему победил», а разбирать до финиша нечего
+  if (entrants.peek().some((e) => e.source === 'mine' || e.source === 'cross')) emit('did', 'race:start');
   streak = winStreak(streak, state.race.seed || DEFAULT_SEED, beatBots(race.cars));
   reportStreak();
 }

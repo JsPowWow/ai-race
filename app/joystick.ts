@@ -55,6 +55,12 @@ let tilt = { dx: 0, dy: 0, r: 1 }; // где ручка: машина повор
 const marks = base.querySelector('svg');
 const hints = [...zone.querySelectorAll('.stick-hint')];
 const HINTS = { axes: ['← руль →', '↑ газ · ↓ тормоз'], aim: ['Веди пальцем', 'туда, куда ехать'], start: ['Старт: тяни', 'к красной стрелке'] };
+/** То же для экранного диктора: в виде сверху «вверх» — не газ, а просто вверх по экрану */
+const LABELS = {
+  axes: 'Джойстик: вверх газ, вниз тормоз, вбок руль',
+  aim: 'Джойстик: веди пальцем туда, куда ехать; назад — тормоз',
+  start: 'Джойстик: на старте тяни туда, куда смотрит машина',
+};
 let shown: keyof typeof HINTS | null = null;
 
 /**
@@ -67,7 +73,10 @@ export function aimStick(ahead: number | null, waiting = false): void {
   heading = ahead;
   if (marks) marks.style.rotate = ahead === null ? '' : `${(ahead + Math.PI / 2).toFixed(3)}rad`;
   const want = ahead === null ? 'axes' : waiting ? 'start' : 'aim';
-  if (want !== shown) hints.forEach((h, i) => (h.textContent = HINTS[want][i]));
+  if (want !== shown) {
+    hints.forEach((h, i) => (h.textContent = HINTS[want][i]));
+    zone.setAttribute('aria-label', LABELS[want]);
+  }
   shown = want;
   if (steering) pressKeys(stickKeys(tilt.dx, tilt.dy, tilt.r));
 }

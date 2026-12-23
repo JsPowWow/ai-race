@@ -127,7 +127,9 @@
   .intro-copy { display: contents; }
   .intro-title { order: 0; }
   .intro-demo { order: 1; }
-  .intro-lead, .intro-promise, .intro-actions { order: 2; }
+  /* «Поехали» — сразу под машиной: на телефоне кнопка видна без прокрутки, рассказ — ниже */
+  .intro-actions { order: 2; }
+  .intro-lead, .intro-promise { order: 3; }
 }
 @media (max-width: 560px) {
   .intro { padding-block: 20px 36px; gap: 16px; }
