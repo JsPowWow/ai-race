@@ -2,7 +2,7 @@
 // Память — у рисунка (WeakMap по машине), а время — в тиках машины: пауза следы не стирает, новый заезд — стирает.
 // Рисуют оба вида: сверху (car-draw.ts) и из машины (cockpit/scene.ts) — здесь только где что лежит.
 import type { Point } from '../world/track.ts';
-import { CAR } from '../world/car.ts';
+import { CAR, skidOf } from '../world/car.ts';
 import { local } from '../core/tilt.ts';
 import { mulberry32 } from '../core/utils.ts';
 
@@ -31,11 +31,8 @@ function rearWheels(car: MarkCar): { l: Point; r: Point } {
   return { l: local(car, back, -side), r: local(car, back, side) };
 }
 
-/** Визжат ли шины: руль почти до упора на скорости или резкий тормоз на ходу */
-const squeals = (car: MarkCar): boolean => {
-  const fast = car.speed ?? 0;
-  return (Math.abs(car.steer ?? 0) > 0.6 && fast > 2.6) || ((car.controls?.brake ?? 0) > 0.5 && fast > 2.2);
-};
+/** Визжат ли шины: руль почти до упора на скорости или резкий тормоз на ходу (тот же предел слышно в звуке) */
+const squeals = (car: MarkCar): boolean => skidOf(car) > 0;
 
 /** Искры от удара: летят вперёд и в стороны, разлёт одинаковый у одного и того же удара */
 function burst(car: MarkCar): Spark[] {

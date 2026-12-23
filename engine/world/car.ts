@@ -65,6 +65,18 @@ export function wheelAngle(steer: number, speed: number): number {
   return steer * (WHEEL_SLOW + (WHEEL_FAST - WHEEL_SLOW) * fast);
 }
 
+/**
+ * Насколько шины на пределе, 0…1: руль почти до упора на скорости или резкий тормоз на ходу.
+ * Больше нуля — шины визжат: тянется след (draw/marks.ts) и слышен визг (sound/motor.ts).
+ * Только для картинки и звука: на заезд не влияет.
+ */
+export function skidOf(car: { speed?: number; steer?: number; controls?: { brake: number } }): number {
+  const fast = car.speed ?? 0, steer = Math.abs(car.steer ?? 0), brake = car.controls?.brake ?? 0;
+  const turn = clamp((steer - 0.6) / 0.3, 0, 1) * clamp((fast - 2.6) / 1.5, 0, 1);
+  const stop = clamp((brake - 0.5) / 0.4, 0, 1) * clamp((fast - 2.2) / 1.5, 0, 1);
+  return Math.max(turn, stop);
+}
+
 export const DEFAULT_SENSORS: Sensors = { count: 5, spread: 90, length: 160 };
 
 export const BACK_SPREAD = 30; // сенсоры назад по умолчанию — узким веером прямо за машиной: там догоняющие

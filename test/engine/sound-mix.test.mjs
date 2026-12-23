@@ -1,8 +1,8 @@
 // Звук мотора: какой тон у мотора и как слышно чужую машину.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toneOf, heard, HEAR } from '../../engine/sound/motor.ts';
-import { CAR } from '../../engine/world/car.ts';
+import { toneOf, heard, roadOf, HEAR } from '../../engine/sound/motor.ts';
+import { CAR, skidOf } from '../../engine/world/car.ts';
 
 test('мотор: быстрее — выше, газ — громче и ярче, на месте — тихий холостой ход', () => {
   const idle = toneOf(0, 0), cruise = toneOf(CAR.maxSpeed, 0), push = toneOf(CAR.maxSpeed, 1);
@@ -28,4 +28,16 @@ test('на «Горках» мотор слышно: в горку на газу
   assert.ok(air.freq > flat.freq + 20, 'колёса в воздухе — обороты подскочили');
   assert.deepEqual(toneOf(CAR.maxSpeed, 1, -0.3), toneOf(CAR.maxSpeed, 1), 'с горки мотор не надрывается');
   assert.ok(climb.gain <= 1);
+});
+
+test('колёса: стоишь — тишина, на скорости шуршат, в заносе визжат; визг там же, где след шин', () => {
+  assert.equal(roadOf(0, 0).hiss, 0, 'на месте дорогу не слышно');
+  assert.ok(roadOf(CAR.maxSpeed, 0).hiss > roadOf(CAR.maxSpeed / 2, 0).hiss, 'быстрее — громче шорох');
+  assert.equal(roadOf(CAR.maxSpeed, 0).screech, 0, 'прямо — не визжат');
+  const drift = skidOf({ speed: CAR.maxSpeed, steer: 1 });
+  assert.ok(drift > 0.9, 'руль до упора на полной — шины на пределе');
+  assert.ok(roadOf(CAR.maxSpeed, drift).screech > 0.9 && roadOf(CAR.maxSpeed, drift).pitch > roadOf(CAR.maxSpeed, 0.2).pitch);
+  assert.equal(skidOf({ speed: 2, steer: 1 }), 0, 'медленно — шины держат');
+  assert.equal(skidOf({ speed: CAR.maxSpeed, steer: 0.5 }), 0, 'плавный поворот — держат');
+  assert.ok(skidOf({ speed: 4, steer: 0, controls: { brake: 1 } }) > 0, 'резкий тормоз на ходу — визг');
 });

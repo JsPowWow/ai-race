@@ -24,6 +24,18 @@ export function toneOf(speed: number, gas: number, hill = 0, air = 0): Tone {
   };
 }
 
+/** Шорох дороги и визг шин: громкость шороха (растёт со скоростью), его «яркость» (Гц), громкость и высота визга (Гц) */
+export type Road = { hiss: number; hissCutoff: number; screech: number; pitch: number };
+
+/**
+ * Что слышно от колёс при скорости speed и пределе шин skid (0…1, Car → skidOf):
+ * на скорости шины шуршат и свистит ветер, в заносе — визжат, и чем сильнее занос, тем выше визг
+ */
+export function roadOf(speed: number, skid: number): Road {
+  const fast = Math.min(1, Math.abs(speed) / CAR.maxSpeed);
+  return { hiss: 0.5 * fast * fast, hissCutoff: 300 + 1700 * fast, screech: Math.sqrt(Math.max(0, Math.min(1, skid))), pitch: 950 + 350 * skid };
+}
+
 /** Как далеко слышно чужую машину и как быстро она стихает, px */
 export const HEAR = { range: 480, half: 90 };
 

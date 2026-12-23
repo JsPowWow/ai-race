@@ -5,7 +5,7 @@
 import { mount, signal, effect } from '@reely/dommy';
 import { size } from '@reely/dommy-kit';
 import type { Track } from '../../engine/world/track.ts';
-import { Car, carReport } from '../../engine/world/car.ts';
+import { Car, carReport, skidOf } from '../../engine/world/car.ts';
 import type { CarStatus } from '../../engine/world/car.ts';
 import { sampleOf, worthLearning } from '../../engine/learn/imitation.ts';
 import type { Sample } from '../../engine/learn/imitation.ts';
@@ -17,7 +17,7 @@ import { runs, addRun, type RunStatus } from '../runs.ts';
 import { steerWith, applyKeys } from '../manual-drive.ts';
 import { drawRide, trafficOn, setHud, lapText, showBanner } from '../stage.ts';
 import { field } from '../ui.ts';
-import { num, secs, pct, plural } from '../format.ts';
+import { secs, pct, plural } from '../format.ts';
 import { element } from '../dom.ts';
 import { onLook } from '../look.ts';
 import { BrainLibrary } from '../components/brain-library.tsx';
@@ -34,6 +34,7 @@ import { ViewSwitch, cockpitOn } from '../components/view-switch.tsx';
 import { hearFrame } from '../engine-sound.ts';
 import { aimStick } from '../joystick.ts';
 import { TILT } from '../../engine/core/tilt.ts';
+import { KMH_PER_SPEED } from '../../engine/draw/cockpit/dash.ts';
 
 /** После финиша или аварии машина постоит столько (мс) — видно, чем кончилось, — и поедет заново */
 const RESTART_DELAY = 1100;
@@ -156,12 +157,12 @@ function drive(): void {
   // стик: из машины «вперёд» — всегда вверх по экрану; сверху — куда машина смотрит на экране (пол сжат по высоте)
   aimStick(cockpitOn() ? null : Math.atan2(Math.sin(car.angle) * TILT, Math.cos(car.angle)), waiting);
   hearFrame(soundOn() ? {
-    me: { x: car.x, y: car.y, angle: car.angle, speed: car.speed, gas: Math.min(1, car.controls.gas), done: car.done, hill: car.hill, air: car.air },
+    me: { x: car.x, y: car.y, angle: car.angle, speed: car.speed, gas: Math.min(1, car.controls.gas), done: car.done, hill: car.hill, air: car.air, skid: skidOf(car), crashed: car.status === 'crashed' },
     others: [...(traffic ?? []), ...(ghost ? [{ x: ghost.car.x, y: ghost.car.y, speed: ghost.car.speed, loud: 0.6 }] : [])],
   } : null);
   setHud([
     me ? (recording ? `<b class="rec">запись</b> ${recording.length}` : 'рулишь <b class="word">ты</b>') : 'рулит <b class="word">мозг</b>',
-    field('скорость', num(car.speed)),
+    !cockpitOn() && field('скорость', `${Math.round(Math.max(0, car.speed) * KMH_PER_SPEED)} км/ч`), // из машины — спидометр
     lapText(track, car.bestS),
     field('пройдено', pct(carReport(car, track).progressPct)),
     field('время', secs(car.ticks)),

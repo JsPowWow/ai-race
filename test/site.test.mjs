@@ -151,7 +151,7 @@ test('«Я учу»: руль до упора на скорости — газ �
   await page.goto(`${base}#teach`);
   await page.waitForFunction(() => document.body.dataset.tab === 'teach');
   await page.keyboard.down('ArrowUp');
-  await page.waitForFunction(() => /скорость [4-9]/.test(document.querySelector('#hud').textContent), null, { timeout: 3000 });
+  await page.waitForFunction(() => /скорость ([89]\d|1\d\d) км\/ч/.test(document.querySelector('#hud').textContent), null, { timeout: 3000 });
   await page.keyboard.down('ArrowLeft');
   await page.waitForFunction(() => /газ отпущен/.test(document.querySelector('#hud').textContent), null, { timeout: 2000 });
   await page.keyboard.up('ArrowLeft');
