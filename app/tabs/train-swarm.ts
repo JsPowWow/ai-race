@@ -73,9 +73,12 @@ export const results = fromEvents(['generation', ...BRAIN_EVENTS], () => ({
 
 // ── трасса и рецепт ──
 
-/** «Микс»: три поколения из пяти — учебные трассы по очереди, два — новые, по seed */
+/**
+ * «Микс»: три поколения из пяти — учебные трассы по очереди, два — новые, по seed.
+ * Новая зовётся номером поколения, как на графике (gen здесь с нуля, поколения у игрока — с единицы)
+ */
 const mixTrack = (gen: number): Track =>
-  gen % 5 < 3 ? getTrainingTrack(TRAINING_TRACKS[gen % 5].id) : seedTrack(`микс-${gen}`);
+  gen % 5 < 3 ? getTrainingTrack(TRAINING_TRACKS[gen % 5].id) : { ...seedTrack(`микс-${gen}`), name: `Новая трасса ${gen + 1}` };
 
 /** Трасса поколения gen: у каждого поколения судьи бросают монетку по-своему (знаки на развилках) */
 export function trackForGeneration(gen: number, { trackId, seed, traffic }: TrainSettings = train()): Track {
@@ -167,7 +170,8 @@ const codeEdits: Record<string, number> = {};
 on('code', (id: string) => (codeEdits[id] = (codeEdits[id] ?? 0) + 1));
 function setupOf(trackName: string, population: number): SwarmSetup {
   const t = train();
-  return { track: trackName, traffic: t.traffic, parts: t.parts, own: t.ownFitness, mutation: t.mutation, rate: t.rate, population, parents: t.parents, think: thinkVariant(state.config.think)?.title ?? state.config.think, code: { ...codeEdits } };
+  // «Микс» меняет трассу каждое поколение — это не правка рецепта, засечка на графике не нужна
+  return { track: t.trackId === 'mix' ? 'Микс' : trackName, traffic: t.traffic, parts: t.parts, own: t.ownFitness, mutation: t.mutation, rate: t.rate, population, parents: t.parents, think: thinkVariant(state.config.think)?.title ?? state.config.think, code: { ...codeEdits } };
 }
 
 /** На трассе есть развилка со знаком */

@@ -32,7 +32,7 @@ import { Tries, TakeShortcut } from '../components/tries.tsx';
 import { makeGhost, stepGhost, ghostGap, type Ghost } from './teach-ghost.ts';
 import { controlNames } from '../variants.ts';
 import { SoundSwitch, soundOn } from './teach-view.tsx';
-import { ViewSwitch, cockpitOn } from '../components/view-switch.tsx';
+import { ViewSwitch, cockpitOn, cockpitTip } from '../components/view-switch.tsx';
 import { hearFrame } from '../engine-sound.ts';
 import { aimStick } from '../joystick.ts';
 import { TILT } from '../../engine/core/tilt.ts';
@@ -256,7 +256,8 @@ function finishRun({ interrupted = false } = {}): void {
   // после аварии последнюю секунду не учим (keptFromRun) — поэтому примеров меньше, чем было «запись N» на табло
   const cut = car.status === 'crashed' ? ' — секунду перед аварией мозг не увидит' : '';
   const note = !saved ? '' : typeof saved === 'string' ? saved : `Заезд записан: ${examples(saved.packed.length)}${cut}`;
-  showBanner(note, (finished ? FINISH_DELAY : RESTART_DELAY) + 400, head, finished ? 'finish' : '');
+  const tip = car.status === 'crashed' && mode.peek() === 'me' ? cockpitTip() : '';
+  showBanner(tip ? `${note} ${tip}`.trim() : note, (finished ? FINISH_DELAY : RESTART_DELAY) + (tip ? 3000 : 400), head, finished ? 'finish' : '');
 }
 
 // ── реакция на перемены ──

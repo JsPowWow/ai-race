@@ -17,9 +17,21 @@ const TABS = new Set(['teach', 'race']);
 export const cockpitOn = (): boolean => cockpit.peek();
 
 const warned = signal(false); // подсказку про укачивание показываем один раз
+const tipped = stored('cockpitTip', false, isBoolean);
+
+/**
+ * Подсказка после аварии, когда рулишь сам, глядя сверху: из машины дорогу впереди видно, как в гонках.
+ * Один раз навсегда — и не тем, кто уже пробовал вид из машины. Пустая строка — подсказывать нечего
+ */
+export function cockpitTip(): string {
+  if (cockpit.peek() || tipped.peek()) return '';
+  tipped.value = true;
+  return 'Сверху поворот не разглядеть? Нажми V — поедешь «из машины».';
+}
 
 export function toggleCockpit(): void {
   cockpit.update((on) => !on);
+  tipped.value = true; // уже знает про вид из машины
   if (cockpit.peek() && calm.value && !warned.peek()) {
     warned.value = true;
     showBanner('Если укачивает — нажми «Вид из машины» ещё раз или V: вернётся вид сверху', 3600);

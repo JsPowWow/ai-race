@@ -19,7 +19,7 @@ const trafficTitle = (id: TrafficLevel) => (TRAFFIC_LEVELS.find((t) => t.id === 
 export function setupChanges(before: SwarmSetup | null, now: SwarmSetup): string[] {
   if (!before) return [];
   const out: string[] = [];
-  if (before.track !== now.track) out.push(`трасса «${now.track}»`);
+  if (before.track !== now.track) out.push(`трасса: ${now.track}`);
   if (before.traffic !== now.traffic) out.push(`машины: ${trafficTitle(now.traffic)}`);
   for (const id of now.parts) if (!before.parts.includes(id)) out.push(`+ ${partTitle(id)}`);
   for (const id of before.parts) if (!now.parts.includes(id)) out.push(`− ${partTitle(id)}`);

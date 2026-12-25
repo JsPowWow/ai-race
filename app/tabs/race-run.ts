@@ -8,7 +8,7 @@ import { lapOf, type Track } from '../../engine/world/track.ts';
 import { state, emit, on } from '../state.ts';
 import { reportGoal } from '../goals.ts';
 import { seedTrack } from '../tracks.ts';
-import { num } from '../format.ts';
+import { num, secs } from '../format.ts';
 import { startCountdown, stopCountdown, updateCountdown } from '../countdown.ts';
 import { trafficOn, showBanner } from '../stage.ts';
 import { entrants } from './race-entrants.tsx';
@@ -18,6 +18,7 @@ import type { Racer, Award } from './race-results.ts';
 import type { FlapRow } from '../components/flap-board.tsx';
 import { flipRows } from '../components/flip-rows.ts';
 import { steerWith, applyKeys } from '../manual-drive.ts';
+import { cockpitTip } from '../components/view-switch.tsx';
 
 export const DEFAULT_SEED = 'урок-1';
 /** Как часто обновлять таблицу во время заезда: раз в столько кадров (чаще глаз не успевает) */
@@ -130,9 +131,12 @@ function advance(): void {
 
 /** Ты доехал или разбился, а гонка идёт дальше: сказать сразу, а не когда доедут все */
 function driverDone(me: Racer<Entrant>): void {
-  if (me.car.status !== 'finished') return showBanner('Авария! R или «Заново» — новый старт', 2600);
+  if (me.car.status !== 'finished') {
+    const tip = cockpitTip();
+    return showBanner(`R или «Заново» — новый старт.${tip ? ` ${tip}` : ''}`, tip ? 4200 : 2600, 'Авария!');
+  }
   const place = standings(race.cars).indexOf(me) + 1;
-  showBanner(place === 1 ? 'Ты первый!' : `Финиш: ${place}-й`, 2600);
+  showBanner(secs(me.car.finishTick ?? me.car.ticks), 2600, place === 1 ? 'Ты первый!' : `Финиш: ${place}-й`, 'finish');
 }
 
 function finish(): void {
