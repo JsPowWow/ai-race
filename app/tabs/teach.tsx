@@ -3,9 +3,10 @@
 // блок «Мозг» с «Историей» и «Мозг под микроскопом» (network-editor). Трасса — холст: машину двигает
 // и рисует кадровый цикл (frame), он же учит мозг по эпохе за кадр.
 import { mount, signal, effect } from '@reely/dommy';
-import { size } from '@reely/dommy-kit';
+import { isPlainObject } from '@reely/basics';
+import { size, listen } from '@reely/dommy-kit';
 import type { Track } from '../../engine/world/track.ts';
-import { Car, carReport, skidOf, kmh } from '../../engine/world/car.ts';
+import { Car, CAR, carReport, skidOf, kmh } from '../../engine/world/car.ts';
 import type { CarStatus } from '../../engine/world/car.ts';
 import { sampleOf, worthLearning } from '../../engine/learn/imitation.ts';
 import type { Sample } from '../../engine/learn/imitation.ts';
@@ -16,7 +17,8 @@ import { live } from '../student-code.ts';
 import { runs, addRun, type RunStatus } from '../runs.ts';
 import { steerWith, applyKeys } from '../manual-drive.ts';
 import { drawRide, trafficOn, setHud, lapText, showBanner } from '../stage.ts';
-import { field } from '../ui.ts';
+import { field, isTyping } from '../ui.ts';
+import { stored } from '../storage.ts';
 import { secs, pct, plural } from '../format.ts';
 import { element } from '../dom.ts';
 import { onLook } from '../look.ts';
@@ -57,8 +59,12 @@ let easeFrom = 0;
 const EASE_HINTS = 3;
 /** Круги заезда: сколько проехано и на каком тике начат нынешний — на черте табло скажет время круга */
 let laps = { done: 0, from: 0 };
-/** Лучший круг на каждой трассе, тиков — пока открыта страница */
-const bestLap = new Map<string, number>();
+/** Машины не наложены друг на друга: дальше длины кузова */
+const apart = (a: Car, b: Car) => Math.hypot(a.x - b.x, a.y - b.y) > CAR.length;
+
+/** Твой лучший круг на каждой трассе, в тиках — помним в браузере: рекорд есть ради чего бить и завтра */
+const bestLaps = stored<Record<string, number>>('bestLaps', {},
+  (v): v is Record<string, number> => isPlainObject(v) && Object.values(v).every((x) => Number.isFinite(x)));
 
 const microscope = createMicroscope({
   trace: () => (mode.peek() === 'brain' ? trace : null),
@@ -81,6 +87,12 @@ mount(element('#teachView'), () => {
       <SoundSwitch /><ViewSwitch id="dView" />
     </>
   );
+});
+// R — заново, как в гоночных играх: врезался — сразу на старт, не ища кнопку мышью
+listen(window, 'keydown', (e) => {
+  if (e.code !== 'KeyR' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || state.tab !== 'teach' || isTyping(e.target)) return;
+  e.preventDefault();
+  resetCar();
 });
 mount(element('#teachToolbar'), () => <DriveBar mode={() => mode.value} onMode={setMode} onRestart={resetCar} />);
 mount(element('#teachTries'), () => (
@@ -151,7 +163,8 @@ function drive(): void {
   const color = me ? state.profile.color : cssColor('--brain'); // едет мозг — машина синяя, цвета мозга
   drawRide(track, {
     me: { car, color, body: state.profile.body }, traffic, tick: car.ticks,
-    ghost: ghost && { car: ghost.car, color: ghost.color(), alpha: 0.4, label: ghost.label },
+    // подпись — только когда призрак отъехал: на старте он стоит ровно на твоей машине, и «мозг» висел бы над тобой
+    ghost: ghost && { car: ghost.car, color: ghost.color(), alpha: 0.4, label: apart(ghost.car, car) ? ghost.label : undefined },
   }, cockpitOn() ? 'cockpit' : 'top');
   // стик: из машины «вперёд» — всегда вверх по экрану; сверху — куда машина смотрит на экране (пол сжат по высоте)
   aimStick(cockpitOn() ? null : Math.atan2(Math.sin(car.angle) * TILT, Math.cos(car.angle)), waiting);
@@ -161,7 +174,7 @@ function drive(): void {
   } : null);
   setHud([
     me ? (recording ? `<b class="rec">запись</b> ${recording.length}` : 'рулишь <b class="word">ты</b>') : 'рулит <b class="word">мозг</b>',
-    !cockpitOn() && field('скорость', `${kmh(car.speed)} км/ч`), // из машины — спидометр
+    !cockpitOn() && field('скорость', `${kmh(car.done ? 0 : car.speed)} км/ч`), // из машины — спидометр; встал — 0, а не скорость удара
     lapText(track, car.bestS),
     field('пройдено', pct(carReport(car, track).progressPct)),
     field('время', secs(car.ticks)),
@@ -176,10 +189,12 @@ function lapSplit(): void {
   if (done <= laps.done) return;
   const time = car.ticks - laps.from;
   laps = { done, from: car.ticks };
+  // рекорд — только за твои круги: мозг едет сам, его круг тебе не в зачёт. Последний круг тоже считается
+  const mine = mode.peek() === 'me';
+  const best = mine ? bestLaps.peek()[track.id] : undefined;
+  const record = mine && (best === undefined || time < best);
+  if (record) bestLaps.update((all) => ({ ...all, [track.id]: time }));
   if (car.done || done >= track.laps) return; // последний круг — это финиш, у него свой праздник
-  const best = bestLap.get(track.id);
-  const record = best === undefined || time < best;
-  if (record) bestLap.set(track.id, time);
   const delta = best === undefined || record ? '' : ` · лучший ${secs(best)}`;
   showBanner(`${secs(time)}${record && best !== undefined ? ' — лучший круг!' : delta}`, 2200, `Круг ${done}`);
 }

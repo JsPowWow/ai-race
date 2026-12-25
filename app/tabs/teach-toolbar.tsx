@@ -36,7 +36,7 @@ export function DriveBar({ mode, onMode, onRestart }: DriveBarProps): Node {
   return (
     <>
       <Seg<Mode> label="Кто рулит" items={SEATS} value={mode} pick={onMode} />
-      <button className="btn" id="dRestart" onClick={onRestart}>Заново</button>
+      <button className="btn" id="dRestart" title="Заново (R)" onClick={onRestart}>Заново</button>
       <label className="inline">Трасса {select('dTrack', 'trackId', TRACKS)}</label>
       <label className="inline">Машины {select('dTraffic', 'traffic', TRAFFIC_LEVELS)}</label>
     </>

@@ -27,8 +27,16 @@ type SelectProps = { id?: string; label?: string; items: readonly Choice[] | (()
  */
 export function Select({ id, label, items, value, pick }: SelectProps): Node {
   const list = isSomeFunction(items) ? items : () => items;
+  let byPointer = false;
   return (
-    <select id={id} aria={label ? { ariaLabel: label } : {}} onChange={(e) => pick(e.currentTarget.value)}>
+    // выбрал мышью или пальцем — отпускаем фокус: иначе стрелки и V дальше листают список, а не рулят машиной.
+    // С клавиатуры фокус остаётся — стрелками ходят по вариантам
+    <select id={id} aria={label ? { ariaLabel: label } : {}}
+      onPointerDown={() => (byPointer = true)} onKeyDown={() => (byPointer = false)}
+      onChange={(e) => {
+        pick(e.currentTarget.value);
+        if (byPointer) e.currentTarget.blur();
+      }}>
       <For each={list} by={(item) => item.id}>
         {(item) => <option value={() => item().id} selected={() => item().id === value()}>{() => item().title}</option>}
       </For>
