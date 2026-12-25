@@ -101,7 +101,15 @@ export function Results(): Node {
           </tbody>
         </table>
       </div>
-      <p className="verdict" id="examVerdict">{() => (results.value.length ? verdict(results.value) : '')}</p>
+      <Show when={() => (results.value.length ? verdict(results.value) : null)}>
+        {(v) => (
+          <div className="verdict-row">
+            <p className="verdict" id="examVerdict">{() => v().text}</p>
+            {/* data-open ловит app/main.ts: вкладки друг друга не импортируют */}
+            <button className="btn small" id="examNext" data-open={() => v().go.tab}>{() => v().go.label}</button>
+          </div>
+        )}
+      </Show>
     </section>
   );
 }

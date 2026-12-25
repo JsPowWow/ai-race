@@ -667,6 +667,9 @@ test('«Экзамен»: чемпион едет по всем трассам, 
   // цель урока 4: сколько незнакомых трасс мозг проехал
   assert.match(await page.textContent('#lesson .goal-meter'), /Незнакомых трасс \d из 3/);
   assert.notEqual((await page.textContent('#examVerdict')).trim(), '', 'есть вывод по экзамену');
+  // вывод ведёт дальше: кнопка открывает вкладку, где это чинят (или гонку, если доехал везде)
+  const next = await page.getAttribute('#examNext', 'data-open');
+  assert.ok(['train', 'profile', 'race'].includes(next), `кнопка «куда дальше» ведёт на вкладку (${next})`);
   await page.click('#examTable tbody tr:nth-child(3)');
   assert.equal(await page.getAttribute('#examTable tbody tr:nth-child(3)', 'class'), 'sel', 'выбранная строка подсвечена');
 

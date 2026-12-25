@@ -13,6 +13,9 @@
 .st-meh { color: var(--warn); font-weight: 600; }
 .verdict { font-size: 14px; padding: 10px 12px; background: color-mix(in srgb, var(--you) 14%, var(--surface-2)); border-radius: var(--r-m); }
 .verdict:empty { display: none; }
+/* вывод и кнопка «куда дальше» под ним: провал без дороги дальше — тупик */
+.verdict-row { display: grid; justify-items: start; gap: 8px; }
+.verdict-row .verdict { justify-self: stretch; margin: 0; }
 .gh-check { display: flex; align-items: center; gap: 10px; min-height: 22px; font-size: 13px; color: var(--muted); }
 .gh-check img { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); }
 .gh-check.good { color: var(--ink); }

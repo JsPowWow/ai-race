@@ -41,13 +41,27 @@ export function runExam(): ExamResult[] {
   });
 }
 
+/** Итог экзамена: что сказать и куда идти дальше (кнопка ведёт на вкладку — провал без дороги дальше это тупик) */
+export type Verdict = { text: string; go: { tab: 'train' | 'profile' | 'race'; label: string } };
+
 /** Что сказать игроку по итогам */
-export function verdict(results: readonly ExamResult[]): string {
+export function verdict(results: readonly ExamResult[]): Verdict {
   const known = results.filter((r) => r.known && r.status === 'finished').length;
   const unknown = results.filter((r) => !r.known && r.status === 'finished').length;
-  if (known + unknown === results.length) return 'Доехал везде. Можно на гонку. Теперь выжимай скорость через фитнес.';
-  if (known + unknown === 0) return 'Пока не доехал ни разу. Учи дальше или поменяй настройки.';
+  const failed = results.filter((r) => r.status !== 'finished');
+  const intoCars = failed.filter((r) => r.status === 'crashed' && r.into === 'car').length;
+  const toTrain = { tab: 'train', label: 'Учить рой' } as const;
+  if (!failed.length) return { text: 'Доехал везде. Можно на гонку. Теперь выжимай скорость через фитнес.', go: { tab: 'race', label: 'На гонку' } };
+  if (known + unknown === 0) {
+    return { text: 'Пока не доехал ни разу: среди машин мозг теряется. На «Учится само» выбери трассу «Микс» и машины «Попутные и встречные», поучи 50–100 поколений и нажми «Взять».', go: toTrain };
+  }
   const score = `Знакомые трассы: ${known} из ${KNOWN_COUNT}, незнакомые: ${unknown} из ${UNKNOWN_COUNT}.`;
-  if (unknown === 0) return `${score} Похоже на переобучение: мозг выучил трассу, а не умение ездить. Попробуй режим «Микс».`;
-  return `${score} На гонке будет незнакомая трасса.`;
+  if (unknown === 0) {
+    return { text: `${score} Похоже на переобучение: мозг выучил трассу, а не умение ездить. На «Учится само» выбери «Микс: разные трассы» — рой будет учиться на новых дорогах.`, go: toTrain };
+  }
+  // в основном врезается в машины — учить с машинами; в основном бордюр — глаза дальше
+  if (intoCars * 2 >= failed.length) {
+    return { text: `${score} Чаще всего — авария с машиной: поучи рой с «Попутные и встречные». На гонке будет незнакомая трасса.`, go: toTrain };
+  }
+  return { text: `${score} Чаще всего — бордюр: нажми на строку и посмотри, где он теряется. Дай ему глаза дальше — «Профиль» → «Сборка», сенсоры длиннее, — и поучи снова.`, go: { tab: 'profile', label: 'К сборке' } };
 }
