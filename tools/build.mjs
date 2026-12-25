@@ -102,8 +102,30 @@ const THEME_SCRIPT = `<script>try{const t=JSON.parse(localStorage.getItem('ai-ra
  */
 const version = (file) => createHash('sha256').update(readFileSync(new URL(file, ROOT))).digest('hex').slice(0, 10);
 
+/**
+ * Одна метка на app.js для всех, кто его грузит. Браузер различает модули по полному адресу: если index.html
+ * берёт app.js?v=…, а кусок финала — просто ../app.js, это два разных модуля, и всё приложение запустится
+ * второй раз (две карточки урока, два кадровых цикла). Поэтому куски получают тот же ?v=, а app.js
+ * зовёт кусок с меткой его содержимого — после выкладки браузер не возьмёт старый кусок из кэша.
+ * Метка app.js считается до этих правок: она и так однозначно задаёт сборку.
+ */
+function stampVersions(output) {
+  const appVersion = version(`${OUT}/app.js`);
+  const chunks = output.filter((f) => f.type === 'chunk' && f.fileName.startsWith('chunks/'));
+  for (const chunk of chunks) {
+    const file = new URL(`${OUT}/${chunk.fileName}`, ROOT);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/(["'`])\.\.\/app\.js\1/g, `$1../app.js?v=${appVersion}$1`));
+  }
+  const appFile = new URL(`${OUT}/app.js`, ROOT);
+  let code = readFileSync(appFile, 'utf8');
+  for (const chunk of chunks) code = code.replaceAll(`./${chunk.fileName}\``, `./${chunk.fileName}?v=${version(`${OUT}/${chunk.fileName}`)}\``);
+  writeFileSync(appFile, code);
+  return appVersion;
+}
+
 function writeIndex(output) {
   const app = output.find((f) => f.type === 'chunk' && f.fileName === 'app.js');
+  const appVersion = stampVersions(output);
   const fonts = output.filter((f) => f.type === 'asset' && PRELOAD_FONTS.some((name) => f.names.includes(`${name}.woff2`)));
   const preload = [
     ...fonts.map((f) => `<link rel="preload" href="${OUT}/${f.fileName}" as="font" type="font/woff2" crossorigin>`),
@@ -115,7 +137,7 @@ function writeIndex(output) {
     '<link rel="icon" href="app/icon.svg" type="image/svg+xml">',
     ...preload,
     `<link rel="stylesheet" href="${OUT}/app.css?v=${version(`${OUT}/app.css`)}">`,
-    `<script type="module" src="${OUT}/app.js?v=${version(`${OUT}/app.js`)}"></script>`,
+    `<script type="module" src="${OUT}/app.js?v=${appVersion}"></script>`,
   ]), r('app/markup.html')));
 }
 

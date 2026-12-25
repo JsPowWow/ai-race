@@ -800,6 +800,9 @@ test('финал: работы → расчёт → этап идёт, табл�
     name: `${name}.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(BOTS[i % BOTS.length])),
   })));
   await page.waitForFunction(() => document.querySelector('#fCount').textContent === '4');
+  // кусок финала грузится лениво и берёт app.js по тому же адресу, что и страница: иначе сайт запускается второй раз
+  const appLoads = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/app\.js(\?|$)/.test(e.name)).map((e) => e.name));
+  assert.equal(new Set(appLoads).size, 1, `app.js загружен по разным адресам — приложение запустилось дважды: ${appLoads.join(', ')}`);
   assert.equal(await page.textContent('#fBoardTitle'), 'Участники');
   assert.equal(await page.$$eval('#fBoard li', (list) => list.length), 4);
   assert.match(await page.textContent('#fNotes'), /Одинаковый мозг: групп 1/, 'anna и gleb — один и тот же бот');
