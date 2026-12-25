@@ -11,7 +11,7 @@ import type { StageResult } from '../../engine/world/rally.ts';
 import { calc } from './calc.ts';
 import type { Calc } from './calc.ts';
 import { pool, racers } from './works.ts';
-import { stage, replay, watched, boardOrder, query, found, live, boardRows } from './stream.ts';
+import { stage, replay, watched, boardOrder, query, found, matches, live, boardRows } from './stream.ts';
 import type { FinalEntry } from './entries.ts';
 import { messageOf } from '@reely/basics';
 import { num } from '../format.ts';
@@ -161,6 +161,11 @@ function Board(): Node {
         <For each={() => pool.value.entries} by={(e) => e.id}>{(entry) => <option value={() => entry().author}>{() => entry().name}</option>}</For>
       </datalist>
       <p className="note" id="fCounts">{() => view().counts}</p>
+      <Show when={() => matches() !== 1 && query.value.trim() !== ''}>
+        <p className="note" id="fFound" role="status">
+          {() => (matches() ? `Подходят ${matches()}: подсвечен @${found()?.author ?? ''}. Уточни ник или выбери из списка` : 'Никого не нашли')}
+        </p>
+      </Show>
       <ol className="board fboard" id="fBoard" elementRef={(ol) => {
         list = ol;
         boardRows.attach(ol); // обгоны и переход к общему зачёту — строки переезжают, а не прыгают

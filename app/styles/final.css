@@ -12,6 +12,7 @@
 .fboard .who b, .fboard .who .kind { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fboard .who .kind { font-size: 11.5px; color: var(--muted); }
 .fboard .res { flex: none; margin-left: auto; font-size: 13px; }
+body.broadcast .fboard .res { font-size: 15px; }
 .fboard .up, .fboard .down { flex: none; font: 600 11px var(--mono); }
 .fboard .up { color: var(--good); }
 .fboard .down { color: var(--bad); }
@@ -38,6 +39,12 @@ body.broadcast .board-block { height: calc(100vh - 24px); }
 .award { border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 10px; font-size: 13px; background: var(--surface-2); }
 .award b { display: block; font: 600 13px var(--font); color: var(--brain-text); margin-bottom: 3px; }
 /* трансляция, мышь не трогают (app/final/toolbar.tsx): пульт и курсор уходят, трасса — во всю высоту */
+/* трансляцию смотрят с проектора из конца зала: табло над трассой и таблица — крупнее */
+body.broadcast .hud { font-size: 16px; }
+body.broadcast .hud span { padding: 8px 14px; }
+body.broadcast .hud span b { font-size: 18px; }
+body.broadcast .fboard .who b { font-size: 16px; }
+body.broadcast .fboard .pos { font-size: 18px; }
 body.broadcast.idle { cursor: none; }
 body.broadcast.idle .toolbar[data-for="final"] { display: none; }
 /* табло-флапы сбоку от трассы: в трансляции трасса занимает всю высоту, строка сетки — тоже */

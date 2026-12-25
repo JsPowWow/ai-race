@@ -16,7 +16,10 @@ import { pool, racers } from './works.ts';
 import type { FinalEntry } from './entries.ts';
 import { flipRows } from '../components/flip-rows.ts';
 
-const BOARD_EVERY = 6; // обновлять таблицу раз в столько кадров
+// Обновлять таблицу раз в столько кадров — два раза в секунду. Чаще нельзя: строка переезжает 250 мс,
+// а флапы долистывают имя за ~0,5 с — при частых перестановках строки вечно в пути и наезжают друг на друга,
+// а на табло вместо имён мелькают «~ЖАВ~Я» и «·%»
+const BOARD_EVERY = 30;
 
 /** Строки таблицы финала (board.tsx) переезжают плавно: порядок меняем только через boardRows.run */
 export const boardRows = flipRows();
@@ -48,6 +51,11 @@ export const found = computed((): FinalEntry | null => {
   return entries.find((x) => x.author.toLowerCase() === q)
     ?? entries.find((x) => x.author.toLowerCase().includes(q) || x.name.toLowerCase().includes(q))
     ?? null;
+});
+/** Сколько участников подходит под поиск: больше одного — подскажем уточнить (подсвечен всегда один) */
+export const matches = computed((): number => {
+  const q = query.value.trim().toLowerCase();
+  return q ? pool.value.entries.filter((x) => x.author.toLowerCase().includes(q) || x.name.toLowerCase().includes(q)).length : 0;
 });
 /** Идёт этап (или стоит на паузе): таблица показывает живой порядок */
 export const live = () => phase.value === 'running' || phase.value === 'paused';

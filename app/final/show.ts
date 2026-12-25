@@ -156,15 +156,17 @@ function drawLabel(ctx: CanvasRenderingContext2D, { x, y, text, dpr, strong }: L
 /** Полоса прогресса внизу: каждый участник — точка на пути от старта до финиша */
 export function drawProgressStrip(order: Placed[], { foundId = null }: { foundId?: string | null } = {}): void {
   paintScreen((ctx: CanvasRenderingContext2D, W: number, H: number, dpr: number) => {
-    const margin = 12 * dpr, height = 58 * dpr;
-    const left = margin + 44 * dpr, right = W - margin - 44 * dpr;
+    const margin = 12 * dpr, height = 58 * dpr, pad = 10 * dpr;
+    // подписи — по их настоящей ширине: на проекторе крупнее, и «ФИНИШ» не должен вылезать за край полосы
+    ctx.font = `700 ${12 * dpr}px ${UI_FONT}`;
+    const start = ctx.measureText('СТАРТ').width, finish = ctx.measureText('ФИНИШ').width;
+    const left = margin + pad + start + 8 * dpr, right = W - margin - pad - finish - 8 * dpr;
     const base = H - margin - 12 * dpr;
     ctx.fillStyle = 'rgba(10, 12, 16, 0.78)';
     ctx.fillRect(margin, H - margin - height, W - margin * 2, height);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
     ctx.fillRect(left, base + 3 * dpr, right - left, 2 * dpr);
 
-    ctx.font = `700 ${10 * dpr}px ${UI_FONT}`;
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
     ctx.textAlign = 'right';
