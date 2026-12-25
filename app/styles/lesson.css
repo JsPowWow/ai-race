@@ -110,7 +110,9 @@
 @media (max-width: 700px) {
   .lesson { padding-block: 12px 0; }
   .lesson-card { padding: 14px; gap: 12px; }
-  .lesson-head { justify-content: space-between; }
+  /* название и «Свернуть» — строкой, кружки шагов — под ними: у «Финала» их пять, рядом с названием не помещаются */
+  .lesson-head { flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; }
+  .lesson-head .lesson-dots { order: 1; flex-basis: 100%; }
   .lesson-goal { margin-block-start: -4px; }
   /* на телефоне номер шага уже виден в кружках — плитку убираем, «Готово» встаёт рядом с текстом */
   .lesson-step { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }

@@ -235,8 +235,8 @@ export function Build(): Node {
       <section className="block">
         <h2>Глаза назад <PartPrice part="back" /></h2>
         <Slider id="sBack" label="Сенсоров" sensor="back" min={0} max={LIMITS.backMax} step={1} format={(v) => (v ? `${v}` : 'нет')} />
-        <Slider id="sBackLength" label="Дальность" sensor="backLength" min={40} max={200} step={10} format={(v) => `${v} px`} off={noBack} />
         <Slider id="sBackSpread" label="Угол обзора" sensor="backSpread" min={10} max={180} step={10} format={(v) => `${v}°`} off={noBack} />
+        <Slider id="sBackLength" label="Дальность" sensor="backLength" min={40} max={200} step={10} format={(v) => `${v} px`} off={noBack} />
         <p className="hint">Видят тех, кто догоняет, — на кольце обгоняют и тебя. Узкий веер смотрит прямо назад, широкий — ещё и на соседние полосы. Угол бесплатный.</p>
       </section>
       <Brain />

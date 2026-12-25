@@ -10,7 +10,7 @@ import { clearOf } from '../core/paint.ts';
 import type { Point } from '../world/track.ts';
 import { RISE, lift, local, prism, cap } from '../core/tilt.ts';
 import { AIR } from '../world/hills.ts';
-import { getPalette, UI_FONT, type Camera, type Palette } from './render.ts';
+import { canvasDpr, getPalette, UI_FONT, type Camera, type Palette } from './render.ts';
 
 type Ctx = CanvasRenderingContext2D;
 /** Что нужно, чтобы нарисовать машину: где она и (если есть) что делает. Подходит и Car, и запись заезда */
@@ -344,7 +344,7 @@ function pool(ctx: Ctx, b: Beam, color: string, alpha: number, add: boolean, rou
  * Слот-кар под наклоном: литой корпус с бликом сверху слева, круглые колёса, кабина со стеклом, белый круг под номер.
  * Кузов — из выкройки (bodies.ts). Разбитая — серая. Колёса повёрнуты рулём, при тормозе горят стоп-сигналы — видно, что делает водитель
  */
-export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = null, alpha = 1, sensors = false, label = null, highlight = false, number = null, ghost = false, marks = false }: CarLook = {}): void {
+export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = null, alpha = 1, sensors = false, label = null, highlight = false, number = null, ghost = false, marks = false, cam = null }: CarLook = {}): void {
   const p = getPalette(), c = cutOf(bodyOf(kind));
   if (ghost) return drawGhost(ctx, car, c, color ?? p.you, alpha, p);
   const trail = marks ? marksOf(car) : null;
@@ -395,28 +395,45 @@ export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = nul
   }
   ctx.restore();
   if (trail && sceneryMoves()) paintSparks(ctx, trail, onTable, p.spark);
-  if (label) drawLabel(ctx, label, lift(car.x, car.y, c.roof + 14), p);
+  if (label) drawLabel(ctx, label, lift(car.x, car.y, c.roof + 14), cam?.inset);
 }
 
 /** Сверху стол и холст в одних единицах — камера уже в ctx; высоту даёт наклон */
 const onTable: ToCanvas = (x, y, z) => ({ ...lift(x, y, z), k: 1 });
 
-/** Подпись над машиной — в пикселях экрана: наклон пола не должен сплющивать буквы */
-function drawLabel(ctx: Ctx, label: string, at: Point, p: Palette): void {
-  const m = ctx.getTransform();
+/** Подпись над машиной — в пикселях экрана: наклон пола не должен сплющивать буквы.
+ * cover — сколько px холста сверху и снизу закрыто табло: подпись туда не заходит */
+function drawLabel(ctx: Ctx, label: string, at: Point, cover: { top: number; bottom: number } = { top: 0, bottom: 0 }): void {
+  const m = ctx.getTransform(), { width, height } = ctx.canvas;
+  const dpr = canvasDpr();
+  const x = m.a * at.x + m.c * at.y + m.e, y = m.b * at.x + m.d * at.y + m.f;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.font = `600 13px ${UI_FONT}`;
-  ctx.textAlign = 'center';
-  // машина у края кадра — подпись не обрезается краем холста, а прижимается к нему
-  const half = ctx.measureText(label).width / 2 + 3, { width } = ctx.canvas;
-  const x = Math.min(Math.max(m.a * at.x + m.c * at.y + m.e, half), Math.max(half, width - half));
-  const y = Math.max(m.b * at.x + m.d * at.y + m.f, 15);
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgb(0 0 0 / 0.65)';
-  ctx.strokeText(label, x, y);
-  ctx.fillStyle = p.kerb2;
-  ctx.fillText(label, x, y);
+  const box = tagBox(ctx, label, dpr);
+  // машина у края кадра или под табло — подпись не прячется, а прижимается к краю свободного места
+  const left = Math.min(Math.max(x - box.w / 2, 2 * dpr), width - box.w - 2 * dpr);
+  const top = Math.min(Math.max(y - box.h, cover.top + 2 * dpr), height - cover.bottom - box.h - 2 * dpr);
+  paintTag(ctx, label, left, top, dpr);
   ctx.restore();
+}
+
+/** Размер таблички с подписью, px холста */
+export function tagBox(ctx: Ctx, text: string, dpr: number): { w: number; h: number } {
+  ctx.font = `600 ${13 * dpr}px ${UI_FONT}`;
+  return { w: ctx.measureText(text).width + 12 * dpr, h: 22 * dpr };
+}
+
+/**
+ * Табличка с подписью поверх трассы — одна на всю игру (гонка, рой, финал): тёмная плашка и белые буквы,
+ * strong — жёлтая (найденный участник). Рисуется в пикселях холста (transform сброшен)
+ */
+export function paintTag(ctx: Ctx, text: string, left: number, top: number, dpr: number, strong = false): void {
+  const { w, h } = tagBox(ctx, text, dpr);
+  ctx.fillStyle = strong ? 'rgb(255 214 10 / 0.92)' : 'rgb(10 12 16 / 0.78)';
+  ctx.beginPath(); ctx.roundRect(left, top, w, h, 4 * dpr); ctx.fill();
+  ctx.fillStyle = strong ? '#111' : '#fff';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, left + 6 * dpr, top + h / 2 + 0.5 * dpr);
 }
 
 /**

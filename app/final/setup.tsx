@@ -139,7 +139,7 @@ function Secret(): Node {
       <h2>2 · Секретная фраза</h2>
       <div className="field wide">
         <label htmlFor="fSecret">Фраза</label>
-        <input type="text" id="fSecret" maxLength={60} placeholder="Придумайте и никому не говорите" autocomplete="off"
+        <input type="text" id="fSecret" maxLength={60} placeholder="например, лунный кот" autocomplete="off"
           value={secret} onInput={(e) => (secret.value = e.currentTarget.value)} />
       </div>
       <p className="hint">Из неё получаются трассы трёх этапов и суперфинала. Объявите фразу после гонки — любой сможет перепроверить свой результат.</p>

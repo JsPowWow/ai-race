@@ -73,7 +73,7 @@ function Toolbar(): Node {
       <button className="btn primary" id="rStart" onClick={start}>{() => (started.value ? 'Заново' : 'Старт гонки')}</button>
       {/* одни боты — гонка не про тебя: кнопка рядом со стартом, а не в списке участников на два экрана ниже */}
       <Show when={() => !entrants.value.some((e) => e.source === 'mine')}>
-        <button className="btn small" id="rAddMineNow" onClick={addMine}>+ Мой мозг в гонку</button>
+        <button className="btn small" id="rAddMineNow" onClick={addMine}>+ Мой мозг</button>
       </Show>
       <Show when={() => !entrants.value.some((e) => e.source === 'driver')}>
         <button className="btn small" id="rDriveNow" onClick={addDriver} title="Сам за рулём: стрелки (R — заново) или пульт">+ Я за рулём</button>

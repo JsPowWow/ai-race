@@ -61,6 +61,11 @@ for (const screen of SCREENS) {
       await page.waitForTimeout(300); // пара кадров отрисовки
       const { scroll, width } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: innerWidth }));
       assert.ok(scroll <= width, `${tab}: горизонтальная прокрутка (${scroll} > ${width})`);
+      // карточка урока целиком на экране: у «Финала» пять кружков шагов — «Свернуть» уезжала за край
+      const out = await page.evaluate(() => [...document.querySelectorAll('.lesson-card *')]
+        .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1; })
+        .map((e) => e.className || e.tagName));
+      assert.deepEqual(out, [], `${tab}: карточка урока вылезает за край экрана`);
     }
     await close();
     assert.deepEqual(problems, []);

@@ -3,10 +3,11 @@
 import { REC_EVERY, REC_FIELDS } from '../../engine/world/rally.ts';
 import type { StageResult } from '../../engine/world/rally.ts';
 import { UI_FONT } from '../../engine/draw/render.ts';
+import { paintTag, tagBox } from '../../engine/draw/car-draw.ts';
 import type { PackCar } from '../../engine/draw/car-draw.ts';
 import { maxCurve } from '../../engine/world/car.ts';
 import type { Track } from '../../engine/world/track.ts';
-import { paintCar, paintPack, paintScreen, toScreen } from '../stage.ts';
+import { freeBand, paintCar, paintPack, paintScreen, toScreen } from '../stage.ts';
 import type { FinalEntry } from './entries.ts';
 import { phone } from '../ui.ts';
 
@@ -123,35 +124,35 @@ export function drawStage(order: Placed[], { foundId = null }: StageLook = {}): 
   }
   paintScreen((ctx: CanvasRenderingContext2D, _W: number, _H: number, dpr: number) => {
     const placed: Box[] = []; // подписи не должны налезать друг на друга: следующую поднимаем выше
+    const band = freeBand();
     for (const { car, row, place } of fancy) {
       const found = row.entry.id === foundId;
       if (place >= LABELS && !found) continue;
       const p = toScreen(car.x, car.y);
-      drawLabel(ctx, { x: p.x, y: p.y - 30 * dpr, text: `${place + 1}. ${row.entry.name}`, dpr, strong: found }, placed);
+      drawLabel(ctx, { x: p.x, car: p.y, text: `${place + 1}. ${row.entry.name}`, dpr, strong: found }, placed, band);
     }
   });
 }
 
 /** Место, которое уже заняла подпись */
 type Box = { left: number; top: number; w: number };
-type Label = { x: number; y: number; text: string; dpr: number; strong: boolean };
+/** car — где машина по высоте экрана: подпись над ней, а если сверху табло — под ней */
+type Label = { x: number; car: number; text: string; dpr: number; strong: boolean };
 
-function drawLabel(ctx: CanvasRenderingContext2D, { x, y, text, dpr, strong }: Label, placed: Box[]): void {
-  ctx.font = `600 ${13 * dpr}px ${UI_FONT}`;
-  const size = 22 * dpr, pad = 6 * dpr;
-  const w = ctx.measureText(text).width + pad * 2;
-  const h = size + pad;
-  const left = x - w / 2;
-  const hits = (top: number) => placed.some((r) => left < r.left + r.w && r.left < left + w && top < r.top + h + 2 * dpr && r.top < top + h + 2 * dpr);
-  while (hits(y - h / 2)) y -= h + 2 * dpr;
-  const top = y - h / 2;
+function drawLabel(ctx: CanvasRenderingContext2D, { x, car, text, dpr, strong }: Label, placed: Box[], band: { top: number; bottom: number }): void {
+  const { w, h } = tagBox(ctx, text, dpr), gap = 2 * dpr;
+  const left = Math.min(Math.max(x - w / 2, gap), ctx.canvas.width - w - gap);
+  const hits = (top: number) => placed.some((r) => left < r.left + r.w && r.left < left + w && top < r.top + h + gap && r.top < top + h + gap);
+  // над машиной, занятое — выше; упёрлись в табло — ищем место под машиной, ниже и ниже
+  let top = car - 30 * dpr - h / 2;
+  while (hits(top)) top -= h + gap;
+  if (top < band.top + gap) {
+    top = Math.max(car + 18 * dpr, band.top + gap);
+    while (hits(top)) top += h + gap;
+  }
+  top = Math.min(top, band.bottom - h - gap);
   placed.push({ left, top, w });
-  ctx.fillStyle = strong ? 'rgba(255, 214, 10, 0.92)' : 'rgba(10, 12, 16, 0.78)';
-  ctx.fillRect(left, top, w, h);
-  const tx = left + pad;
-  ctx.fillStyle = strong ? '#111' : '#fff';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, tx, y);
+  paintTag(ctx, text, left, top, dpr, strong);
 }
 
 /** Высота полосы прогресса, CSS px: на телефоне ниже — там трасса и так маленькая */

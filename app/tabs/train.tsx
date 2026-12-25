@@ -53,7 +53,7 @@ function drawIdle(): void {
   const { track, car } = idleScene();
   drawScene(track, { traffic: trafficOn(track, 0) });
   paintCar(car, { color: state.profile.color, body: state.profile.body });
-  setHud([bold(trackTitle(track)), state.champion ? `продолжим с поколения ${results().generation}` : 'нажми «Старт»']);
+  setHud([bold(trackTitle(track)), results().generation > 0 ? `продолжим с поколения ${results().generation}` : 'нажми «Старт»']);
   showLeaderBrain(null);
   updateTrainFlaps(null, null, results().generation);
 }

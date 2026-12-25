@@ -262,6 +262,11 @@ details.fold:not([open]) { gap: 0; }
   body[data-tab="teach"] .stage, body[data-tab="teach"] .panel, body[data-tab="teach"] #teachPanel { display: contents; }
   body[data-tab="teach"] #teachTries { order: 2; }
   body[data-tab="teach"] #teachPanel > :nth-child(n + 3) { order: 3; }
+  /* общей рамки тут нет — каждая деталь снова своя карточка, как блоки на других вкладках */
+  body[data-tab="teach"] #teachPanel > .parts-title { display: none; }
+  body[data-tab="teach"] #teachPanel > .block {
+    padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: var(--shadow-part);
+  }
 }
 
 /* «Гонка»: та же кнопка вида в правом верхнем углу; на телефоне — в правом нижнем, педалей под трассой тут нет */

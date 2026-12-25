@@ -175,6 +175,9 @@ export function paintScreen(draw: (ctx: CanvasRenderingContext2D, width: number,
   ctx.restore();
 }
 
+/** Полоса холста между табло сверху и тем, что снизу (кнопки, полоса прогресса), px холста: подписи держатся в ней */
+export const freeBand = (): { top: number; bottom: number } => ({ top: cam.inset.top, bottom: canvas.height - cam.inset.bottom });
+
 /** Точка трассы → пиксели экрана (для подписей поверх) */
 export const toScreen = (x: number, y: number): Point => cam.toScreen(canvas, x, y);
 

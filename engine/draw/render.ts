@@ -49,9 +49,12 @@ export const UI_FONT = '"Rubik", system-ui, sans-serif';
 /** Цифры на холсте — моноширинным, как цифры табло */
 export const MONO_FONT = '"JetBrains Mono", ui-monospace, monospace';
 
+/** Плотность пикселей холста: больше двух не надо — разницы не видно, а рисовать вчетверо дольше. В Node — 1 */
+export const canvasDpr = (): number => Math.min((typeof devicePixelRatio === 'number' && devicePixelRatio) || 1, 2);
+
 /** Подогнать размер canvas под CSS-размер size = { width, height } с учётом плотности пикселей */
 export function fitCanvas(canvas: HTMLCanvasElement, size: { width: number; height: number }): number {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = canvasDpr();
   const w = Math.round(size.width * dpr), h = Math.round(size.height * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   return dpr;

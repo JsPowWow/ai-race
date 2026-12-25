@@ -1,10 +1,14 @@
 /* «Код»: редактор и проверки */
 /* ── код ── */
 .editor { display: flex; flex-direction: column; gap: 10px; }
-.filetabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.filetabs button { border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); padding: 7px 11px; cursor: pointer; font: 13px var(--mono); display: inline-flex; gap: 6px; align-items: center; }
-.filetabs button:hover { border-color: var(--muted); }
-.filetabs button[aria-selected="true"] { background: var(--brain); color: var(--on-brain); border-color: var(--brain); }
+/* вкладки файлов — тот же переключатель, что везде на сайте (.seg): серая дорожка, выбранный файл — белая плашка */
+.filetabs { display: inline-flex; flex-wrap: wrap; inline-size: fit-content; max-inline-size: 100%; gap: 2px; padding: 3px; background: var(--bg-2); border-radius: var(--r-m); }
+.filetabs button {
+  display: inline-flex; gap: 6px; align-items: center; padding: 7px 11px; border: 0; border-radius: var(--r-s);
+  background: none; color: var(--muted); font: 13px var(--mono); cursor: pointer;
+}
+.filetabs button:hover { color: var(--ink); }
+.filetabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-part); }
 .filetabs .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; }
 .filetabs .dot.pass { background: var(--good); } .filetabs .dot.advice { background: var(--you); } .filetabs .dot.fail { background: var(--bad); }
 .code-box {

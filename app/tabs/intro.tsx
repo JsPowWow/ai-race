@@ -111,7 +111,7 @@ function BrainFile({ file }: { file: BotFile }): Node {
   const size = bytes(JSON.stringify(file).length);
   return (
     <>
-      <p>Весь «мозг» машины — это маленький файл: <b>{size}</b>, в нём <b>{`${numbers} ${plural(numbers, 'число', 'числа', 'чисел')}`}</b>. Обучение — это поиск правильных чисел. Этот файл вы и приносите на гонку.</p>
+      <p>Весь «мозг» машины — это маленький файл: <b>{size}</b>, в нём <b>{`${numbers} ${plural(numbers, 'число', 'числа', 'чисел')}`}</b>. Обучение — это поиск правильных чисел. Этот файл ты и приносишь на гонку.</p>
       <pre tabIndex={0} aria={{ ariaLabel: 'Фрагмент файла с весами' }}>{preview(file)}</pre>
     </>
   );

@@ -42,7 +42,7 @@ listen(document, 'keydown', (e) => {
 // ── кнопки ──
 
 const SHOW_SPEEDS: Choice<number>[] = [1, 2, 4].map((x) => ({ id: x, title: `×${x}` }));
-const CAMERAS: Choice<CameraMode>[] = [{ id: 'follow', title: 'За лидером' }, { id: 'fit', title: 'Вся трасса' }];
+const CAMERAS: Choice<CameraMode>[] = [{ id: 'fit', title: 'Вся трасса' }, { id: 'follow', title: 'За лидером' }];
 
 function playText(): string {
   switch (phase.value) {

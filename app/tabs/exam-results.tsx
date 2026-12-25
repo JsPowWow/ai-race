@@ -70,9 +70,6 @@ export function Results(): Node {
   return (
     <section className="block">
       <h2>Результаты</h2>
-      <div className="row">
-        <button className="btn primary" id="eRun" onClick={check}>Проверить мозг</button>
-      </div>
       <p className="hint">Здесь на каждой трассе попутные и встречные машины, как на гонке. Поэтому «Разминка» здесь труднее, чем в «Росте мозга»: мозг, который доезжал там по пустой дороге, здесь может разбиться.</p>
       <div className="table-wrap">
         <table className="results" id="examTable">
