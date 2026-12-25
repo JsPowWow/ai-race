@@ -7,7 +7,8 @@
   display: flex; justify-content: space-between; align-items: flex-end;
   pointer-events: none;
 }
-body:not([data-tab="teach"]) .pad { display: none; }
+/* пульт — на «Я учу» и на «Гонке», когда ты в ней за рулём (app/tabs/race.tsx ставит data-driver) */
+body:not([data-tab="teach"]):not([data-tab="race"][data-driver]) .pad { display: none; }
 .pad-steer, .pad-pedals { display: flex; gap: 12px; pointer-events: auto; }
 .pad-pedals { flex-direction: column; align-items: center; }
 .pad button {
@@ -64,6 +65,20 @@ body:not([data-tab="teach"]) .pad { display: none; }
   }
   .stick-hint:first-child { inset-inline: auto calc(50% + 54px); text-align: end; }
   .stick-hint:last-child { inset-inline: calc(50% + 54px) auto; text-align: start; }
+}
+/* Подсказка клавиш — тёмная плашка HUD в углу трассы, вместо кнопок пульта: они закрывали машины соперников */
+.keys-hint {
+  display: none; margin: 0; padding: 6px 10px; border-radius: var(--r-s); pointer-events: none;
+  background: var(--hud-bg); color: var(--hud-muted); box-shadow: var(--shadow-lift);
+  font: 600 12px/1 var(--font); align-items: center; gap: 4px;
+}
+.keys-hint kbd {
+  min-inline-size: 20px; padding: 3px 5px; border-radius: 4px; text-align: center;
+  background: var(--hud-tile); color: var(--hud-ink); font: 700 11px/1 var(--mono);
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 701px) {
+  .pad > .pad-steer, .pad > .pad-pedals { display: none; }
+  .pad > .keys-hint { display: flex; }
 }
 @media (pointer: coarse) {
   .pad > .pad-steer, .pad > .pad-pedals { display: none; }
@@ -140,8 +155,8 @@ body[data-tab="teach"] .banner[data-kind="finish"] b { display: block; margin-bl
 
 /* На телефоне кнопки не закрывают дорогу: отдельная полоса под трассой, педали рядом */
 @media (max-width: 700px) {
-  body[data-tab="teach"] .viewport { aspect-ratio: 4 / 4.5; max-block-size: 74vh; }
-  body[data-tab="teach"] .viewport canvas { inset-block-end: 96px; block-size: calc(100% - 96px); }
+  body[data-tab="teach"] .viewport, body[data-tab="race"][data-driver] .viewport { aspect-ratio: 4 / 4.5; max-block-size: 74vh; }
+  body[data-tab="teach"] .viewport canvas, body[data-tab="race"][data-driver] .viewport canvas { inset-block-end: 96px; block-size: calc(100% - 96px); }
   .pad {
     inset-inline: 0; inset-block-end: 0; block-size: 96px; padding-inline: 12px;
     align-items: center; background: var(--surface-2); border-block-start: 1px solid var(--line);

@@ -1,4 +1,4 @@
-// «Гонка», участники: боты, мой чемпион, чужие файлы и гибриды. Добавить, убрать, проверить чужой код, скрестить двоих.
+// «Гонка», участники: боты, мой чемпион, ты сам за рулём, чужие файлы и гибриды. Добавить, убрать, проверить чужой код, скрестить двоих.
 // Список участников — сигнал: заезд (race-run.ts) сам готовится заново, когда он меняется.
 import { signal, untracked, For, Show } from '@reely/dommy';
 import type { Think } from '../../engine/world/car.ts';
@@ -15,8 +15,8 @@ import { eachJsonFile, parseJson } from '../files.ts';
 import { messageOf } from '@reely/basics';
 
 /** Откуда участник */
-export type Source = 'bot' | 'mine' | 'file' | 'cross';
-const SOURCE_LABEL: Record<Source, string> = { bot: 'бот', mine: 'мой', file: 'файл', cross: 'гибрид' };
+export type Source = 'bot' | 'mine' | 'driver' | 'file' | 'cross';
+const SOURCE_LABEL: Record<Source, string> = { bot: 'бот', mine: 'мой', driver: 'ты', file: 'файл', cross: 'гибрид' };
 
 /**
  * Участник гонки: проверенный файл машины (file — он же, как пришёл) и чем он думает.
@@ -86,6 +86,22 @@ export function addMine(): void {
   emit('did', 'race:mine');
 }
 
+/**
+ * Ты сам за рулём — против ботов и своего мозга. Мозга у этой машины нет: ею правят клавиши и пульт
+ * (race-run.ts отдаёт её пульт в manual-drive.ts), а сенсоры — твоей сборки, чтобы было видно, что видит мозг
+ */
+export function addDriver(): void {
+  const now = untracked(entrants);
+  if (now.some((e) => e.source === 'driver')) return;
+  const { color, body } = state.profile;
+  // «Ты» — коротко, чтобы влезло в табло-флапы; твой мозг в той же гонке едет под именем машины
+  const driver: Entrant = {
+    name: 'Ты', color, body: body ?? null, sensors: { ...state.config.sensors },
+    sizes: [], brain: { layers: [] }, thinkId: '', code: null, file: {}, think: null, id: ++lastId, source: 'driver',
+  };
+  entrants.value = [...now, driver];
+}
+
 function remove(id: number): void {
   entrants.update((list) => list.filter((e) => e.id !== id));
   picks.update((list) => list.filter((x) => x !== id));
@@ -138,7 +154,8 @@ onTrackDrop(() => state.tab === 'race', (data) => addFiles(data.files));
 
 // ── вид ──
 
-const describe = (e: Entrant) => `${SOURCE_LABEL[e.source]} · ${thinkVariant(e.thinkId)?.title ?? e.thinkId} · ${e.sizes.join('-')}`;
+const describe = (e: Entrant) => e.source === 'driver' ? 'за рулём · стрелки или пульт'
+  : `${SOURCE_LABEL[e.source]} · ${thinkVariant(e.thinkId)?.title ?? e.thinkId} · ${e.sizes.join('-')}`;
 
 function EntrantRow({ entrant }: { entrant: () => Entrant }): Node {
   const id = untracked(entrant).id; // id — ключ строки, у неё он не меняется
@@ -148,11 +165,11 @@ function EntrantRow({ entrant }: { entrant: () => Entrant }): Node {
       <CarDot look={entrant} />
       <span>
         {name} <span className="kind">{() => describe(entrant())}</span>
-        <Show when={() => !entrant().think}>
+        <Show when={() => !entrant().think && entrant().source !== 'driver'}>
           {() => <button className="btn small review-btn" onClick={() => (reviewingId.value = id)}>Свой код — проверить</button>}
         </Show>
       </span>
-      <input type="checkbox" checked={() => picks.value.includes(id)} aria={{ ariaLabel: () => `Выбрать ${name()} для скрещивания` }}
+      <input type="checkbox" disabled={() => entrant().source === 'driver'} checked={() => picks.value.includes(id)} aria={{ ariaLabel: () => `Выбрать ${name()} для скрещивания` }}
         onChange={(e) => togglePick(id, e.currentTarget.checked)} />
       <button className="remove" aria={{ ariaLabel: () => `Убрать ${name()}` }} onClick={() => remove(id)}>×</button>
     </li>
@@ -200,6 +217,7 @@ export function Entrants(): Node {
       </ul>
       <div className="row">
         <button className="btn small" id="rAddMine" onClick={addMine}>+ Мой мозг</button>
+        <button className="btn small" id="rAddDriver" disabled={() => entrants.value.some((e) => e.source === 'driver')} onClick={addDriver}>+ Я за рулём</button>
         <FileButton id="rFiles" multiple onFiles={addFiles}>Загрузить .json</FileButton>
         <button className="btn small" id="rCross" disabled={() => !crossable()} onClick={cross}>Скрестить</button>
       </div>

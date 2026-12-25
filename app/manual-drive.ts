@@ -32,6 +32,7 @@ export function press(key: string, down: boolean): boolean {
 
 listen(window, 'keydown', (e) => {
   if (isTyping(e.target)) return;
+  if (!e.repeat && e.key.startsWith('Arrow')) touchPad(); // стрелка — как пульт: руками не рулили — вкладка пересадит за руль
   const handled = e.repeat ? !!target && e.key.startsWith('Arrow') : press(e.key, true);
   if (handled) e.preventDefault();
 });

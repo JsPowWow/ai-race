@@ -97,6 +97,27 @@ export function yourRace<R extends Racer<{ name: string; source: string }>>(
   return { title, text: `не доехал, проехал ${done} — мозг ползёт или встал. Посмотри на «Экзамене», где он теряется.` };
 }
 
+/** Итог, когда ты ехал сам: место и мостик к уроку — «научи мозг ехать, как ты». null — ты не ехал */
+export function driverRace<R extends Racer<{ name: string; source: string }>>(
+  racers: readonly R[], track: Track,
+): Award | null {
+  const order = standings(racers);
+  const place = order.findIndex((r) => r.entrant.source === 'driver');
+  if (place === -1) return null;
+  const { car } = order[place];
+  const title = `За рулём — ${place + 1}-й из ${order.length}`;
+  if (car.status === 'finished') {
+    const time = secs(car.finishTick ?? car.ticks);
+    if (place === 0) return { title, text: `${time} — ты быстрее всех! Теперь научи мозг ехать, как ты: на «Я учу» твои заезды станут его примерами.` };
+    const lead = order[0];
+    const gap = ((car.finishTick ?? 0) - (lead.car.finishTick ?? 0)) / 60;
+    return { title, text: `${time}, ${lead.entrant.name} быстрее на ${num(gap)} с. Ещё попытка — «Заново»; или посмотри из его машины, где он срезает.` };
+  }
+  const done = pct(carReport(car, track).progressPct);
+  if (car.status === 'crashed') return { title, text: `${car.crashedInto === 'car' ? 'авария' : 'бордюр'} на ${done}. На старт — «Заново». Совет: в повороте отпусти газ заранее.` };
+  return { title, text: `не доехал, проехал ${done}. На старт — «Заново».` };
+}
+
 /**
  * Серия побед для цели урока 5: трассы (seed), на которых твой мозг обогнал всех ботов, подряд.
  * won: true — обогнал, false — кто-то из ботов впереди, null — твоего мозга в гонке не было (серия та же).

@@ -1,7 +1,7 @@
 // Цель урока 5 (#30): обогнать всех ботов на трёх трассах подряд — не перебирая их.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { winStreak, beatBots, yourRace, standings } from '../../app/tabs/race-results.ts';
+import { winStreak, beatBots, yourRace, driverRace, standings } from '../../app/tabs/race-results.ts';
 
 test('победа на новой трассе — в серию, на той же — не считается, проигрыш — серия с нуля', () => {
   let s = winStreak([], 'аня', true);
@@ -62,4 +62,16 @@ test('посреди гонки разбившийся стоит ниже те�
     racer('Бабушка', 'driving', 600),
   ]).map((r) => r.entrant.name);
   assert.deepEqual(order, ['Торетто', 'Бабушка', 'Дедушка', 'Молния']);
+});
+
+test('ты сам за рулём: место, отставание от лидера и что дальше; без тебя — итога нет', () => {
+  const bots = [ride('Торетто', 'bot', 'finished', { finishTick: 3486, bestS: 1000 }), ride('Бабушка', 'bot', 'crashed', { bestS: 400 })];
+  const won = driverRace([ride('Ты', 'driver', 'finished', { finishTick: 3300, bestS: 1000 }), ...bots], TRACK);
+  assert.match(won.title, /^За рулём — 1-й из 3$/);
+  assert.match(won.text, /55,0 с.*Я учу/);
+  const late = driverRace([...bots, ride('Ты', 'driver', 'finished', { finishTick: 3606, bestS: 1000 })], TRACK);
+  assert.match(late.text, /Торетто быстрее на 2,0 с/);
+  const hit = driverRace([...bots, ride('Ты', 'driver', 'crashed', { bestS: 170, crashedInto: 'kerb' })], TRACK);
+  assert.match(hit.text, /^бордюр на/);
+  assert.equal(driverRace(bots, TRACK), null);
 });

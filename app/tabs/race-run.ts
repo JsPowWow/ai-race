@@ -13,10 +13,11 @@ import { startCountdown, stopCountdown, updateCountdown } from '../countdown.ts'
 import { trafficOn, showBanner } from '../stage.ts';
 import { entrants } from './race-entrants.tsx';
 import type { Entrant } from './race-entrants.tsx';
-import { standings, resultText, nominations, winStreak, beatBots, yourRace } from './race-results.ts';
+import { standings, resultText, nominations, winStreak, beatBots, yourRace, driverRace } from './race-results.ts';
 import type { Racer, Award } from './race-results.ts';
 import type { FlapRow } from '../components/flap-board.tsx';
 import { flipRows } from '../components/flip-rows.ts';
+import { steerWith, applyKeys } from '../manual-drive.ts';
 
 export const DEFAULT_SEED = 'урок-1';
 /** Как часто обновлять таблицу во время заезда: раз в столько кадров (чаще глаз не успевает) */
@@ -60,7 +61,8 @@ export function prepare(): void {
   // уровень трафика берём из списка на странице; чужое значение из хранилища makeTraffic просто не узнает
   const track = withTraffic(seedTrack(state.race.seed || DEFAULT_SEED), state.race.traffic as TrafficLevel);
   race.track = track;
-  race.cars = entrants.peek().filter((e) => e.think).map((entrant) => ({ entrant, car: new Car(track, entrant) }));
+  // у тебя за рулём мозга нет (think — null): машина едет от пульта, его наполняет applyKeys()
+  race.cars = entrants.peek().filter((e) => e.think || e.source === 'driver').map((entrant) => ({ entrant, car: new Car(track, entrant) }));
   Object.assign(race, { tick: 0, maxTicks: maxTicksFor(track), running: false, finished: false, leaderAt: [track.startS] });
   stopCountdown();
   started.value = false;
@@ -68,6 +70,15 @@ export function prepare(): void {
   gaps.clear();
   publishBoard();
   publishFlaps();
+  steerHere();
+}
+
+/** Ты за рулём в этой гонке (или null) */
+export const driver = (): Racer<Entrant> | null => race.cars.find((r) => r.entrant.source === 'driver') ?? null;
+
+/** Клавиши и пульт — машине, где ты за рулём. Только на «Гонке»: «Я учу» отдаёт их своей машине сам */
+export function steerHere(): void {
+  if (state.tab === 'race') steerWith(driver()?.car.controls ?? null);
 }
 
 // Участники поменялись — заезд заново. Пока вкладку не открывали, трассу не строим: это сделает первый prepare()
@@ -96,8 +107,13 @@ export function tickRace(frameNo: number): void {
 function advance(): void {
   const { track } = race;
   if (!track) return;
-  for (let k = 0; k < speed.peek(); k++) {
+  const me = driver();
+  // пока ты едешь, время — настоящее: ×4 под руками не проедешь
+  const ticks = me && !me.car.done ? 1 : speed.peek();
+  for (let k = 0; k < ticks; k++) {
     const traffic = trafficOn(track, race.tick);
+    const handsOn = !!me && !me.car.done;
+    if (handsOn) applyKeys(me.car.speed);
     let driving = 0;
     let lead = race.leaderAt[race.tick] ?? track.startS;
     for (const { car } of race.cars) {
@@ -107,8 +123,16 @@ function advance(): void {
     }
     race.tick++;
     race.leaderAt[race.tick] = lead;
+    if (handsOn && me.car.done) driverDone(me);
     if (!driving) return finish();
   }
+}
+
+/** Ты доехал или разбился, а гонка идёт дальше: сказать сразу, а не когда доедут все */
+function driverDone(me: Racer<Entrant>): void {
+  if (me.car.status !== 'finished') return showBanner('Авария! R или «Заново» — новый старт', 2600);
+  const place = standings(race.cars).indexOf(me) + 1;
+  showBanner(place === 1 ? 'Ты первый!' : `Финиш: ${place}-й`, 2600);
 }
 
 function finish(): void {
@@ -118,9 +142,11 @@ function finish(): void {
   publishFlaps();
   if (!race.track) return;
   const you = yourRace(race.cars, race.track);
-  awards.value = [...(you ? [{ ...you, you: true }] : []), ...nominations(race.cars, race.track)];
+  const hands = driverRace(race.cars, race.track);
+  awards.value = [...(hands ? [{ ...hands, you: true }] : []), ...(you ? [{ ...you, you: true }] : []), ...nominations(race.cars, race.track)];
   const [winner] = standings(race.cars);
-  showBanner(winner?.car.status === 'finished' ? `Победил ${winner.entrant.name}!` : 'Никто не доехал', 3000);
+  const won = winner?.car.status === 'finished';
+  showBanner(!won ? 'Никто не доехал' : winner.entrant.source === 'driver' ? 'Ты победил!' : `Победил ${winner.entrant.name}!`, 3000);
   // шаг урока «Гонка» засчитан, когда доехала гонка с твоей машиной (свой мозг или гибрид), а не одни боты:
   // следующий шаг — «разбери, почему победил», а разбирать до финиша нечего
   if (entrants.peek().some((e) => e.source === 'mine' || e.source === 'cross')) emit('did', 'race:start');
@@ -208,7 +234,7 @@ function publishFlaps(freshGaps = true): void {
     id: racer.entrant.id,
     color: racer.entrant.color,
     rank: i + 1,
-    you: racer.entrant.source === 'mine',
+    you: racer.entrant.source === 'mine' || racer.entrant.source === 'driver',
     cells: {
       place: String(i + 1),
       name: racer.entrant.name,

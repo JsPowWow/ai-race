@@ -13,8 +13,8 @@
 <script>try{const t=JSON.parse(localStorage.getItem('ai-race:theme'));if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
 <link rel="preload" href="app/generated/assets/rubik-cyrillic-DveCct9I.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app/generated/app.css?v=e11e99b377">
-<script type="module" src="app/generated/app.js?v=0f31fe87c7"></script>
+<link rel="stylesheet" href="app/generated/app.css?v=f4bfa2425e">
+<script type="module" src="app/generated/app.js?v=71888c5a14"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">К содержимому</a>
@@ -196,6 +196,8 @@
           <button data-key="ArrowUp" class="gas" aria-label="Газ">Газ</button>
           <button data-key="ArrowDown" class="brake" aria-label="Тормоз">Тормоз</button>
         </div>
+        <!-- На широком экране с мышью кнопки не нужны — клавиатура под рукой: только подсказка (app/styles/teach.css) -->
+        <p class="keys-hint"><kbd>↑</kbd> газ <kbd>↓</kbd> тормоз <kbd>←</kbd><kbd>→</kbd> руль <kbd>R</kbd> заново</p>
         <!-- На сенсорном экране вместо кнопок — джойстик под большой палец: app/joystick.ts -->
         <div class="stick" id="stick" role="img" aria-label="Джойстик: веди пальцем — вверх газ, вниз тормоз, вбок руль">
           <span class="stick-hint">← руль →</span>

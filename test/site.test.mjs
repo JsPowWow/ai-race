@@ -72,7 +72,7 @@ for (const screen of SCREENS) {
     const { page, problems, close } = await openPage(screen);
     await page.goto(`${base}#teach`);
     await page.waitForFunction(() => document.body.dataset.tab === 'teach');
-    if (!screen.hasTouch) assert.ok(await page.isHidden('#stick') && await page.isVisible('.pad .gas'), 'с мышью — кнопки пульта, джойстика нет');
+    if (!screen.hasTouch) assert.ok(await page.isHidden('#stick') && await page.isHidden('.pad .gas') && await page.isVisible('.keys-hint'), 'с мышью — подсказка клавиш: кнопки пульта не закрывают трассу');
     await page.click('#dView');
     assert.equal(await page.getAttribute('#dView', 'aria-pressed'), 'true');
     await page.waitForFunction(() => document.querySelector('#stage').getAttribute('aria-label') === 'Трасса, вид из машины');
@@ -113,6 +113,29 @@ for (const screen of SCREENS) {
     assert.deepEqual(problems, []);
   });
 }
+
+test('«Гонка»: сам за рулём — подсказка клавиш, время настоящее даже на ×8, R — новый старт', async () => {
+  const { page, problems, close } = await openPage(SCREENS[0]);
+  await page.goto(`${base}#race`);
+  await page.waitForFunction(() => document.body.dataset.tab === 'race');
+  assert.ok(await page.isHidden('.keys-hint'), 'без тебя в гонке подсказки клавиш нет');
+  await page.click('#rDriveNow');
+  assert.ok(await page.isVisible('.keys-hint'), 'ты за рулём — подсказка клавиш на трассе');
+  await page.click('#raceToolbar .seg button:last-child'); // ×8
+  await page.click('#rStart');
+  const hudTime = () => page.evaluate(() => Number((/время\s*([\d,]+)/.exec(document.querySelector('#hud').textContent)?.[1] ?? '0').replace(',', '.')));
+  await page.waitForFunction(() => /ты за рулём/.test(document.querySelector('#hud').textContent) && /время\s*0,[1-9]|время\s*[1-9]/.test(document.querySelector('#hud').textContent), null, { timeout: 8000 });
+  await page.keyboard.down('ArrowUp');
+  const t1 = await hudTime();
+  await page.waitForTimeout(1000);
+  const t2 = await hudTime();
+  await page.keyboard.up('ArrowUp');
+  assert.ok(t2 - t1 > 0.3 && t2 - t1 < 2.5, `пока ты едешь, гонка идёт в настоящем времени, а не ×8 (${t1} → ${t2})`);
+  await page.keyboard.press('KeyR');
+  await page.waitForFunction((was) => Number((/время\s*([\d,]+)/.exec(document.querySelector('#hud').textContent)?.[1] ?? '0').replace(',', '.')) < was, t2);
+  await close();
+  assert.deepEqual(problems, []);
+});
 
 test('телефон: вместо кнопок — джойстик; сверху палец по ходу машины — газ, машина едет, отпустил — всё отжато', async () => {
   const { page, problems, close } = await openPage(SCREENS[1]);

@@ -481,10 +481,13 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   // соперник между камерой и своей машиной (в гонке машины едут сквозь друг друга) — прозрачный и без подписи:
   // иначе он закрыл бы свою машину, а его подпись улетела бы вверх кадра
   const meF = toCamera(v, scene.me.car.x, scene.me.car.y, 0).f;
+  const labels: { car: CarView; text: string; f: number }[] = [];
   for (const rival of [scene.ghost, ...(scene.others ?? [])]) {
     if (!rival) continue;
-    const near = toCamera(v, rival.car.x, rival.car.y, 0).f < meF;
-    const look = near ? { ...rival, alpha: (rival.alpha ?? 1) * 0.35, label: null } : rival;
+    const f = toCamera(v, rival.car.x, rival.car.y, 0).f;
+    const near = f < meF;
+    if (!near && rival.label) labels.push({ car: rival.car, text: rival.label, f });
+    const look = { ...rival, alpha: (rival.alpha ?? 1) * (near ? 0.35 : 1), label: null };
     add(rival.car.x, rival.car.y, 30, (c) => carShape(c, v, look, p, dpr));
   }
   items.sort((a, b) => b.f - a.f);
@@ -494,6 +497,7 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
     else { ctx.globalAlpha = alpha; item.draw(ctx); }
   }
   ctx.globalAlpha = 1;
+  carLabels(ctx, v, labels, dpr);
   if (hilly) decals();
   beams(ctx, v, scene.me.car, p, dpr);
   carShape(ctx, v, scene.me, p, dpr);
@@ -1020,6 +1024,25 @@ function carShape(ctx: Ctx, v: View, { car, color, body = null, alpha = 1, label
   const w = ctx.measureText(label).width + 10 * dpr;
   ctx.fillStyle = 'rgb(17 18 20 / 0.85)'; ctx.beginPath(); ctx.roundRect(top.x - w / 2, top.y - 18 * dpr, w, 17 * dpr, 5 * dpr); ctx.fill();
   ctx.fillStyle = '#f3f4f6'; ctx.fillText(label, top.x, top.y - 3 * dpr);
+}
+
+/**
+ * Подписи соперников — поверх всех машин, ближние первыми: подпись, что налезла бы на уже стоящую, не рисуем —
+ * две машины рядом вдали иначе слипались в «ТореттБабушка»
+ */
+function carLabels(ctx: Ctx, v: View, labels: { car: CarView; text: string; f: number }[], dpr: number): void {
+  const placed: { l: number; r: number; t: number; b: number }[] = [];
+  ctx.font = `600 ${Math.round(12 * dpr)}px ${UI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  for (const { car, text } of [...labels].sort((a, b) => a.f - b.f)) {
+    const top = billboard(v, car.x, car.y, CAR_H.label);
+    if (!top) continue;
+    const w = ctx.measureText(text).width + 10 * dpr;
+    const box = { l: top.x - w / 2, r: top.x + w / 2, t: top.y - 18 * dpr, b: top.y - dpr };
+    if (placed.some((o) => box.l < o.r + 2 * dpr && box.r > o.l - 2 * dpr && box.t < o.b && box.b > o.t)) continue;
+    placed.push(box);
+    ctx.fillStyle = 'rgb(17 18 20 / 0.85)'; ctx.beginPath(); ctx.roundRect(box.l, box.t, w, 17 * dpr, 5 * dpr); ctx.fill();
+    ctx.fillStyle = '#f3f4f6'; ctx.fillText(text, top.x, top.y - 3 * dpr);
+  }
 }
 
 const RAYS_Z = 4; // лучи идут от бампера, а не из-под асфальта

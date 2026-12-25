@@ -177,6 +177,8 @@
           <button data-key="ArrowUp" class="gas" aria-label="Газ">Газ</button>
           <button data-key="ArrowDown" class="brake" aria-label="Тормоз">Тормоз</button>
         </div>
+        <!-- На широком экране с мышью кнопки не нужны — клавиатура под рукой: только подсказка (app/styles/teach.css) -->
+        <p class="keys-hint"><kbd>↑</kbd> газ <kbd>↓</kbd> тормоз <kbd>←</kbd><kbd>→</kbd> руль <kbd>R</kbd> заново</p>
         <!-- На сенсорном экране вместо кнопок — джойстик под большой палец: app/joystick.ts -->
         <div class="stick" id="stick" role="img" aria-label="Джойстик: веди пальцем — вверх газ, вниз тормоз, вбок руль">
           <span class="stick-hint">← руль →</span>

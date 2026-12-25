@@ -3,19 +3,22 @@
 //   race-entrants.tsx — участники: добавить, убрать, проверить чужой код, скрестить
 //   race-run.ts       — сам заезд;  race-results.ts — места и номинации;  race-board.tsx — таблица
 //   race-flaps.tsx    — табло-флапы рядом с трассой
-import { mount, Show } from '@reely/dommy';
+import { mount, Show, effect } from '@reely/dommy';
 import { TRAFFIC_LEVELS, type TrafficLevel } from '../../engine/world/traffic.ts';
 import { state, persist } from '../state.ts';
 import { drawScene, drawRide, paintCar, paintSensors, trafficOn, setHud, lapText } from '../stage.ts';
-import { field, bold } from '../ui.ts';
+import { field, bold, isTyping } from '../ui.ts';
+import { listen } from '@reely/dommy-kit';
 import { secs } from '../format.ts';
 import { element } from '../dom.ts';
 import { Seg, Select, type Choice } from '../components/controls.tsx';
 import { ViewSwitch, cockpitOn } from '../components/view-switch.tsx';
-import { Entrants, entrants, addMine } from './race-entrants.tsx';
+import { Entrants, entrants, addMine, addDriver } from './race-entrants.tsx';
 import { Board, Awards } from './race-board.tsx';
 import './race-flaps.tsx';
-import { race, prepare, start, tickRace, speed, started } from './race-run.ts';
+import { race, prepare, start, tickRace, speed, started, driver, steerHere } from './race-run.ts';
+import { aimStick } from '../joystick.ts';
+import { TILT } from '../../engine/core/tilt.ts';
 import { standings, type Racer } from './race-results.ts';
 import type { Entrant } from './race-entrants.tsx';
 
@@ -64,6 +67,9 @@ function Toolbar(): Node {
       <Show when={() => !entrants.value.some((e) => e.source === 'mine')}>
         <button className="btn small" id="rAddMineNow" onClick={addMine}>+ Мой мозг в гонку</button>
       </Show>
+      <Show when={() => !entrants.value.some((e) => e.source === 'driver')}>
+        <button className="btn small" id="rDriveNow" onClick={addDriver} title="Сам за рулём: стрелки (R — заново) или пульт">+ Я за рулём</button>
+      </Show>
       <Seg label="Скорость гонки" items={SPEEDS} value={speed} pick={(x) => (speed.value = x)} />
     </>
   );
@@ -81,13 +87,21 @@ mount(element('#racePanel'), () => (
 mount(element('#raceToolbar'), Toolbar);
 mount(element('#raceAwards'), Awards);
 mount(element('#raceView'), () => <ViewSwitch id="rView" />);
+// R — заново, как на «Я учу»: врезался — сразу новый старт. Только когда ты за рулём: смотреть гонку ботов R не мешает
+listen(window, 'keydown', (e) => {
+  if (e.code !== 'KeyR' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || state.tab !== 'race' || isTyping(e.target) || !driver()) return;
+  e.preventDefault();
+  start();
+});
+// ты в гонке — на трассе появляется пульт (джойстик на сенсорном экране): стили — app/styles/teach.css
+effect(() => document.body.toggleAttribute('data-driver', entrants.value.some((e) => e.source === 'driver')));
 
 /**
  * За кем камера из машины: за твоей машиной (свой мозг, потом гибрид), а если тебя в гонке нет — за первым в списке.
  * Не за лидером: лидер меняется на каждом обгоне, и камера прыгала бы с машины на машину
  */
 function seat(cars: readonly Racer<Entrant>[]): Racer<Entrant> | undefined {
-  return cars.find((r) => r.entrant.source === 'mine') ?? cars.find((r) => r.entrant.source === 'cross') ?? cars[0];
+  return driver() ?? cars.find((r) => r.entrant.source === 'mine') ?? cars.find((r) => r.entrant.source === 'cross') ?? cars[0];
 }
 /** Разбился — даём досмотреть аварию (2 секунды), потом камера пересаживается к лидеру среди едущих: гонка-то идёт */
 const WATCH_CRASH = 120;
@@ -106,6 +120,27 @@ function seatNow(order: readonly Racer<Entrant>[]): Racer<Entrant> | undefined {
   return rider;
 }
 
+/** Ты за рулём, вид сверху: камера едет за тобой, как на «Я учу» (вся трасса целиком — машинка с ноготь, не порулишь) */
+function drawDriving(me: Racer<Entrant>, order: readonly Racer<Entrant>[]): void {
+  const { track } = race;
+  if (!track) return;
+  const others = order.filter((r) => r !== me).map(({ entrant, car }) => ({ car, color: entrant.color, body: entrant.body, alpha: car.status === 'crashed' ? 0.5 : 1, label: entrant.name }));
+  drawRide(track, { me: { car: me.car, color: me.entrant.color, body: me.entrant.body }, others, traffic: trafficOn(track, race.tick), tick: race.tick }, 'top');
+  setDriverHud(me, order);
+}
+
+function setDriverHud(me: Racer<Entrant>, order: readonly Racer<Entrant>[]): void {
+  const { track } = race;
+  if (!track) return;
+  setHud([
+    bold('ты за рулём'),
+    field('место', `${order.indexOf(me) + 1}/${order.length}`),
+    me.car.status === 'finished' ? 'финиш' : lapText(track, me.car.bestS),
+    field('время', secs(race.tick)),
+    !race.running && !race.finished && (started.peek() ? '' : 'жми «Старт гонки»'),
+  ]);
+}
+
 /** Гонка из машины: соперники рядом в перспективе, на приборке — все точками своих цветов; на табло — твоё место и круг */
 function drawFromSeat(order: readonly Racer<Entrant>[]): void {
   const { track } = race;
@@ -114,6 +149,7 @@ function drawFromSeat(order: readonly Racer<Entrant>[]): void {
   const look = ({ entrant, car }: Racer<Entrant>) => ({ car, color: entrant.color, body: entrant.body, alpha: car.status === 'crashed' ? 0.5 : 1 });
   const others = order.filter((r) => r !== mine).map((r) => ({ ...look(r), label: r.entrant.name }));
   drawRide(track, { me: look(mine), others, traffic: trafficOn(track, race.tick), tick: race.tick }, 'cockpit');
+  if (mine.entrant.source === 'driver') return setDriverHud(mine, order);
   setHud([
     bold(mine.entrant.name),
     field('место', `${order.indexOf(mine) + 1}/${order.length}`),
@@ -126,12 +162,19 @@ function drawFromSeat(order: readonly Racer<Entrant>[]): void {
 export const raceTab = {
   enter(): void {
     if (!race.running && !race.finished) prepare();
+    else steerHere();
   },
   frame(frameNo: number): void {
     tickRace(frameNo);
     const { track } = race;
     if (!track) return;
+    const me = driver();
+    if (me) {
+      const waiting = !race.running && !race.finished;
+      aimStick(cockpitOn() ? null : Math.atan2(Math.sin(me.car.angle) * TILT, Math.cos(me.car.angle)), waiting && started.peek());
+    }
     if (cockpitOn()) return drawFromSeat(standings(race.cars));
+    if (me) return drawDriving(me, standings(race.cars));
     drawScene(track, { traffic: trafficOn(track, race.tick), tick: race.tick });
     const [leader] = standings(race.cars);
     for (const { entrant, car } of race.cars) {
