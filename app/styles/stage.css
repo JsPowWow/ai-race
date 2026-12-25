@@ -1,7 +1,7 @@
 /* Трасса: полотно стола, на котором лежит набор; поверх — табло счётчика, баннер, отсчёт */
 .stage { display: flex; flex-direction: column; gap: 12px; min-inline-size: 0; }
 .viewport {
-  position: relative;
+  position: relative; container-type: inline-size; /* кнопки в углу трассы смотрят на её ширину, а не экрана */
   inline-size: 100%;
   aspect-ratio: 16 / 10;
   max-block-size: 72vh;
