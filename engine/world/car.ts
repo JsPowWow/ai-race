@@ -129,6 +129,8 @@ export class Car {
   hill: number;
   /** На вершине горки на скорости машина легчает: 0 — прижата к дороге, 1 — почти в воздухе, руль слушается хуже */
   air: number;
+  /** Попутные, что обгоняют нас насквозь (номера трафика): пока не разъедемся, касание с ними — не авария */
+  passing: Set<number>;
 
   /** Без brain машиной управляют руками (controls) */
   constructor(track: Track, { brain = null, think = null, sensors = DEFAULT_SENSORS }: Driver = {}) {
@@ -172,6 +174,7 @@ export class Car {
     this.finishTick = null;
     this.hill = 0;
     this.air = 0;
+    this.passing = new Set();
   }
 
   get done(): boolean {
@@ -274,6 +277,7 @@ export class Car {
         Object.assign(this, { speed: 0, steer: 0, prevSteer: 0, status: 'driving', crashedInto: null, crashSpeed: 0, hill: 0, air: 0 });
         Object.assign(this.controls, { gas: 0, brake: 0, left: 0, right: 0 });
         Object.assign(this, { road: 0, segIdx: p.idx, bestAlong: this.s, lastImprove: this.ticks, zone: null, slow: false, before: null });
+        this.passing.clear();
         return true;
       }
     }
@@ -340,17 +344,21 @@ export class Car {
 
   hitsTraffic(traffic: TrafficSpot[] | null): boolean {
     if (!traffic) return false;
-    const c = this.corners();
+    const c = this.corners().flat();
     for (const o of traffic) {
-      if (Math.abs(o.x - this.x) > NEAR + 30 || Math.abs(o.y - this.y) > NEAR + 30) continue;
-      if (!o.oncoming && !this.fasterThan(o)) continue; // попутная быстрее нас — объедет сама: сенсоры назад не смотрят, удар сзади не выучишь
-      const p = o.poly;
-      for (let i = 0; i < 4; i++) {
-        const a = c[i], b = c[(i + 1) % 4];
-        for (let e = 0; e < 8; e += 2) {
-          if (segmentT(a[0], a[1], b[0], b[1], p[e], p[e + 1], p[(e + 2) % 8], p[(e + 3) % 8]) >= 0) return true;
-        }
+      const near = Math.abs(o.x - this.x) <= NEAR + 30 && Math.abs(o.y - this.y) <= NEAR + 30;
+      if (!near || !overlaps(c, o.poly)) {
+        this.passing.delete(o.id);
+        continue;
       }
+      // Трафик едет по расписанию и свернуть не может: попутная быстрее нас проезжает насквозь.
+      // Пока она внутри — не авария, даже если мы тем временем разогнались: виновата не наша машина
+      if (this.passing.has(o.id)) continue;
+      if (!o.oncoming && !this.fasterThan(o)) {
+        this.passing.add(o.id);
+        continue;
+      }
+      return true;
     }
     return false;
   }
@@ -379,6 +387,23 @@ export class Car {
     }
     return false;
   }
+}
+
+/** Пересекаются ли два выпуклых четырёхугольника [x0, y0, x1, y1, …]: ищем ось, на которой их тени не встречаются */
+function overlaps(a: number[], b: number[]): boolean {
+  for (const p of [a, b]) {
+    for (let i = 0; i < 8; i += 2) {
+      const nx = p[(i + 3) % 8] - p[i + 1], ny = p[i] - p[(i + 2) % 8]; // перпендикуляр к ребру
+      let aMin = Infinity, aMax = -Infinity, bMin = Infinity, bMax = -Infinity;
+      for (let k = 0; k < 8; k += 2) {
+        const da = a[k] * nx + a[k + 1] * ny, db = b[k] * nx + b[k + 1] * ny;
+        aMin = Math.min(aMin, da); aMax = Math.max(aMax, da);
+        bMin = Math.min(bMin, db); bMax = Math.max(bMax, db);
+      }
+      if (aMax < bMin || bMax < aMin) return false;
+    }
+  }
+  return true;
 }
 
 /** Всё, что видит функция fitness() игрока */

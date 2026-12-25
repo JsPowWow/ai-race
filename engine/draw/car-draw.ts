@@ -14,7 +14,7 @@ import { getPalette, UI_FONT, type Camera, type Palette } from './render.ts';
 
 type Ctx = CanvasRenderingContext2D;
 /** Что нужно, чтобы нарисовать машину: где она и (если есть) что делает. Подходит и Car, и запись заезда */
-export type CarView = Pick<Car, 'x' | 'y' | 'angle'> & Partial<Pick<Car, 'status' | 'done' | 'controls' | 'steer' | 'speed' | 'rayT' | 'sensors' | 'roll' | 'ticks' | 'air'>>;
+export type CarView = Pick<Car, 'x' | 'y' | 'angle'> & Partial<Pick<Car, 'status' | 'done' | 'controls' | 'steer' | 'speed' | 'rayT' | 'sensors' | 'roll' | 'ticks' | 'air' | 'passing'>>;
 /** Машина в стае финала: только место, цвет и прозрачность */
 export type PackCar = { x: number; y: number; angle: number; color: string; alpha?: number };
 
@@ -488,8 +488,9 @@ export function drawSensors(ctx: Ctx, car: CarView, sensors = car.sensors): void
 /**
  * Машины трафика — те же игрушки, попроще: попутные серые со стоп-сигналами, встречные светлые с жёлтыми фарами.
  * Кузов и размер у каждой свой: легковые разных форм, минивэны, фургоны, грузовички с будкой, автобусы.
+ * through — номера тех, кто сейчас обгоняет нашу машину насквозь: они полупрозрачные, видно, что это не авария.
  */
-export function drawTraffic(ctx: Ctx, traffic: TrafficSpot[] | null | undefined): void {
+export function drawTraffic(ctx: Ctx, traffic: TrafficSpot[] | null | undefined, through?: ReadonlySet<number> | null): void {
   if (!traffic) return;
   const p = getPalette();
   // сначала свет фар всех машин, потом сами машины: пятно ложится на асфальт, а не на крышу соседа
@@ -499,6 +500,8 @@ export function drawTraffic(ctx: Ctx, traffic: TrafficSpot[] | null | undefined)
     tail(ctx, o, c, p);
   }
   for (const o of traffic) {
+    const ghost = !!through?.has(o.id);
+    if (ghost) { ctx.save(); ctx.globalAlpha = 0.45; }
     const color = o.oncoming ? p.trafficOncoming : p.traffic;
     const c = cutOf(trafficBody(o), VEHICLES[o.kind]);
     shadow(ctx, o, c, 0.6);
@@ -520,5 +523,6 @@ export function drawTraffic(ctx: Ctx, traffic: TrafficSpot[] | null | undefined)
     const u = o.oncoming ? c.L * 0.45 - 2 : -c.L * 0.45 + 1.5; // фары у встречных, стоп-сигналы у попутных
     for (const y of [-c.W * 0.3, c.W * 0.3]) lamp(ctx, o, u, y, 1.6, 2.6, c.deck, o.oncoming ? p.you : p.kerb);
     upper(ctx, o, c, color, null);
+    if (ghost) ctx.restore();
   }
 }

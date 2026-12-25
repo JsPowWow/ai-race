@@ -13,6 +13,8 @@ import type { Point } from '../engine/world/turtle.ts';
 import { clamp } from '../engine/core/utils.ts';
 import { calm, phone, field } from './ui.ts';
 import { element } from './dom.ts';
+import { stored } from './storage.ts';
+import { isBoolean } from '@reely/basics';
 import { effect } from '@reely/dommy';
 import { listen, size } from '@reely/dommy-kit';
 
@@ -81,8 +83,11 @@ export function drawScene(track: Track, { camera = 'fit', follow = null, traffic
   clear(ctx, canvas);
   cam.apply(ctx, canvas);
   drawTrack(ctx, track, cam, tick);
-  drawTraffic(ctx, traffic);
+  drawTraffic(ctx, traffic, follow?.passing);
 }
+
+/** Лучи сенсоров у твоей машины в заезде: видно, что видит мозг. Мешают смотреть — L прячет (components/view-switch.tsx) */
+export const raysShown = stored('rays', true, isBoolean);
 
 const chase = new Chase();
 const grounds = new WeakMap<Track, Ground>();
@@ -108,13 +113,13 @@ export function drawRide(track: Track, scene: CockpitScene, view: RideView = 'to
     setStageLabel('Трасса, вид из машины');
     const ground = groundOf(track);
     chase.follow(me.car, calm.value ? CHASE.calm : CHASE.smooth, calm.value, ground); // меньше движения — камера поворачивает мягче
-    drawCockpit(ctx, track, viewOf(chase, canvas, ground), { ...scene, dpr });
+    drawCockpit(ctx, track, viewOf(chase, canvas, ground), { ...scene, dpr, rays: raysShown.value });
     drawDash(ctx, track, { me: { ...me.car, speed: me.car.done ? 0 : me.car.speed }, ghost: ghost?.car, others: scene.others, traffic }, dashPlace(), { ...dashColors(), you: me.color, ghost: ghost?.color ?? '' }, dpr);
     return;
   }
   drawScene(track, { camera: 'follow', follow: me.car, traffic, tick });
   for (const rival of [ghost, ...(scene.others ?? [])]) if (rival) paintCar(rival.car, { color: rival.color, body: rival.body, alpha: rival.alpha, label: rival.label });
-  paintCar(me.car, { color: me.color, body: me.body, sensors: true, number: 1, marks: true });
+  paintCar(me.car, { color: me.color, body: me.body, sensors: raysShown.value, number: 1, marks: true });
 }
 
 /**

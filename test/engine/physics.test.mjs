@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Car, CAR, wheelAngle } from '../../engine/world/car.ts';
 import { getTrainingTrack } from '../../engine/world/track.ts';
-import { trafficAt, withTraffic } from '../../engine/world/traffic.ts';
+import { trafficAt, withTraffic, rectPoly } from '../../engine/world/traffic.ts';
 
 const track = getTrainingTrack('warmup');
 
@@ -123,4 +123,25 @@ test('на дорогу встаёт не под колёса потоку; це
     assert.ok(near >= 110, `до ближайшей машины ${near.toFixed(0)} px`);
   } else assert.equal(car.status, 'crashed', 'места нет — стоит, пока не освободится');
   assert.equal(new Car(track).recover(track), false, 'едущую машину не переставляют');
+});
+
+test('попутная обгоняет насквозь: пока не разъехались — не авария, даже если мы разогнались', () => {
+  const car = new Car(track);
+  car.speed = 2;
+  const van = (dx, speed) => {
+    const x = car.x + Math.cos(car.angle) * dx, y = car.y + Math.sin(car.angle) * dx;
+    return [{ id: 7, kind: 'van', x, y, angle: car.angle, speed, oncoming: false, poly: rectPoly(x, y, car.angle, { length: 60, width: 26 }) }];
+  };
+  assert.equal(car.hitsTraffic(van(-40, 5)), false, 'фургон быстрее влез сзади — он объезжает сам');
+  car.speed = 8;
+  assert.equal(car.hitsTraffic(van(-10, 5)), false, 'мы разогнались, пока он внутри, — всё равно не авария');
+  assert.equal(car.hitsTraffic(van(-200, 5)), false, 'разъехались');
+  assert.equal(car.hitsTraffic(van(40, 5)), true, 'а теперь догнали его сами — авария');
+});
+
+test('целиком внутри чужой машины — тоже касание (не только когда пересеклись края)', () => {
+  const car = new Car(track);
+  car.speed = 8;
+  const bus = [{ id: 3, kind: 'bus', x: car.x, y: car.y, angle: car.angle, speed: 1, oncoming: false, poly: rectPoly(car.x, car.y, car.angle, { length: 120, width: 40 }) }];
+  assert.equal(car.hitsTraffic(bus), true);
 });

@@ -36,7 +36,9 @@ type Item = { f: number; haze: number; draw: (c: Ctx) => void; near?: number };
 /** Машина в виде из машины: какая, каким цветом, прозрачность и подпись над ней («мозг», «ты») */
 export type CockpitCar = { car: CarView; color: string; body?: BodyKind | null; alpha?: number; label?: string | null };
 /** Что на трассе в этом кадре: ты, призрак («Я учу»), соперники («Гонка») и поток */
-export type CockpitScene = { me: CockpitCar; ghost?: CockpitCar | null; others?: readonly CockpitCar[]; traffic?: TrafficSpot[] | null; tick?: number; dpr?: number };
+export type CockpitScene = { me: CockpitCar; ghost?: CockpitCar | null; others?: readonly CockpitCar[]; traffic?: TrafficSpot[] | null; tick?: number; dpr?: number;
+  /** Рисовать лучи сенсоров твоей машины (по умолчанию — да) */
+  rays?: boolean };
 
 const KERB = { h: 6, w: 7, dash: 16 }; // бордюр: высота, ширина, длина блока — как в виде сверху
 const DASH = 20, GAP = 28, LINE = 2.6, EDGE_INSET = 8; // пунктир и сплошная — как в render.ts
@@ -499,7 +501,7 @@ export function drawCockpit(ctx: Ctx, track: Track, v: View, scene: CockpitScene
   ctx.globalAlpha = 1;
   carLabels(ctx, v, labels, dpr);
   if (hilly) decals();
-  beams(ctx, v, scene.me.car, p, dpr);
+  if (scene.rays !== false) beams(ctx, v, scene.me.car, p, dpr);
   carShape(ctx, v, scene.me, p, dpr);
   if (sceneryMoves()) paintSparks(ctx, trail, toView, p.spark);
   vignette(ctx, W, H, p.vignette);

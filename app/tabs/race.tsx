@@ -6,7 +6,7 @@
 import { mount, Show, effect } from '@reely/dommy';
 import { TRAFFIC_LEVELS, type TrafficLevel } from '../../engine/world/traffic.ts';
 import { state, persist } from '../state.ts';
-import { drawScene, drawRide, paintCar, paintSensors, trafficOn, setHud, lapText } from '../stage.ts';
+import { drawScene, drawRide, paintCar, paintSensors, trafficOn, setHud, lapText, raysShown } from '../stage.ts';
 import { field, bold, isTyping, phone } from '../ui.ts';
 import { stored } from '../storage.ts';
 import { listen } from '@reely/dommy-kit';
@@ -222,7 +222,7 @@ export const raceTab = {
       paintCar(car, { color: entrant.color, body: entrant.body, alpha: car.status === 'crashed' ? 0.5 : 1, label: named.has(car) ? entrant.name : null });
     }
     const shown = close ? watching : order[0]; // сенсоры — у того, за кем камера, а издалека — у лидера
-    if (shown && !shown.car.done) paintSensors(shown.car);
+    if (shown && !shown.car.done && raysShown.value) paintSensors(shown.car);
     // места, круги и отставания — на табло-флапах; над трассой — только время и что сейчас происходит
     setHud([
       field('время', secs(race.tick)),
