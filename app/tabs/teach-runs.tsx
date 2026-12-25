@@ -29,14 +29,14 @@ const used = () => rows().filter((run) => run.on && run.fits);
 const sampleTotal = () => used().reduce((n, run) => n + run.packed.length, 0);
 /** Можно учить прямо сейчас: примеров хватает и ничего не мешает */
 export const teachReady = (): boolean => !lesson.value && sampleTotal() >= MIN_SAMPLES && canLearn();
-const teachLabel = (short: boolean): string =>
-  lesson.value ? `Учится… ${epoch()}/${lesson.value.total}` : short ? 'Учить мозг' : 'Учить на заездах';
+const teachLabel = (): string =>
+  lesson.value ? `Учится… ${epoch()}/${lesson.value.total}` : 'Учить на заездах';
 
-/** Кнопка «Учить на заездах»; short — короткая, для полоски под трассой на телефоне */
-export function TeachButton({ id, short = false }: { id: string; short?: boolean }): Node {
+/** Кнопка «Учить на заездах» — одна и та же в «Моих заездах» и под трассой на телефоне: два названия сбивали с толку */
+export function TeachButton({ id }: { id: string }): Node {
   return (
     <button className="btn primary" id={id} disabled={() => !teachReady()} onClick={startTraining}>
-      {() => teachLabel(short)}
+      {teachLabel}
     </button>
   );
 }

@@ -259,7 +259,11 @@ function finishRun({ interrupted = false } = {}): void {
   // едем дальше — хватит короткой пометки; «не записан» тут только сбил бы с толку: заезд ведь продолжается
   const note = !saved ? '' : typeof saved === 'string' ? (back ? '' : saved)
     : back ? `Записано ${examples(saved.packed.length)}.` : `Заезд записан: ${examples(saved.packed.length)}${cut}`;
-  const tip = car.status === 'crashed' && mode.peek() === 'me' ? cockpitTip() : '';
+  // мозг разбился или заглох — это не «сломался», а «такого не видел»: подсказываем, что с этим делать (шаг 3 урока)
+  const brainTip = mode.peek() !== 'brain' || finished ? ''
+    : car.status === 'stalled' ? 'Мозг не знает, что тут делать: в твоих заездах такого не было. Прокатись здесь сам плавно и снова «Учить на заездах».'
+    : car.status === 'crashed' ? 'Такого места в твоих заездах, видно, не было — мозг умеет только то, что видел. Подъедь сюда сам, проедь чисто и снова «Учить на заездах».' : '';
+  const tip = car.status === 'crashed' && mode.peek() === 'me' ? cockpitTip() : brainTip;
   showBanner([back, note, tip].filter(Boolean).join(' '), (finished ? FINISH_DELAY : RESTART_DELAY) + (tip ? 3000 : 400), head, finished ? 'finish' : '');
 }
 

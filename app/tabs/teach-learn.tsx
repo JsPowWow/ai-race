@@ -18,7 +18,7 @@ import { stored } from '../storage.ts';
 import { bestRun, trainingSamples } from '../runs.ts';
 import { propose, yourLessonLeg } from '../variants.ts';
 import { getTrainingTrack, type Track } from '../../engine/world/track.ts';
-import { withTraffic } from '../../engine/world/traffic.ts';
+import { withTraffic, TRAFFIC_LEVELS } from '../../engine/world/traffic.ts';
 import { fromEvents, SHAPE_EVENTS } from '../signals.ts';
 import { plural, num } from '../format.ts';
 import { Seg, type Choice } from '../components/controls.tsx';
@@ -46,7 +46,9 @@ export const duel = fromEvents(['save', 'champion', 'config', 'car', 'reset'], (
     return ''; // think.js сломан — мозг не поедет; что не так, скажет вкладка «Код»
   }
   if (you === null && !leg) return '';
-  const youText = you === null ? 'ты: ещё не доезжал' : `ты: ${sec(you)}`;
+  // на какой трассе сравниваем — словами: после роя тут может стоять «Змейка» с машинами, а ездил ты по «Разминке»
+  const machines = state.drive.traffic === 'none' ? '' : `, ${TRAFFIC_LEVELS.find((t) => t.id === state.drive.traffic)?.title.toLowerCase() ?? ''}`;
+  const youText = `«${track.name}»${machines} — ${you === null ? 'ты: ещё не доезжал' : `ты: ${sec(you)}`}`;
   if (!leg) return `${youText} · мозга пока нет`;
   if (leg.seconds === null) return `${youText} · мозг: ${leg.status === 'crashed' ? `разбивается на ${leg.lap}-м круге` : 'не доезжает'}`;
   const brain = tenths(leg.seconds);
@@ -167,7 +169,12 @@ export function trainStep(): Learned | null {
     note: now.fresh ? `обучен на ${runs}` : `${base} + твои заезды`,
   }, `учёба на ${runs}`);
   const outcome = finished ? `доехали ${finished} из ${triesText(TRIES)}, взял лучшую` : `ни одна из ${triesText(TRIES)} не доехала`;
-  const repeats = `Мозг повторяет тебя в ${match}% примеров (${outcome})`;
+  // что было внутри «учёбы» — одной фразой, иначе она выглядит как фокус: нажал — и мозг поехал
+  const first = losses.peek()[0], lastLoss = losses.peek().at(-1);
+  const how = first !== undefined && lastLoss !== undefined
+    ? `Мозг ${now.total} ${plural(now.total, 'раз', 'раза', 'раз')} пересмотрел ${now.samples.length} ${plural(now.samples.length, 'твой пример', 'твоих примера', 'твоих примеров')} и подгонял веса (ошибка ${num(first, 3)} → ${num(lastLoss, 3)}). `
+    : '';
+  const repeats = `${how || 'Мозг '}${how ? 'Повторяет' : 'повторяет'} тебя в ${match}% примеров (${outcome})`;
   if (!attempt) return { text: `${repeats}. Едет так же, как твой`, taken: false };
   const advice = finished ? '' : '. Прокатись ещё пару чистых кругов — плавнее, без рывков руля — или поставь «Много» в «Как учится»';
   if (attempt.mark === 'first') return { text: `${repeats}${finished ? ' и едет сам' : ''}${switched ? `, думает теперь «${titleOf(TEACH_THINK)}»` : ''}${advice}`, taken: true };

@@ -110,7 +110,7 @@ export function Tries({ source, empty, control, duel }: {
         </For>
         <Show when={() => !last()}><p className="timing-empty">{empty}</p></Show>
       </div>
-      <p className="tries-legend"><b>Сила</b> — очки до 100 за три трассы. Не доехал — до 50 за пройденный путь, доехал — от 50 и выше: чем быстрее, тем больше. Рядом — на сколько лучше (+) или хуже (−) твоего мозга.</p>
+      <p className="tries-legend"><b>Сила</b> — очки до 100 за три трассы вместе. Не доехал — до 50 за пройденный путь (сход 38% лучше схода 23%: уехал дальше), доехал — от 50 и выше: чем быстрее, тем больше. Поэтому вариант, быстрый на двух трассах, но сошедший на третьей, может оказаться слабее. Рядом с силой — на сколько лучше (+) или хуже (−) твоего мозга. Одинаковые итоги подряд слиты в одну строку: «поколения 43–72».</p>
       <p className="sr-only" aria={{ ariaLive: 'polite' }}>{() => { const a = last(); return a ? describe(a) : ''; }}</p>
       <Show when={waiting}>
         {(offer) => (
@@ -138,7 +138,7 @@ function PowerCell({ power, base = null, mark }: { power: number; base?: number 
   const diff = base === null ? null : points(power) - points(base);
   // вердикт считает секунды, очки — округлены: «лучше» на доли очка — всё равно «+», а не пусто
   const delta = diff === null || mark === 'same' || mark === 'first' ? null
-    : diff !== 0 ? (diff > 0 ? `+${diff}` : String(diff)) : mark === 'better' ? '+<1' : '−<1';
+    : diff !== 0 ? (diff > 0 ? `+${diff}` : `−${-diff}`) : `${mark === 'better' ? '+' : '−'}${num(Math.abs(power - (base ?? 0)) * 100, 1)}`;
   return (
     <span className="timing-power" role="cell">
       <span className="power-bar" data-base={String(base !== null)} styles={{ '--p': power.toFixed(3), '--b': (base ?? 0).toFixed(3) }} aria={{ ariaHidden: true }} />

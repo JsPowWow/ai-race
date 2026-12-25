@@ -20,12 +20,12 @@ type CheckProps = { id: string; title: string; hint: string; checked: () => bool
  * О какой галочке рассказать. Пояснения под каждой галочкой растягивали колонку на два экрана — теперь одна строка
  * под группой говорит о той галочке, на которую навели, перешли с клавиатуры или которую нажали
  */
-const told = signal<{ id: string; hint: string } | null>(null);
-const DEFAULT_HINT = 'Основа — сколько проехал. Галочки добавляют поправки: что делает каждая, появится здесь, когда наведёшь на неё или отметишь.';
+const told = signal<{ id: string; hint: string; on: () => boolean } | null>(null);
+const DEFAULT_HINT = 'Основа — сколько проехал. Галочки добавляют поправки: что делает каждая и включена ли она, появится здесь, когда наведёшь на неё или нажмёшь.';
 
 /** Галочка: пояснение — в общей строке под группой (aria-describedby связывает их для читалки) */
 function Check({ id, title, hint, checked, disabled, toggle }: CheckProps): Node {
-  const tell = () => (told.value = { id, hint });
+  const tell = () => (told.value = { id, hint, on: checked });
   return (
     <label className="check" data-told={() => String(told.value?.id === id)} onPointerEnter={tell}>
       <input type="checkbox" checked={checked} disabled={disabled ?? false} aria={{ ariaDescribedby: 'tPartsHint' }}
@@ -52,7 +52,7 @@ function FitnessParts(): Node {
         <Check id="own" title="Мой вариант" hint="Своя функция fitness из student/fitness.js (вкладка «Код») вместо галочек."
           checked={own} toggle={(on) => setTrain('ownFitness', on)} />
       </div>
-      <p className="hint parts-hint" id="tPartsHint" aria={{ ariaLive: 'polite' }}>{() => told.value?.hint ?? DEFAULT_HINT}</p>
+      <p className="hint parts-hint" id="tPartsHint" aria={{ ariaLive: 'polite' }}>{() => { const t = told.value; return t ? `${t.on() ? 'Включено' : 'Выключено'}. ${t.hint}` : DEFAULT_HINT; }}</p>
     </fieldset>
   );
 }

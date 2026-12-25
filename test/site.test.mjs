@@ -221,7 +221,7 @@ test('«Я учу»: заезд с другими глазами виден, о�
   assert.match(await page.textContent('#champChip'), /обучен на 1 заезде/);
   // мозг появился — индикатор цели меряет его на «Разминке» той же меркой, что табло «Рост мозга»
   assert.match(await page.textContent('#lesson .goal-meter'), /Цель достигнута|проезжает \d+% этой трассы/);
-  assert.match(await page.textContent('#teachDuel'), /^ты: 0,7 с · мозг: /, 'твоё лучшее время рядом с временем мозга');
+  assert.match(await page.textContent('#teachDuel'), /^«Разминка» — ты: 0,7 с · мозг: /, 'твоё лучшее время рядом с временем мозга');
   // едет мозг — рядом призраком твой лучший заезд (#10); на табло — на сколько он впереди или сзади
   await page.waitForFunction(() => /ты (впереди на|сзади на|рядом)/.test(document.querySelector('#hud').textContent), null, { timeout: 5000 });
 
@@ -267,7 +267,7 @@ test('«Я учу»: заезд с другими глазами виден, о�
 });
 
 
-test('«Я учу» на телефоне: «Мои заезды» далеко внизу — «Учить мозг» прямо под трассой', async () => {
+test('«Я учу» на телефоне: «Мои заезды» далеко внизу — «Учить на заездах» прямо под трассой', async () => {
   const { page, problems, close } = await openPage(SCREENS[1]);
   await page.goto(`${base}app/icon.svg`);
   await page.evaluate(() => {
@@ -278,7 +278,7 @@ test('«Я учу» на телефоне: «Мои заезды» далеко 
   });
   await page.goto(`${base}#teach`);
   await page.waitForSelector('#teachToolbar #dTeach');
-  assert.equal(await page.textContent('#dTeach'), 'Учить мозг');
+  assert.equal(await page.textContent('#dTeach'), 'Учить на заездах');
   await page.tap('#dTeach');
   await page.waitForFunction(() => document.querySelector('[aria-label="Кто рулит"] [data-value="brain"]').getAttribute('aria-pressed') === 'true', null, { timeout: 10000 });
   await close();

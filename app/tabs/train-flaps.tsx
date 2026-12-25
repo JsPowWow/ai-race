@@ -83,7 +83,7 @@ export function updateTrainFlaps(evo: Evolution | null, lead: Car | null, genera
   const me = state.profile;
   const shown: Shown[] = [];
   // лидер — впереди среди тех, кто ещё едет (за ним камера и «Мозг лидера»); доехавшие могут стоять выше него
-  if (lead) shown.push({ id: 'lead', car: lead, name: 'Лидер в пути', color: me.color });
+  if (lead) shown.push({ id: 'lead', car: lead, name: 'Лучший в рое', color: me.color });
   // номер — место машины в поколении: строка не меняет имя, пока табло перещёлкивается
   const best = evo.cars.map((car, i) => ({ car, i })).filter(({ car }) => car !== lead).sort((a, b) => ahead(a.car, b.car)).slice(0, TOP - 1);
   for (const { car, i } of best) shown.push({ id: `car-${i}`, car, name: `Машина №${i + 1}`, color: me.color });
