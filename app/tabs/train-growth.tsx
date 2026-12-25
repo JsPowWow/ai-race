@@ -2,7 +2,7 @@
 // Раньше этот график лежал пятым блоком справа, ниже первого экрана, и мерил «фитнес 50k» — теперь он рядом
 // с трассой и меряет понятное: сколько трассы проехала лучшая и сколько машин роя доехали.
 import { For, Show } from '@reely/dommy';
-import { drawGrowth } from '../../engine/draw/netviz.ts';
+import { drawGrowth, mixedTracks } from '../../engine/draw/netviz.ts';
 import { state, type HistoryEntry } from '../state.ts';
 import { secs, pct } from '../format.ts';
 import { onLook } from '../look.ts';
@@ -27,6 +27,7 @@ const CHANGES_SHOWN = 4;
 
 export function Growth(): Node {
   const last = () => results().history.at(-1);
+  const mixed = () => mixedTracks(results().history); // «Микс»: линия сглажена, времени нет
   const best = () => {
     const entry = last();
     if (!entry) return '—';
@@ -56,8 +57,8 @@ export function Growth(): Node {
       <canvas id="chart" className="chart growth-chart" hidden={() => !results().history.length} aria={{ ariaLabel: 'Рост роя по поколениям: сколько трассы проехала лучшая машина и сколько машин доехали' }}
         elementRef={(canvas) => (chart = canvas)} />
       <p className="legend" id="chartLegend" hidden={() => !results().history.length}>
-        <span className="sw line" />лучшая машина проехала <span className="sw bar" />доехали из роя <span className="sw dot" />финиш
-        <Show when={() => results().history.some((h) => h.finished)}><span className="sw time" />время финиша (справа, выше — быстрее)</Show>
+        <span className="sw line" />{() => (mixed() ? 'лучшая машина проехала (жирная — в среднем за 5 поколений)' : 'лучшая машина проехала')} <span className="sw bar" />доехали из роя <span className="sw dot" />финиш
+        <Show when={() => !mixed() && results().history.some((h) => h.finished)}><span className="sw time" />время финиша (справа, выше — быстрее)</Show>
         <span className="sw mark" />что-то поменял
       </p>
       <Show when={() => changes().length > 0}>

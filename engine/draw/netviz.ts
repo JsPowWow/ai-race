@@ -2,7 +2,24 @@
 import { cssColor as css } from './render.ts';
 
 /** Поколение на графике роста: сколько проехала лучшая, доехала ли, сколько машин доехали из скольких, что поменяли */
-export type GrowthPoint = { gen: number; progressPct: number; finished: boolean; finishers: number; population?: number; changed?: string[]; ticks?: number };
+export type GrowthPoint = { gen: number; progressPct: number; finished: boolean; finishers: number; population?: number; changed?: string[]; ticks?: number; trackName?: string };
+
+/** Сглаживание в «Миксе»: среднее за столько последних поколений */
+const SMOOTH = 5;
+
+/**
+ * Трасса меняется почти каждое поколение («Микс»): проценты разных трасс скачут, а время финиша разных трасс
+ * не сравнить. Тогда линию сглаживаем, а время не рисуем
+ */
+export function mixedTracks(history: readonly GrowthPoint[]): boolean {
+  let changes = 0;
+  for (let i = 1; i < history.length; i++) if (history[i].trackName !== history[i - 1].trackName) changes++;
+  return changes > 3;
+}
+
+/** Время финиша — только на трассе последнего поколения: время разных трасс на одной шкале — каша */
+const timed = (history: readonly GrowthPoint[]): GrowthPoint[] =>
+  mixedTracks(history) ? [] : history.filter((h) => h.trackName === history.at(-1)?.trackName);
 
 /** Холст для рисования: без него (очень старый браузер) рисовать нечем */
 function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
@@ -26,7 +43,8 @@ export function drawGrowth(canvas: HTMLCanvasElement, history: GrowthPoint[]): v
   const muted = css('--muted'), line = css('--line'), accent = css('--you-text'), good = css('--good'), crowd = css('--brain-text'), ink = css('--ink');
   ctx.font = '11px "JetBrains Mono", ui-monospace, monospace';
   // доехала хоть раз — справа шкала времени финиша: на 100% линия «проехала» лежит плашмя, а рой ещё ускоряется
-  const times = history.flatMap((h) => (h.finished && h.ticks ? [h.ticks] : []));
+  const mixed = mixedTracks(history);
+  const times = timed(history).flatMap((h) => (h.finished && h.ticks ? [h.ticks] : []));
   const padL = 40, padR = times.length ? 50 : 10, padT = 14, padB = 20;
   const W = cw - padL - padR, H = ch - padT - padB;
   if (!history.length) {
@@ -76,11 +94,21 @@ export function drawGrowth(canvas: HTMLCanvasElement, history: GrowthPoint[]): v
   });
   ctx.setLineDash([]);
 
-  // линия: сколько проехала лучшая
-  ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-  ctx.beginPath();
-  history.forEach((h, i) => (i ? ctx.lineTo(x(i), y(h.progressPct)) : ctx.moveTo(x(i), y(h.progressPct))));
-  ctx.stroke();
+  // линия: сколько проехала лучшая. В «Миксе» — тонкой по поколениям и жирной в среднем: видно, растёт ли рой, а не какая трасса выпала
+  const polyline = (values: number[]): void => {
+    ctx.beginPath();
+    values.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v))));
+    ctx.stroke();
+  };
+  const raw = history.map((h) => h.progressPct);
+  ctx.strokeStyle = accent; ctx.lineJoin = 'round';
+  if (mixed) {
+    ctx.lineWidth = 1.2; ctx.globalAlpha = 0.4; polyline(raw); ctx.globalAlpha = 1;
+    const mean = raw.map((_, i) => { const part = raw.slice(Math.max(0, i - SMOOTH + 1), i + 1); return part.reduce((a, b) => a + b, 0) / part.length; });
+    ctx.lineWidth = 2.5; polyline(mean);
+  } else {
+    ctx.lineWidth = 2.5; polyline(raw);
+  }
   ctx.fillStyle = good;
   history.forEach((h, i) => {
     if (!h.finished) return;
@@ -95,8 +123,10 @@ export function drawGrowth(canvas: HTMLCanvasElement, history: GrowthPoint[]): v
  */
 function growthTimes(ctx: CanvasRenderingContext2D, history: GrowthPoint[], x: (i: number) => number,
   box: { top: number; bottom: number; right: number; color: string; label: string }): void {
-  const secs = history.map((h) => (h.finished && h.ticks ? h.ticks / 60 : null));
-  const known = secs.filter((s): s is number => s !== null);
+  // другая трасса — пропускаем, не разрывая линию; не доехала на этой — разрыв
+  const track = history.at(-1)?.trackName;
+  const secs = history.map((h) => (h.trackName !== track ? undefined : h.finished && h.ticks ? h.ticks / 60 : null));
+  const known = secs.filter((s): s is number => typeof s === 'number');
   // первый финиш обычно очень медленный: шкала — не дальше полутора лучших времён, медленнее — прижато к низу
   const fast = Math.min(...known), slow = Math.min(Math.max(...known), fast * 1.5);
   const span = Math.max(1, slow - fast);
@@ -108,6 +138,7 @@ function growthTimes(ctx: CanvasRenderingContext2D, history: GrowthPoint[], x: (
   ctx.beginPath();
   let pen = false;
   secs.forEach((s, i) => {
+    if (s === undefined) return;
     if (s === null) { pen = false; return; }
     if (pen) ctx.lineTo(x(i), y(s)); else ctx.moveTo(x(i), y(s));
     pen = true;
