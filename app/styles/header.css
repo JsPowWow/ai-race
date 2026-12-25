@@ -56,6 +56,17 @@
 :root[data-theme="dark"] .theme-icon { background: currentColor; }
 :root[data-theme="light"] .theme-icon { background: transparent; }
 
+/* планшет: всё в одну-две строки без «сироты» — тема одной иконкой (подпись — в aria-label и подсказке),
+   а уже 900 px вкладки уходят на свою строку целиком, статус мозга остаётся рядом с логотипом */
+@media (max-width: 1180px) {
+  .theme-label { display: none; }
+  .theme-toggle { padding-inline: 9px; }
+  .champ { min-inline-size: 6em; }
+}
+@media (max-width: 900px) {
+  .tabs { order: 2; inline-size: 100%; }
+  .tabs button { flex: 1 1 auto; justify-content: center; }
+}
 @media (max-width: 700px) {
   .topbar { gap: 10px; padding-block: 8px; }
   .brand { font-size: 19px; }
