@@ -8,6 +8,7 @@ import { maxCurve } from '../../engine/world/car.ts';
 import type { Track } from '../../engine/world/track.ts';
 import { paintCar, paintPack, paintScreen, toScreen } from '../stage.ts';
 import type { FinalEntry } from './entries.ts';
+import { phone } from '../ui.ts';
 
 const OUT_VISIBLE_TICKS = 90;      // сколько ещё видно машину после схода
 const FINISH_VISIBLE_TICKS = 40;   // и после финиша
@@ -153,10 +154,15 @@ function drawLabel(ctx: CanvasRenderingContext2D, { x, y, text, dpr, strong }: L
   ctx.fillText(text, tx, y);
 }
 
+/** Высота полосы прогресса, CSS px: на телефоне ниже — там трасса и так маленькая */
+const stripHeight = () => (phone.peek() ? 40 : 58);
+/** Сколько CSS px снизу холста занимает полоса прогресса (отступ + высота) — камера не прячет под неё трассу */
+export const stripSpace = () => 12 + stripHeight();
+
 /** Полоса прогресса внизу: каждый участник — точка на пути от старта до финиша */
 export function drawProgressStrip(order: Placed[], { foundId = null }: { foundId?: string | null } = {}): void {
   paintScreen((ctx: CanvasRenderingContext2D, W: number, H: number, dpr: number) => {
-    const margin = 12 * dpr, height = 58 * dpr, pad = 10 * dpr;
+    const margin = 12 * dpr, height = stripHeight() * dpr, pad = 10 * dpr;
     // подписи — по их настоящей ширине: на проекторе крупнее, и «ФИНИШ» не должен вылезать за край полосы
     ctx.font = `700 ${12 * dpr}px ${UI_FONT}`;
     const start = ctx.measureText('СТАРТ').width, finish = ctx.measureText('ФИНИШ').width;

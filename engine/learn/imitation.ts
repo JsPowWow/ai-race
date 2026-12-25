@@ -44,11 +44,11 @@ export const EARLY_CRASH = 10;       // авария раньше 10% заезд
  * Возвращает примеры, которые стоит записать, или строку — почему заезд не записан.
  */
 export function keptFromRun(samples: Sample[], end: Exclude<CarStatus, 'driving'> | 'stopped', progressPct: number): Sample[] | string {
-  if (end === 'stalled') return 'Заезд не записан: машина стояла — такому не учим';
-  if (end === 'timeout') return 'Заезд не записан: не успел доехать';
-  if (end === 'crashed' && progressPct < EARLY_CRASH) return 'Заезд не записан: проехал совсем мало';
+  if (end === 'stalled') return 'Заезд не записан: машина стояла — такому не учим.';
+  if (end === 'timeout') return 'Заезд не записан: не успел доехать.';
+  if (end === 'crashed' && progressPct < EARLY_CRASH) return 'Заезд не записан: проехал совсем мало.';
   const kept = end === 'crashed' ? samples.slice(0, -DROP_BEFORE_CRASH) : samples;
-  return kept.length < MIN_RUN ? 'Заезд не записан: слишком короткий' : kept;
+  return kept.length < MIN_RUN ? 'Заезд не записан: слишком короткий.' : kept;
 }
 
 const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));

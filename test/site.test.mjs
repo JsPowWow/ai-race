@@ -103,6 +103,8 @@ for (const screen of SCREENS) {
     await page.click('#rView');
     assert.equal(await page.getAttribute('#rView', 'aria-pressed'), 'true');
     await page.waitForFunction(() => document.querySelector('#stage').getAttribute('aria-label') === 'Трасса, вид из машины');
+    await page.click('#rSound'); // звук мотора и на гонке: Web Audio без ошибок
+    assert.equal(await page.getAttribute('#rSound', 'aria-pressed'), 'true');
     await page.click('#rStart');
     await page.waitForFunction(() => /место/.test(document.querySelector('#hud').textContent), null, { timeout: 5000 });
     const { scroll, width } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: innerWidth }));
@@ -151,7 +153,8 @@ test('телефон: вместо кнопок — джойстик; сверх
   const ahead = await page.evaluate(() => (parseFloat(getComputedStyle(document.querySelector('#stickBase svg')).rotate) || 0) * Math.PI / 180 - Math.PI / 2);
   await page.mouse.move(x + Math.cos(ahead) * 40, y + Math.sin(ahead) * 40, { steps: 4 });
   assert.equal(await page.getAttribute('#stickBase', 'class'), 'stick-base is-gas', 'по ходу — только газ, руль прямо');
-  await page.waitForFunction(() => /скорость [1-9]/.test(document.querySelector('#hud').textContent), null, { timeout: 3000 });
+  // на телефоне табло в одну строку, без скорости: машина поехала — пошло время (до газа оно стоит на нуле)
+  await page.waitForFunction(() => /время [1-9]|время 0,[1-9]/.test(document.querySelector('#hud').textContent), null, { timeout: 3000 });
   await page.mouse.up();
   assert.equal(await page.getAttribute('#stickBase', 'class'), 'stick-base');
   await close();

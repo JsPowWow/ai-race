@@ -17,7 +17,7 @@ import { standings, resultText, nominations, winStreak, beatBots, yourRace, driv
 import type { Racer, Award } from './race-results.ts';
 import type { FlapRow } from '../components/flap-board.tsx';
 import { flipRows } from '../components/flip-rows.ts';
-import { steerWith, applyKeys } from '../manual-drive.ts';
+import { steerWith, applyKeys, buzz } from '../manual-drive.ts';
 import { cockpitTip } from '../components/view-switch.tsx';
 
 export const DEFAULT_SEED = 'урок-1';
@@ -115,6 +115,8 @@ function advance(): void {
     const traffic = trafficOn(track, race.tick);
     const handsOn = !!me && !me.car.done;
     if (handsOn) applyKeys(me.car.speed);
+    // ещё не тронулся с места — не «глохнет»: человек мог засмотреться на старте, время и так идёт
+    if (handsOn && me.car.distance === 0) me.car.lastImprove = me.car.ticks;
     let driving = 0;
     let lead = race.leaderAt[race.tick] ?? track.startS;
     for (const { car } of race.cars) {
@@ -132,8 +134,11 @@ function advance(): void {
 /** Ты доехал или разбился, а гонка идёт дальше: сказать сразу, а не когда доедут все */
 function driverDone(me: Racer<Entrant>): void {
   if (me.car.status !== 'finished') {
-    const tip = cockpitTip();
-    return showBanner(`R или «Заново» — новый старт.${tip ? ` ${tip}` : ''}`, tip ? 4200 : 2600, 'Авария!');
+    const crashed = me.car.status === 'crashed';
+    if (crashed) buzz();
+    const tip = crashed ? cockpitTip() : '';
+    const head = crashed ? 'Авария!' : me.car.status === 'stalled' ? 'Заглох.' : 'Время вышло.';
+    return showBanner(`R или «Заново» — новый старт.${tip ? ` ${tip}` : ''}`, tip ? 4200 : 2600, head);
   }
   const place = standings(race.cars).indexOf(me) + 1;
   showBanner(secs(me.car.finishTick ?? me.car.ticks), 2600, place === 1 ? 'Ты первый!' : `Финиш: ${place}-й`, 'finish');

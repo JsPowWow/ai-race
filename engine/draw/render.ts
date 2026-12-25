@@ -62,17 +62,27 @@ export class Camera {
   /** 'fit' — вся трасса целиком, иначе ('follow') — крупно за машиной */
   mode = 'fit';
   ready = false;
-  update(canvas: HTMLCanvasElement, track: Track, target: (Point & { angle?: number }) | null | undefined, dpr: number): void {
+  /** Сколько px холста сверху и снизу закрыто табло и кнопками: вся трасса вписывается в то, что между ними */
+  inset = { top: 0, bottom: 0 };
+  update(canvas: HTMLCanvasElement, track: Track, target: (Point & { angle?: number; speed?: number }) | null | undefined, dpr: number): void {
     const W = canvas.width, H = canvas.height;
     if (this.mode === 'fit' || !target) {
       const b = track.bbox, pad = 40;
-      const s = Math.min(W / (b.maxX - b.minX + pad * 2), H / ((b.maxY - b.minY + pad * 2) * TILT)); // пол сжат наклоном
-      this.scale = s; this.x = (b.minX + b.maxX) / 2; this.y = (b.minY + b.maxY) / 2; this.ready = true;
+      const { top, bottom } = this.inset, free = Math.max(H * 0.5, H - top - bottom);
+      const s = Math.min(W / (b.maxX - b.minX + pad * 2), free / ((b.maxY - b.minY + pad * 2) * TILT)); // пол сжат наклоном
+      // середина трассы — посередине свободного места, а не всего холста
+      const shift = free < H - top - bottom ? 0 : (top - bottom) / 2;
+      this.scale = s; this.x = (b.minX + b.maxX) / 2; this.y = (b.minY + b.maxY) / 2 - shift / (s * TILT); this.ready = true;
     } else {
-      const s = dpr * (W / dpr < 520 ? 0.95 : 1.4); // крупный план: секции трассы заполняют полотно
-      // Смотрим вперёд по ходу: водителю важна дорога впереди, а не позади
-      const lead = (0.25 * Math.min(W, H)) / s;
-      const aim = { x: target.x + Math.cos(target.angle ?? 0) * lead, y: target.y + Math.sin(target.angle ?? 0) * lead };
+      // крупный план: секции трассы заполняют полотно. На телефоне — чуть дальше: экран маленький, а дорогу впереди
+      // надо увидеть заранее (на полной скорости машина проезжает 300 px в секунду)
+      const s = dpr * (W / dpr < 520 ? 0.72 : 1.4);
+      // Смотрим вперёд по ходу, и чем быстрее, тем дальше: водителю важна дорога впереди, а не позади
+      const fast = Math.min(1, Math.max(0, target.speed ?? 0) / 5);
+      const lead = ((0.2 + 0.15 * fast) * Math.min(W, H)) / s;
+      // табло сверху и снизу разной высоты — машина держится посередине того, что между ними
+      const { top, bottom } = this.inset, shift = Math.max(-H / 4, Math.min(H / 4, (top - bottom) / 2));
+      const aim = { x: target.x + Math.cos(target.angle ?? 0) * lead, y: target.y + Math.sin(target.angle ?? 0) * lead - shift / (s * TILT) };
       if (!this.ready || Math.abs(this.scale - s) > 0.5) { this.x = aim.x; this.y = aim.y; }
       this.scale = s;
       this.x += (aim.x - this.x) * 0.15;

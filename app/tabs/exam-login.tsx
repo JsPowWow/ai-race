@@ -97,7 +97,7 @@ type Hint = { tone: 'good' | 'bad' | null; text: string; user: GitHubUser | null
 function hint(): Hint {
   const say = (text: string, tone: Hint['tone'] = null): Hint => ({ tone, text, user: null });
   const login = currentLogin();
-  if (!login) return say('Впиши логин — без него файл для сдачи не скачать.');
+  if (!login) return say('Логин кладётся в печать: по нему ведущие финала узнают, чей это файл.');
   if (!loginLooksValid()) return say('Так логин на GitHub не пишется: латиница, цифры и дефис, до 39 символов.', 'bad');
   const check = checks.value.get(login.toLowerCase());
   if (!check || check.status === 'checking') return say('Проверяем на GitHub…');

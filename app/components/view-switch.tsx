@@ -6,7 +6,7 @@ import { isBoolean } from '@reely/basics';
 import { listen } from '@reely/dommy-kit';
 import { stored } from '../storage.ts';
 import { state } from '../state.ts';
-import { isTyping, calm } from '../ui.ts';
+import { isTyping, calm, phone } from '../ui.ts';
 import { showBanner, raysShown } from '../stage.ts';
 
 const cockpit = stored('cockpit', false, isBoolean);
@@ -26,7 +26,9 @@ const tipped = stored('cockpitTip', false, isBoolean);
 export function cockpitTip(): string {
   if (cockpit.peek() || tipped.peek()) return '';
   tipped.value = true;
-  return 'Сверху поворот не разглядеть? Нажми V — поедешь «из машины».';
+  return phone.peek()
+    ? 'Сверху поворот не разглядеть? Кнопка с машинкой справа — поедешь «из машины».'
+    : 'Сверху поворот не разглядеть? Нажми V — поедешь «из машины».';
 }
 
 export function toggleCockpit(): void {

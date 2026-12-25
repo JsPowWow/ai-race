@@ -14,6 +14,7 @@ import { secs } from '../format.ts';
 import { element } from '../dom.ts';
 import { Seg, Select, type Choice } from '../components/controls.tsx';
 import { ViewSwitch, cockpitOn } from '../components/view-switch.tsx';
+import { SoundSwitch, hearRide } from '../components/sound-switch.tsx';
 import { Entrants, entrants, addMine, addDriver } from './race-entrants.tsx';
 import { Board, Awards } from './race-board.tsx';
 import './race-flaps.tsx';
@@ -97,7 +98,7 @@ mount(element('#racePanel'), () => (
 ));
 mount(element('#raceToolbar'), Toolbar);
 mount(element('#raceAwards'), Awards);
-mount(element('#raceView'), () => <ViewSwitch id="rView" />);
+mount(element('#raceView'), () => <><SoundSwitch id="rSound" /><ViewSwitch id="rView" /></>);
 // R — заново, как на «Я учу»: врезался — сразу новый старт. Только когда ты за рулём: смотреть гонку ботов R не мешает
 listen(window, 'keydown', (e) => {
   if (e.code !== 'KeyR' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || state.tab !== 'race' || isTyping(e.target) || !driver()) return;
@@ -161,7 +162,13 @@ function labelled(order: readonly Racer<Entrant>[], first: Racer<Entrant> | unde
 function drawDriving(me: Racer<Entrant>, order: readonly Racer<Entrant>[]): void {
   const { track } = race;
   if (!track) return;
-  const others = order.filter((r) => r !== me).map(({ entrant, car }) => ({ car, color: entrant.color, body: entrant.body, alpha: car.status === 'crashed' ? 0.5 : 1, label: entrant.name }));
+  // подпись соперника — только если рядом нет твоей машины и другой подписи: на старте все стоят в куче, и имя легло бы на тебя
+  const named: Racer<Entrant>['car'][] = [me.car];
+  const others = order.filter((r) => r !== me).map(({ entrant, car }) => {
+    const free = car.status !== 'crashed' && !named.some((o) => Math.hypot(o.x - car.x, o.y - car.y) < LABEL_GAP);
+    if (free) named.push(car);
+    return { car, color: entrant.color, body: entrant.body, alpha: car.status === 'crashed' ? 0.5 : 1, label: free ? entrant.name : undefined };
+  });
   drawRide(track, { me: { car: me.car, color: me.entrant.color, body: me.entrant.body }, others, traffic: trafficOn(track, race.tick), tick: race.tick }, 'top');
   setDriverHud(me, order);
 }
@@ -170,7 +177,7 @@ function setDriverHud(me: Racer<Entrant>, order: readonly Racer<Entrant>[]): voi
   const { track } = race;
   if (!track) return;
   setHud([
-    bold('ты за рулём'),
+    !phone.value && bold('ты за рулём'), // на телефоне табло в одну строку: дорога впереди важнее
     field('место', `${order.indexOf(me) + 1}/${order.length}`),
     me.car.status === 'finished' ? 'финиш' : lapText(track, me.car.bestS),
     field('время', secs(race.tick)),
@@ -179,9 +186,8 @@ function setDriverHud(me: Racer<Entrant>, order: readonly Racer<Entrant>[]): voi
 }
 
 /** Гонка из машины: соперники рядом в перспективе, на приборке — все точками своих цветов; на табло — твоё место и круг */
-function drawFromSeat(order: readonly Racer<Entrant>[]): void {
+function drawFromSeat(mine: Racer<Entrant> | undefined, order: readonly Racer<Entrant>[]): void {
   const { track } = race;
-  const mine = seatNow(order);
   if (!track || !mine) return;
   const look = ({ entrant, car }: Racer<Entrant>) => ({ car, color: entrant.color, body: entrant.body, alpha: car.status === 'crashed' ? 0.5 : 1 });
   const others = order.filter((r) => r !== mine).map((r) => ({ ...look(r), label: r.entrant.name }));
@@ -210,11 +216,17 @@ export const raceTab = {
       const waiting = !race.running && !race.finished;
       aimStick(cockpitOn() ? null : Math.atan2(Math.sin(me.car.angle) * TILT, Math.cos(me.car.angle)), waiting && started.peek());
     }
-    if (cockpitOn()) return drawFromSeat(standings(race.cars));
-    if (me) return drawDriving(me, standings(race.cars));
     const order = standings(race.cars);
     const close = cameraNow() === 'follow';
-    const watching = close ? watchNow(order) : undefined;
+    // кого слышно: за кем камера; издалека — лидера. Рядом — моторы соперников и трафика
+    const heard = cockpitOn() ? seatNow(order) : me ?? (close ? watchNow(order) : order[0]);
+    hearRide(heard?.car, [
+      ...(trafficOn(track, race.tick) ?? []),
+      ...race.cars.filter((r) => r !== heard && !r.car.done).map(({ car }) => ({ x: car.x, y: car.y, speed: car.speed, loud: 0.8 })),
+    ]);
+    if (cockpitOn()) return drawFromSeat(heard, order);
+    if (me) return drawDriving(me, order);
+    const watching = close ? heard : undefined;
     drawScene(track, { camera: cameraNow(), follow: watching?.car ?? null, traffic: trafficOn(track, race.tick), tick: race.tick });
     const named = labelled(order, close ? watching : order[0], close);
     // подписанные — последними: иначе соседняя машина ляжет поверх подписи

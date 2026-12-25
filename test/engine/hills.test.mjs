@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Car, CAR } from '../../engine/world/car.ts';
-import { getTrainingTrack, pointAt } from '../../engine/world/track.ts';
+import { getTrainingTrack, generateTrack, pointAt, TRAINING_TRACKS, DRIVE_TRACKS } from '../../engine/world/track.ts';
 import { heightAt, groundAt, slopeAt, footOf, BANK } from '../../engine/world/hills.ts';
 
 const hills = getTrainingTrack('hills');
@@ -107,4 +107,45 @@ test('на вершине на скорости машина легчает: р�
     return car.angle - p.angle;
   };
   assert.ok(turn(hills, top.s) < turn(flat, 300) * 0.8, 'на вершине руль слабее');
+});
+
+test('на трассах по seed тоже горки: не у старта, не у развилки, и одинаковые у всех', () => {
+  let total = 0;
+  for (let i = 0; i < 30; i++) {
+    const t = generateTrack(`горки-${i}`);
+    assert.ok(t.hills, `горки-${i}: есть горка`);
+    for (let s = -250; s <= 250; s += 10) assert.equal(heightAt(t, s), 0, `горки-${i}: у старта ровно (${s})`);
+    for (const isl of t.islands) {
+      for (let s = isl.sign.s - 150; s <= Math.max(isl.forkS, isl.mergeS) + 200; s += 10) {
+        assert.equal(heightAt(t, s), 0, `горки-${i}: у развилки ровно (${Math.round(s)})`);
+      }
+    }
+    for (let s = 0; s < t.lap; s += 20) assert.ok(Math.abs(slopeAt(t, s)) < 0.34, `горки-${i}: уклон не круче 1 к 3`);
+    total += t.hills.filter((h, k) => h > 0.01 && !(t.hills[k - 1] > 0.01)).length;
+  }
+  assert.ok(total >= 40, `горок на 30 трассах — ${total}`);
+  assert.deepEqual(generateTrack('финал-2026').hills, generateTrack('финал-2026').hills);
+});
+
+test('трассы для езды руками — все с горками, учебные — плоские; откос не ложится на соседний кусок дороги', () => {
+  for (const { id } of TRAINING_TRACKS) assert.equal(getTrainingTrack(id).hills, undefined, `${id}: учебная — плоская`);
+  for (const { id } of DRIVE_TRACKS) {
+    const t = getTrainingTrack(id);
+    assert.ok(t.hills, `${id}: есть горки`);
+    for (let s = -250; s <= 250; s += 10) assert.equal(heightAt(t, s), 0, `${id}: у старта ровно (${s})`);
+    for (let s = 0; s < t.lap; s += 20) assert.ok(Math.abs(slopeAt(t, s)) < 0.34, `${id}: уклон не круче 1 к 3`);
+    // откос горки не дотягивается до другого куска кольца (рядом по прямой, но далеко по дороге — например, за шпилькой)
+    const { center, cum, lap, width } = t;
+    const ring = (a, b) => { const d = Math.abs(a - b) % lap; return Math.min(d, lap - d); };
+    for (let i = 0; i < center.length; i += 2) {
+      const h = heightAt(t, cum[i]);
+      if (h < 0.5) continue;
+      const reach = width / 2 + BANK.kerb + footOf(h);
+      for (let j = 0; j < center.length; j += 2) {
+        if (ring(cum[i], cum[j]) < 2 * reach) continue;
+        const d = Math.hypot(center[j].x - center[i].x, center[j].y - center[i].y);
+        assert.ok(d > reach + width / 2, `${id}: откос у s=${Math.round(cum[i])} ложится на дорогу у s=${Math.round(cum[j])}`);
+      }
+    }
+  }
 });

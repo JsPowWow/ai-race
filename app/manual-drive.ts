@@ -32,6 +32,7 @@ export function press(key: string, down: boolean): boolean {
 
 listen(window, 'keydown', (e) => {
   if (isTyping(e.target)) return;
+  touched = false;
   if (!e.repeat && e.key.startsWith('Arrow')) touchPad(); // стрелка — как пульт: руками не рулили — вкладка пересадит за руль
   const handled = e.repeat ? !!target && e.key.startsWith('Arrow') : press(e.key, true);
   if (handled) e.preventDefault();
@@ -54,9 +55,17 @@ export function applyKeys(speed: number): boolean {
   return eased;
 }
 
+let touched = false; // рулили пальцем по экрану, а не клавиатурой
+
 /** Тронули пульт или джойстик на экране: если руками пока не рулят — вкладка пересадит тебя за руль */
 export function touchPad(): void {
+  touched = true;
   if (!target) onPadTouch?.();
+}
+
+/** Врезался, рулишь с телефона — коротко дрогнуть: глаза на дороге, удар слышно пальцем. Где вибрации нет — ничего */
+export function buzz(): void {
+  if (touched) navigator.vibrate?.(90);
 }
 
 for (const button of $$('.pad button')) {

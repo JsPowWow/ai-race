@@ -144,8 +144,8 @@ body:not([data-tab="teach"]) #teachView { display: none; }
     padding: 16px 16px 10px; z-index: 3;
   }
   :is(body[data-tab="teach"], body[data-tab="race"][data-driver]) .banner[data-kind="finish"] b { font-size: 20px; }
-  /* остальные таблички («Авария!», «Круг 2») — над кнопками вида, а не на джойстике */
-  :is(body[data-tab="teach"], body[data-tab="race"][data-driver]) .banner:not([data-kind="finish"]) { inset-block-end: 156px; }
+  /* остальные таблички («Авария!», «Круг 2») — строкой под табло, помельче: дорога впереди должна оставаться видна */
+  :is(body[data-tab="teach"], body[data-tab="race"][data-driver]) .banner:not([data-kind="finish"]) { font-size: 12px; padding: 5px 8px; }
 }
 
 /* На десктопе трасса — полотно на всю высоту экрана под строкой шага, а не окошко 16:10 */

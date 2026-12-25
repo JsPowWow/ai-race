@@ -17,6 +17,7 @@ import { messageOf } from '@reely/basics';
 import { num } from '../format.ts';
 
 const LIVE_ROWS = 10; // в живой таблице — первая десятка (и найденный участник, если он ниже)
+const FLAP_ROWS = 40; // табло-флапы у трассы высокие: там — сколько влезет, а не пустые плитки под десяткой
 
 /**
  * Строка участника: place — место (null — мест ещё нет), move — на сколько мест поднялся (+) или опустился (−),
@@ -26,8 +27,8 @@ const LIVE_ROWS = 10; // в живой таблице — первая деся�
 export type RacerLine = { kind: 'racer'; key: string; entry: FinalEntry; place: number | null; move: number; value: string; short: string; note?: string };
 /** Ключи служебных строк начинаются с @ — в нике GitHub такого знака не бывает */
 export type Line = RacerLine | { kind: 'gap'; key: '@gap' } | { kind: 'empty'; key: '@empty' };
-/** flapTitle — заголовок табло-флапов: короткий, на плитки */
-type BoardView = { title: string; flapTitle: string; counts: string; lines: Line[] };
+/** flapTitle — заголовок табло-флапов: короткий, на плитки; flapLines — строки для них, если их больше, чем в таблице */
+type BoardView = { title: string; flapTitle: string; counts: string; lines: Line[]; flapLines?: Line[] };
 
 const racerLine = (entry: FinalEntry, place: number | null = null, value = '', move = 0, short = value): RacerLine =>
   ({ kind: 'racer', key: entry.id, entry, place, move, value, short });
@@ -64,11 +65,17 @@ function liveView(): BoardView {
     if (car.status === 'driving') return racerLine(row.entry, i + 1, `${Math.floor(car.progress * 100)}%`);
     return racerLine(row.entry, i + 1, resultText(row.result), 0, shortResult(row.result));
   };
-  const lines: Line[] = order.slice(0, LIVE_ROWS).map((_, i) => line(i));
   const foundId = found()?.id;
   const foundAt = foundId ? order.findIndex((x) => x.row.entry.id === foundId) : -1;
-  if (foundAt >= LIVE_ROWS) lines.push({ kind: 'gap', key: '@gap' }, line(foundAt));
+  const top = (n: number): Line[] => {
+    const lines: Line[] = order.slice(0, n).map((_, i) => line(i));
+    if (foundAt >= n) lines.push({ kind: 'gap', key: '@gap' }, line(foundAt));
+    return lines;
+  };
+  const flapLines = top(FLAP_ROWS);
+  const lines = flapLines.length > LIVE_ROWS ? top(LIVE_ROWS) : flapLines;
   return {
+    flapLines,
     title: `${stageLabel(stage.value)} · live`,
     flapTitle: `${stageLabel(stage.value)} · в пути`,
     counts: `На трассе ${count.driving} · финиш ${count.finished} · сошли ${count.out}`,

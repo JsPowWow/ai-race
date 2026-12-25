@@ -27,7 +27,7 @@ const RECIPES = [
   {
     name: 'Торетто', color: '#1c7ed6', body: 'sport', think: 'smooth',
     sensors: { count: 7, spread: 120, length: 180 }, hidden: [8],
-    generations: 120, population: 60, rate: 0.1, fitness: bySpeed,
+    generations: 160, population: 60, rate: 0.1, fitness: bySpeed,
     // сначала попутные, потом и встречные на половине трасс: только с попутными он не доезжал гонку со встречными
     tracksFor: (g) => {
       const traffic = g < 40 ? 'same' : 'all';

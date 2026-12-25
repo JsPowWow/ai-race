@@ -33,7 +33,7 @@ const GAP: FlapRow<Key> = { id: '@gap', color: 'transparent', cells: { place: ''
 /** Строки, что влезут в max: сверху по порядку, а найденный — всегда на виду, после «···» */
 function rows(max: number): FlapRow<Key>[] {
   const foundId = found()?.id;
-  const all = view.value.lines.flatMap((line): FlapRow<Key>[] => (line.kind === 'racer' ? [toRow(line, foundId)] : line.kind === 'gap' ? [GAP] : []));
+  const all = (view.value.flapLines ?? view.value.lines).flatMap((line): FlapRow<Key>[] => (line.kind === 'racer' ? [toRow(line, foundId)] : line.kind === 'gap' ? [GAP] : []));
   if (all.length <= max) return all;
   const at = all.findIndex((row) => row.you);
   if (at < max) return all.slice(0, max);

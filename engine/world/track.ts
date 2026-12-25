@@ -2,7 +2,7 @@
 import { hashString, clamp, segmentT, mulberry32 } from '../core/utils.ts';
 import { drawRing, randomRing, SIGN_GAP, ZONE, type Point, type Side, type Command, type Ring } from './turtle.ts';
 import type { Traffic, TrafficLevel, TrafficSpot } from './traffic.ts';
-import { heightsOf, type Hill } from './hills.ts';
+import { heightsOf, footOf, BANK, type Hill } from './hills.ts';
 
 export type { Point, Side, Command } from './turtle.ts';
 
@@ -445,7 +445,7 @@ export const TRAINING_TRACKS: TrainingTrack[] = [
 ];
 
 /**
- * Трассы, чтобы покататься руками на «Я учу»: длиннее и шире учебных, поэтому круга два.
+ * Трассы, чтобы покататься руками на «Я учу»: длиннее и шире учебных, поэтому круга два. Все три — с горками.
  * Рой, экзамен и контрольный заезд их не берут: на учебных выучены боты и меряется сила мозга.
  * Стороны кольца — по очереди вправо, вниз, влево, вверх; 'fit' — на двух первых, они поперёк друг друга.
  */
@@ -459,6 +459,8 @@ export const DRIVE_TRACKS: TrainingTrack[] = [
       ['line', 600], ['arc', 40, 500], ['arc', -40, 500], ['line', 600], ['arc', 90, 420],
       ['line', 200], ['arc', 60, 380], ['arc', -60, 380], ['line', 100], ['arc', 90, 450],
     ],
+    // пологие длинные холмы на прямых: дорога катится волнами, на вершине на полной скорости машина легчает
+    hills: [[0.11, 600, 40], [0.335, 600, 45], [0.51, 600, 36], [0.665, 500, 30], [0.855, 400, 24]],
   },
   {
     // повороты один за другим и двойная шпилька: тормозить вовремя
@@ -469,6 +471,8 @@ export const DRIVE_TRACKS: TrainingTrack[] = [
       ['line', 600], ['arc', -70, 230], ['arc', 140, 230], ['arc', -70, 230], ['line', 200], ['arc', 90, 260],
       ['line', 900], ['arc', -180, 200], ['arc', 180, 200], ['line', 200], ['arc', 90, 260],
     ],
+    // горная дорога: подъёмы между связками поворотов, а за вершиной — сразу поворот; самый высокий — перед двойной шпилькой
+    hills: [[0.105, 600, 40], [0.33, 600, 45], [0.505, 600, 34], [0.625, 400, 24], [0.765, 600, 50]],
   },
   {
     // дорога на насыпях: в горку газуешь, с горки несёт быстрее максимума — а за вершиной поворот
@@ -488,7 +492,50 @@ export const DRIVE_TRACKS: TrainingTrack[] = [
 /** Случайная трасса по seed (строка или число). Одинаковый seed — одинаковая трасса у всех. На ней развилка-остров. */
 export function generateTrack(seedInput: string | number): Track {
   const seed = typeof seedInput === 'number' ? seedInput >>> 0 : hashString(seedInput);
-  return buildTrack({ name: `Трасса «${seedInput}»`, id: `seed:${seedInput}`, ...randomRing(seed, TRACK_WIDTH) });
+  const track = buildTrack({ name: `Трасса «${seedInput}»`, id: `seed:${seedInput}`, ...randomRing(seed, TRACK_WIDTH) });
+  const hills = seedHills(track, seed);
+  return hills.length ? { ...track, hills: heightsOf(track.center.length, track.cum, track.lap, hills) } : track;
+}
+
+/**
+ * Горки трассы по seed: две–четыре насыпи там, где им ничего не мешает. Не у старта (машины стоят ровно),
+ * не у развилки (второй путь острова лежит на столе, знак видно издалека) и не там, где рядом проходит другой
+ * кусок кольца (откос лёг бы на дорогу). Вершина — не на крутом повороте: на ней руль слушается хуже.
+ * Свой бросок (`seed|hills`): кольцо, остров и трафик — те же, что и без горок
+ */
+function seedHills(track: Track, seed: number): Hill[] {
+  const rand = mulberry32(hashString(`${seed}|hills`));
+  const { lap, center, cum } = track;
+  const ring = (a: number, b: number): number => { const d = Math.abs(a - b) % lap; return Math.min(d, lap - d); };
+  const keepOff: [number, number][] = [[-300, 300]]; // старт
+  for (const isl of track.islands) keepOff.push([isl.sign.s - 200, Math.max(isl.mergeS, isl.forkS) + 250]);
+  const heading = (s: number): number => { const a = pointAt(track, s - 20), b = pointAt(track, s + 20); return Math.atan2(b.y - a.y, b.x - a.x); };
+  const others = track.roads.slice(1).flatMap((r) => r.center);
+  const want = 2 + Math.floor(rand() * 3);
+  const hills: Hill[] = [];
+  for (let tries = 0; tries < 60 && hills.length < want; tries++) {
+    const at = rand(), length = 300 + rand() * 400;
+    const height = Math.min(16 + rand() * 40, length * 0.09); // уклон не круче, чем на «Горках»
+    const c = at * lap, half = length / 2;
+    if (keepOff.some(([a, b]) => { for (let s = a; s <= b; s += 20) if (ring(s, c) < half) return true; return false; })) continue;
+    if (hills.some(([at2, length2]) => ring(at2 * lap, c) < half + length2 / 2 + 150)) continue;
+    let turn = Math.abs(heading(c + half) - heading(c - half));
+    turn = Math.min(turn, 2 * Math.PI - turn);
+    if (turn > 0.9) continue; // больше ~50° на всю горку — это уже поворот
+    const reach = track.width + BANK.kerb + footOf(height) + 30; // откос до чужой дороги не дотянется
+    let clear = true;
+    for (let i = 0; i < center.length && clear; i++) {
+      if (ring(cum[i], c) > half) continue;
+      const p = center[i];
+      for (let j = 0; j < center.length && clear; j++) {
+        if (ring(cum[j], c) < half + 2 * reach) continue;
+        if (Math.hypot(center[j].x - p.x, center[j].y - p.y) < reach) clear = false;
+      }
+      for (const q of others) if (Math.hypot(q.x - p.x, q.y - p.y) < reach) { clear = false; break; }
+    }
+    if (clear) hills.push([at, Math.round(length), Math.round(height)]);
+  }
+  return hills;
 }
 
 const cache = new Map<string, Track>();

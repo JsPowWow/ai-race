@@ -8,7 +8,7 @@ import { startCountdown, stopCountdown, updateCountdown } from '../countdown.ts'
 import { drawScene, setHud, lapText, showBanner } from '../stage.ts';
 import { field, bold } from '../ui.ts';
 import { secs } from '../format.ts';
-import { StageReplay, countStatuses, drawStage, drawProgressStrip } from './show.ts';
+import { StageReplay, countStatuses, drawStage, drawProgressStrip, stripSpace } from './show.ts';
 import type { Placed, ReplayRow } from './show.ts';
 import { calc, STAGE_COUNT } from './calc.ts';
 import type { Calc } from './calc.ts';
@@ -178,7 +178,7 @@ function drawReplay(now: StageReplay): void {
   const target = order.find((x) => x.row.entry.id === foundId) ?? order.find((x) => x.car.status === 'driving') ?? order[0];
   const { track } = now;
   const follow = target && { x: target.car.x, y: target.car.y, angle: target.car.angle }; // камере нужно только где машина
-  drawScene(track, { camera: camera.peek(), follow, traffic: trafficSnapshot(track, tick), tick });
+  drawScene(track, { camera: camera.peek(), follow, traffic: trafficSnapshot(track, tick), tick, under: stripSpace() });
   drawStage(order, { foundId });
   drawProgressStrip(order, { foundId });
   const count = countStatuses(order);

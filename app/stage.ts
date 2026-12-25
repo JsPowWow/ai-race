@@ -71,14 +71,33 @@ export function onTrackDrop(active: () => boolean, drop: (data: DataTransfer) =>
   });
 }
 
-/** Что показать на трассе: камера ('fit' — вся трасса, 'follow' — за машиной follow), трафик и тик */
-export type SceneView = { camera?: string; follow?: CarView | null; traffic?: TrafficSpot[] | null; tick?: number };
+// Что лежит поверх холста (табло, кнопки вида): «вся трасса» вписывается между ними, чтобы ничего не пряталось под табло.
+// Меряем, только когда что-то из них меняет размер, — не каждый кадр
+const overlays = ['#hud', '#teachView', '#raceView'].map((q) => element(q));
+const covered = { top: 0, bottom: 0 }; // CSS px
+function measureCover(): void {
+  const box = canvas.getBoundingClientRect();
+  covered.top = 0; covered.bottom = 0;
+  for (const el of overlays) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= box.top || r.top >= box.bottom) continue;
+    if (r.top + r.height / 2 < box.top + box.height / 2) covered.top = Math.max(covered.top, r.bottom - box.top);
+    else covered.bottom = Math.max(covered.bottom, box.bottom - r.top);
+  }
+}
+const watchCover = new ResizeObserver(measureCover);
+for (const el of [canvas, ...overlays]) watchCover.observe(el);
+
+/** Что показать на трассе: камера ('fit' — вся трасса, 'follow' — за машиной follow), трафик и тик;
+ * under — сколько CSS px снизу займёт то, что вкладка нарисует на холсте поверх (полоса прогресса финала) */
+export type SceneView = { camera?: string; follow?: CarView | null; traffic?: TrafficSpot[] | null; tick?: number; under?: number };
 
 /** Трасса и трафик на тике tick */
-export function drawScene(track: Track, { camera = 'fit', follow = null, traffic = null, tick = 0 }: SceneView = {}): void {
+export function drawScene(track: Track, { camera = 'fit', follow = null, traffic = null, tick = 0, under = 0 }: SceneView = {}): void {
   fitViewport(track, camera);
   setStageLabel('Трасса');
   cam.mode = camera;
+  cam.inset = { top: covered.top * dpr, bottom: Math.max(covered.bottom, under) * dpr };
   cam.update(canvas, track, follow, dpr);
   clear(ctx, canvas);
   cam.apply(ctx, canvas);

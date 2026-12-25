@@ -6,16 +6,16 @@ import { mount, signal, effect } from '@reely/dommy';
 import { isPlainObject } from '@reely/basics';
 import { size, listen } from '@reely/dommy-kit';
 import { DRIVE_TRACKS, type Track } from '../../engine/world/track.ts';
-import { Car, CAR, carReport, skidOf, kmh } from '../../engine/world/car.ts';
+import { Car, CAR, carReport, kmh } from '../../engine/world/car.ts';
 import type { CarStatus } from '../../engine/world/car.ts';
 import { sampleOf, worthLearning } from '../../engine/learn/imitation.ts';
 import type { Sample } from '../../engine/learn/imitation.ts';
 import { cssColor } from '../../engine/draw/render.ts';
 import { state, thinkFn, on, emit } from '../state.ts';
 import { runs, addRun, type RunStatus } from '../runs.ts';
-import { steerWith, applyKeys } from '../manual-drive.ts';
+import { steerWith, applyKeys, buzz } from '../manual-drive.ts';
 import { drawRide, trafficOn, setHud, lapText, showBanner } from '../stage.ts';
-import { field, isTyping } from '../ui.ts';
+import { field, isTyping, phone } from '../ui.ts';
 import { stored } from '../storage.ts';
 import { secs, pct, plural } from '../format.ts';
 import { element } from '../dom.ts';
@@ -29,9 +29,8 @@ import { createMicroscope } from './network-editor.tsx';
 import { Tries, TakeShortcut } from '../components/tries.tsx';
 import { makeGhost, stepGhost, ghostGap, type Ghost } from './teach-ghost.ts';
 import { controlNames } from '../variants.ts';
-import { SoundSwitch, soundOn } from './teach-view.tsx';
+import { SoundSwitch, hearRide } from '../components/sound-switch.tsx';
 import { ViewSwitch, cockpitOn, cockpitTip } from '../components/view-switch.tsx';
-import { hearFrame } from '../engine-sound.ts';
 import { aimStick } from '../joystick.ts';
 import { TILT } from '../../engine/core/tilt.ts';
 
@@ -86,7 +85,7 @@ mount(element('#teachView'), () => {
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 12v8M12 12 5.5 9M12 12l6.5-3" /></svg>
         <span>Едет мозг</span>
       </button>
-      <SoundSwitch /><ViewSwitch id="dView" />
+      <SoundSwitch id="dSound" /><ViewSwitch id="dView" />
     </>
   );
 });
@@ -171,15 +170,13 @@ function drive(): void {
   }, cockpitOn() ? 'cockpit' : 'top');
   // стик: из машины «вперёд» — всегда вверх по экрану; сверху — куда машина смотрит на экране (пол сжат по высоте)
   aimStick(cockpitOn() ? null : Math.atan2(Math.sin(car.angle) * TILT, Math.cos(car.angle)), waiting);
-  hearFrame(soundOn() ? {
-    me: { x: car.x, y: car.y, angle: car.angle, speed: car.speed, gas: Math.min(1, car.controls.gas), done: car.done, hill: car.hill, air: car.air, skid: skidOf(car), crashed: car.status === 'crashed' },
-    others: [...(traffic ?? []), ...(ghost ? [{ x: ghost.car.x, y: ghost.car.y, speed: ghost.car.speed, loud: 0.6 }] : [])],
-  } : null);
+  hearRide(car, [...(traffic ?? []), ...(ghost ? [{ x: ghost.car.x, y: ghost.car.y, speed: ghost.car.speed, loud: 0.6 }] : [])]);
   setHud([
     me ? (recording ? `<b class="rec">запись</b> ${recording.length}` : 'рулишь <b class="word">ты</b>') : 'рулит <b class="word">мозг</b>',
-    !cockpitOn() && field('скорость', `${kmh(car.done ? 0 : car.speed)} км/ч`), // из машины — спидометр; встал — 0, а не скорость удара
+    // из машины — спидометр; встал — 0, а не скорость удара. На телефоне табло в одну строку: дорога впереди важнее
+    !cockpitOn() && !phone.value && field('скорость', `${kmh(car.done ? 0 : car.speed)} км/ч`),
     lapText(track, car.bestS),
-    field('пройдено', pct(carReport(car, track).progressPct)),
+    !phone.value && field('пройдено', pct(carReport(car, track).progressPct)),
     field('время', secs(car.ticks)),
     ghostGap(ghost),
     car.ticks < easedTill && car.ticks - easeFrom < 120 && '<b class="word">газ отпущен</b> — руль до упора',
@@ -248,6 +245,7 @@ function finishRun({ interrupted = false } = {}): void {
   recording = null;
   if (saved && typeof saved !== 'string' && runs.filter((r) => r.status === 'finished').length >= 2) emit('did', 'runs'); // 2 чистых заезда — шаг 1 урока
   if (interrupted) return;
+  if (car.status === 'crashed' && mode.peek() === 'me') buzz();
   const finished = car.status === 'finished';
   const time = secs(car.finishTick ?? car.ticks);
   const record = finished && mode.peek() === 'me' && Number.isFinite(best) && (car.finishTick ?? car.ticks) < best;
