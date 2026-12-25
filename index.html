@@ -13,8 +13,8 @@
 <script>try{const t=JSON.parse(localStorage.getItem('ai-race:theme'));if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
 <link rel="preload" href="app/generated/assets/rubik-cyrillic-DveCct9I.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app/generated/app.css?v=3cb89399d1">
-<script type="module" src="app/generated/app.js?v=aaffb77750"></script>
+<link rel="stylesheet" href="app/generated/app.css?v=7cce2df6c3">
+<script type="module" src="app/generated/app.js?v=39c7157aea"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">К содержимому</a>
@@ -266,8 +266,12 @@
 
     <div class="toolbar" data-for="race" id="raceToolbar" hidden></div>
     <div data-panel="race" id="raceAwards" hidden></div>
+    <!-- «Гонка»: участники — под трассой, рядом с «+ Мой мозг»; иначе под трассой пусто, а справа длинный столбец -->
+    <div data-panel="race" id="raceEntrants" class="under" hidden></div>
 
     <div class="toolbar" data-for="final" hidden></div>
+    <!-- «Профиль»: облик — под табло мозга (app/tabs/profile.tsx) -->
+    <div data-panel="profile" id="profileLook" class="under" hidden></div>
   </section>
 
   <aside class="panel">

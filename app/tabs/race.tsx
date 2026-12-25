@@ -90,7 +90,6 @@ function Toolbar(): Node {
 mount(element('#racePanel'), () => (
   <>
     <SecretTrack />
-    <Entrants />
     <Board />
     {/* финал — для ведущих: вниз, чтобы игроку сверху было своё — трасса и участники */}
     <FinalLink />
@@ -98,6 +97,7 @@ mount(element('#racePanel'), () => (
 ));
 mount(element('#raceToolbar'), Toolbar);
 mount(element('#raceAwards'), Awards);
+mount(element('#raceEntrants'), Entrants);
 mount(element('#raceView'), () => <><SoundSwitch id="rSound" /><ViewSwitch id="rView" /></>);
 // R — заново, как на «Я учу»: врезался — сразу новый старт. Только когда ты за рулём: смотреть гонку ботов R не мешает
 listen(window, 'keydown', (e) => {

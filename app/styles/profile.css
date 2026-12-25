@@ -41,3 +41,13 @@
    Пунктир «ждёт решения» (.pending), но непрозрачный и прилипает к низу экрана — чтобы кнопки были под рукой. */
 .draft { position: sticky; inset-block-end: 8px; z-index: 2; background: color-mix(in srgb, var(--warn) 6%, var(--surface)); box-shadow: var(--shadow-lift); color: var(--ink); }
 .draft p { margin: 0; }
+/* Под трассой колонка широкая: витрина слева, имя, цвет и кузов справа — блок не вытягивается вниз. */
+@media (min-width: 1001px) {
+  #profileLook .look {
+    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr;
+    align-items: start; gap: 14px 20px;
+  }
+  #profileLook .look > h2 { grid-column: 1 / -1; }
+  #profileLook .look > .showroom { grid-row: 2 / -1; margin: 0; }
+  #profileLook .look > :not(h2, .showroom) { grid-column: 2; }
+}

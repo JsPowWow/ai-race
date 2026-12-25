@@ -28,7 +28,7 @@ function setBody(body: BodyKind): void {
 export function Look(): Node {
   const custom = () => !CAR_COLORS.includes(profile().color);
   return (
-    <section className="block">
+    <section className="block look">
       <h2>Облик</h2>
       <Showroom />
       <div className="field">

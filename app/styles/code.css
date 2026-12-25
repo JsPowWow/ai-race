@@ -63,3 +63,9 @@
 .code-tip pre { margin: 6px 0 0; padding: 8px 10px; border-radius: var(--r-m); background: var(--surface-2); overflow-x: auto; }
 .code-tip code { font: 500 12px/1.5 var(--mono); color: var(--ink); white-space: pre; }
 .code-tip p { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+/* Файл длинный, а пояснение и проверки короткие: на широком экране они едут рядом с кодом,
+   а не остаются наверху, оставляя под собой пустое поле */
+@media (min-width: 1001px) and (min-height: 860px) {
+  body[data-tab="code"] .panel { position: sticky; inset-block-start: 16px; align-self: start; }
+}

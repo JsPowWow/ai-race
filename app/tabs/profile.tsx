@@ -20,10 +20,10 @@ import { Build, draft, shown, champion } from './profile-build.tsx';
 mount(element('#profilePanel'), () => (
   <>
     <Garage />
-    <Look />
     <Build />
   </>
 ));
+mount(element('#profileLook'), Look);
 
 const track = withTraffic(getTrainingTrack('warmup'), 'all');
 
