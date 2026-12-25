@@ -3,14 +3,16 @@
 // и вердикт — ▲ лучше, ▼ хуже или = так же. Лучше — рядом с трассой карточка «Взять», и решаешь ты.
 // Галочка «Брать лучшее само» (выключена) берёт без вопроса. Мозга ещё нет — первый вариант берём сразу: заменять нечего.
 // Вкладки друг друга не знают: обе зовут propose() отсюда и рисуют ленту попыток компонентом components/tries.tsx.
-import { signal } from '@reely/dommy';
+import { signal, effect } from '@reely/dommy';
+import { isPlainObject } from '@reely/basics';
+import { hashString } from '../engine/core/utils.ts';
 import { cloneBrain, type Brain } from '../engine/net/brain.ts';
 import { controlRun, verdict, controlText, controlPower, legPower, type ControlLeg, type ControlResult, type Mark } from '../engine/course/control.ts';
 import { getTrainingTrack, type Track } from '../engine/world/track.ts';
 import { withTraffic, type TrafficLevel } from '../engine/world/traffic.ts';
 import { state, thinkFn, on, type Shape } from './state.ts';
 import { setBrain } from './library.ts';
-import { stored } from './storage.ts';
+import { stored, keepForTab, loadForTab, compactJson } from './storage.ts';
 import { fromEvents } from './signals.ts';
 
 export type Source = 'teach' | 'train';
@@ -190,6 +192,41 @@ const forget = () => {
 };
 on('car', forget);
 on('reset', forget);
+
+// ── пережить F5: «Взять» и лента попыток не пропадают от случайной перезагрузки ──
+// Помним до закрытия вкладки и только для того же мозга: сменился (другая машина, взял, сбросил) — старое не про него
+
+const KEPT = 'variants';
+// мозг на диске — с 5 знаками после запятой (compactJson): сравниваем так же, иначе после F5 он «другой»
+const brainMark = (): number => (state.champion ? hashString(compactJson(state.champion)) : 0);
+let restored = false;
+
+function restore(): void {
+  restored = true;
+  const kept = loadForTab(KEPT);
+  if (!isPlainObject(kept) || kept.brain !== brainMark() || !isPlainObject(kept.feeds) || !isPlainObject(kept.offers)) return;
+  const list = (x: unknown): Attempt[] => (Array.isArray(x) ? x.filter(isPlainObject) as Attempt[] : []);
+  const one = (x: unknown): Offer | null => (isPlainObject(x) && isPlainObject(x.brain) && isPlainObject(x.attempt) ? x as Offer : null);
+  const lists = { teach: list(kept.feeds.teach), train: list(kept.feeds.train) };
+  const keptOffers = kept.offers;
+  // строка ленты и карточка «Взять» — один и тот же объект (takeVariant ищет строку по ссылке): связываем по id
+  const linked = (source: Source): Offer | null => {
+    const o = one(keptOffers[source]);
+    const row = o && lists[source].find((a) => a.id === o.attempt.id);
+    return o && row ? { ...o, attempt: row } : null;
+  };
+  feeds.value = lists;
+  offers.value = { teach: linked('teach'), train: linked('train') };
+  lastId = Math.max(0, ...feeds.peek().teach.map((a) => a.id), ...feeds.peek().train.map((a) => a.id));
+}
+// машина открывается из гаража уже после загрузки модулей — тогда и вспоминаем
+on('garage', () => {
+  if (!restored) restore();
+});
+effect(() => {
+  const now = { brain: brainMark(), feeds: feeds.value, offers: offers.value };
+  if (restored) keepForTab(KEPT, now);
+});
 
 /**
  * Твой мозг на контрольном как сигнал (табло «Рост мозга», цель урока). Объявлен после обработчиков выше:

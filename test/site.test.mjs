@@ -268,6 +268,13 @@ test('«Учится само»: рой приносит варианты, тв�
   assert.equal(await page.locator('#trainTries .timing-row[data-taken="true"]').count(), 1, 'без «Взять» больше ничего не взято');
   assert.match(await page.textContent('#champChip'), /рой, поколение 1(?!\d)/);
   await page.waitForFunction(() => document.querySelectorAll('#trainFlaps .flap-row.you').length === 1, null, { timeout: 5000 }); // твой мозг едет рядом с роем
+  // F5 не теряет ни ленту попыток, ни карточку «Взять»: они помнятся, пока вкладка открыта
+  const before = { rows: await rows.count(), offer: await page.isVisible('#trainTries .offer') };
+  await page.waitForTimeout(1500); // гараж пишет мозг на диск чуть позже
+  await page.reload();
+  await page.waitForFunction(() => document.body.dataset.tab === 'train');
+  await page.waitForFunction((n) => document.querySelectorAll('#trainTries .timing-row[data-mark]').length === n, before.rows, { timeout: 5000 });
+  assert.equal(await page.isVisible('#trainTries .offer'), before.offer, 'карточка «Взять» после перезагрузки — как была');
   if (await page.isVisible('#trainTries .offer')) {
     await page.click('#trainTries .offer button:has-text("Взять")');
     assert.doesNotMatch(await page.textContent('#champChip'), /рой, поколение 1(?!\d)/, 'взяли — мозг сменился');
