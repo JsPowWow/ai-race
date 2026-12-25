@@ -5,7 +5,7 @@ import { getContrastRatio, mix, withAlpha } from '@reely/colors';
 import { cssColor } from '../../engine/draw/render.ts';
 import type { Brain } from '../../engine/net/brain.ts';
 import { addCurve, bezierAt, buttonCenterX, NOTE_W } from './layout.ts';
-import type { Box, Layout, Point } from './layout.ts';
+import type { Box, Layout, PickedNeuron, Point } from './layout.ts';
 import type { Glow } from './glow.ts';
 import type { Labels } from './labels.ts';
 
@@ -61,6 +61,10 @@ export type Scene = {
   zoom: number;
   /** зажатые сенсоры */
   pressed: Iterable<number>;
+  /** выбранный нейрон: обведён, его входящие связи — жёлтые */
+  picked?: PickedNeuron | null;
+  /** входы выбранного нейрона с номерками 1, 2, 3… — те же номера стоят у ползунков под табло */
+  marks?: readonly number[];
 };
 
 /** Нарисовать табло целиком */
@@ -71,11 +75,13 @@ export function drawFire(ctx: CanvasRenderingContext2D, scene: Scene, skin: Skin
   noteLoop(ctx, scene, skin);
   edges(ctx, scene, skin);
   pulses(ctx, scene, skin);
+  pickedEdges(ctx, scene, skin);
   frameTitles(ctx, scene, skin); // подписи — поверх нитей, чтобы их не перечёркивало
   inputLabels(ctx, scene, skin);
   lamps(ctx, scene, skin);
   buttons(ctx, scene, skin);
   notePills(ctx, scene, skin);
+  pickedRing(ctx, scene, skin);
   ctx.lineWidth = 2.5 / zoom; ctx.strokeStyle = skin.press;
   for (const i of scene.pressed) { // зажатый сенсор — жёлтое кольцо «нажато»
     const [x, y] = lay.pos[0][i];
@@ -120,6 +126,48 @@ function edges(ctx: CanvasRenderingContext2D, { lay, brain, glow, zoom }: Scene,
       ctx.beginPath(); addCurve(ctx, from[i], to[e % cols]); ctx.stroke();
     }
     ctx.lineCap = 'butt'; ctx.setLineDash([]);
+  });
+}
+
+/** Входящие связи выбранного нейрона — жёлтым, толщина — сила веса: видно, от чего он зависит */
+function pickedEdges(ctx: CanvasRenderingContext2D, { lay, brain, picked }: Scene, skin: Skin): void {
+  const layer = picked && brain.layers[picked.k - 1];
+  if (!picked || !layer) return;
+  const to = lay.pos[picked.k][picked.i], from = lay.pos[picked.k - 1];
+  ctx.strokeStyle = skin.press; ctx.lineCap = 'round';
+  layer.weights.forEach((row, i) => {
+    const w = Math.abs(row[picked.i] ?? 0);
+    if (w < 0.02 || !from[i]) return;
+    ctx.globalAlpha = 0.35 + 0.65 * Math.min(1, w);
+    ctx.lineWidth = 0.8 + 2.6 * Math.min(1, w);
+    ctx.beginPath(); addCurve(ctx, from[i], to); ctx.stroke();
+  });
+  ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+}
+
+/** Рамка вокруг выбранного нейрона: кружок, кнопка пульта или плашка заметки */
+function pickedRing(ctx: CanvasRenderingContext2D, { lay, picked, marks, zoom }: Scene, skin: Skin): void {
+  const p = picked && lay.pos[picked.k]?.[picked.i];
+  if (!picked || !p) return;
+  const [x, y] = p, last = lay.pos.length - 1;
+  ctx.lineWidth = 2.5 / zoom; ctx.strokeStyle = skin.press; ctx.beginPath();
+  if (picked.k < last) ctx.arc(x, y, lay.r + 5, 0, Math.PI * 2);
+  else if (picked.i >= lay.buttons) ctx.roundRect(x - 10, y - 15, NOTE_W + 8, 30, 9);
+  else {
+    const { w, h } = lay.button, cx = buttonCenterX(lay, x);
+    ctx.roundRect(cx - w / 2 - 4, y - h / 2 - 4, w + 8, h + 8, lay.narrow ? 15 : h / 2 + 4);
+  }
+  ctx.stroke();
+  // номерки у входов: какой кружок — какой ползунок под табло
+  const from = lay.pos[picked.k - 1];
+  ctx.font = `700 11px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  (marks ?? []).forEach((i, n) => {
+    const q = from[i];
+    if (!q) return;
+    const r = picked.k - 1 === 0 && isPast(lay, 0, i) ? lay.rGhost : lay.r;
+    const mx = q[0] + r * 0.75, my = q[1] - r * 0.75;
+    ctx.beginPath(); ctx.arc(mx, my, 8, 0, Math.PI * 2); ctx.fillStyle = skin.press; ctx.fill();
+    ctx.fillStyle = isLight(skin.press) ? skin.inkDark : skin.inkLight; ctx.fillText(String(n + 1), mx, my + 0.5);
   });
 }
 

@@ -181,20 +181,32 @@ function Files(): Node {
       .map(([name, size]) => ({ path: `cars/${car.id}/${name}`, size }));
   };
   return (
-    <details className="g-files-box">
-      <summary>Файлы машины</summary>
+    <>
+      <p className="note">Файлы выбранной машины:</p>
       <ul className="g-files" id="gFiles">
         <For each={files} by={(file) => file.path}>
           {(file) => <li><code>{() => file().path}</code><span>{() => bytes(file().size)}</span></li>}
         </For>
       </ul>
-    </details>
+    </>
   );
 }
 
 function Meter(): Node {
   const used = () => shelf().cars.reduce((sum, car) => sum + total(car), 0);
   const share = () => Math.min(100, Math.max(1, (shelf().usage / shelf().quota) * 100));
+  return (
+    <div className="g-meter" id="gMeter">
+      <p>Занято <b>{() => bytes(used())}</b><span className="note">{() => (shelf().quota ? ` · браузер даёт сайту до ${bytes(shelf().quota)}` : '')}</span></p>
+      <Show when={() => shelf().quota}>
+        {() => <span className="g-track" aria={{ ariaHidden: true }}><i styles={{ inlineSize: () => `${share()}%` }} /></span>}
+      </Show>
+    </div>
+  );
+}
+
+/** Где лежат машины и как их не потерять — свёрнуто: новичку это не нужно, пока не спросит браузер (папка просит разрешения) */
+function Storage(): Node {
   const copied = () => shelf().disk.state === 'on';
   const safe = () => shelf().safe && shelf().kind !== 'local';
   const where = () => {
@@ -204,13 +216,14 @@ function Meter(): Node {
     return `Если на диске кончится место, браузер может стереть гараж.${copied() ? '' : ' Важные машины сохраняй в файл.'}`;
   };
   return (
-    <div className="g-meter" id="gMeter">
-      <p>Занято <b>{() => bytes(used())}</b><span className="note">{() => (shelf().quota ? ` · браузер даёт сайту до ${bytes(shelf().quota)}` : '')}</span></p>
-      <Show when={() => shelf().quota}>
-        {() => <span className="g-track" aria={{ ariaHidden: true }}><i styles={{ inlineSize: () => `${share()}%` }} /></span>}
-      </Show>
-      <p className={() => (safe() ? 'note g-safe' : 'note')}>{where}</p>
-    </div>
+    <details className="g-files-box" id="gStore" open={() => shelf().disk.state === 'ask'}>
+      <summary className={() => (safe() || copied() ? 'g-safe' : '')}>{() => (copied() ? 'Копия на диске включена' : safe() ? 'Защищено от удаления' : 'Как не потерять машины')}</summary>
+      <div className="g-store">
+        <p className={() => (safe() ? 'note g-safe' : 'note')}>{where}</p>
+        <Disk />
+        <Files />
+      </div>
+    </details>
   );
 }
 
@@ -287,9 +300,8 @@ export function Garage(): Node {
         <Show when={asksRow('draft')}>{() => <DraftQuestion />}</Show>
       </div>
       <ErrorNote id="gError" text={() => shelf().error} />
-      <Files />
       <Meter />
-      <Disk />
+      <Storage />
     </section>
   );
 }

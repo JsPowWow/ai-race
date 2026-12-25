@@ -46,7 +46,14 @@
 .g-meter b { font-variant-numeric: tabular-nums; }
 .g-track { display: block; block-size: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .g-track i { display: block; block-size: 100%; min-inline-size: 4px; background: var(--brain); }
-.g-meter .g-safe { color: var(--good); }
+
+.g-files-box > summary { font-size: 13px; color: var(--muted); }
+.g-files-box > summary.g-safe { color: var(--good); }
+.g-store { display: grid; gap: 10px; padding-block-start: 8px; }
+.g-store > p { margin: 0; }
+.g-store .note { font-size: 13px; line-height: 1.5; }
+.g-store .g-safe { color: var(--good); }
+.g-store .g-files { margin: 0; }
 
 .g-disk { display: grid; gap: 8px; }
 .g-disk p { margin: 0; }

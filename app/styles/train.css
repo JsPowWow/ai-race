@@ -84,3 +84,11 @@
 
 /* сюда ведёт ссылка с «Кода» — не прилипать к краю экрана */
 #recipe { scroll-margin-block-start: 12px; }
+
+/* «Тонкая настройка» в рецепте и «Соперники и рекорды»: свёрнуты, раскрываются «+» (details.fold из teach.css) */
+.fine { border-block-start: 1px solid var(--line); padding-block-start: 10px; }
+.fine > summary { font-size: 14px; font-weight: 600; color: var(--ink); }
+.fine-body { display: flex; flex-direction: column; gap: 12px; padding-block-start: 8px; }
+.fold-group > summary h2 { margin: 0; }
+.fold-group > .block { padding: 0; border: 0; background: none; box-shadow: none; }
+.fold-group[open] > .block + .block { border-block-start: 1px solid var(--line); padding-block-start: 12px; }

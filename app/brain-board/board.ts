@@ -7,7 +7,8 @@ import { brainSizes, NOTES } from '../../engine/net/brain.ts';
 import type { Brain } from '../../engine/net/brain.ts';
 import { calm } from '../ui.ts';
 import { layout, neuronAt, sensorAt } from './layout.ts';
-import type { Layout } from './layout.ts';
+import type { Layout, PickedNeuron } from './layout.ts';
+export type { PickedNeuron } from './layout.ts';
 import { labelsFor } from './labels.ts';
 import { neuronFormula, SMOOTH } from './formula.ts';
 import type { Act, Formula } from './formula.ts';
@@ -35,7 +36,10 @@ export type BrainBoardOptions = {
   act?: Act;
   /** человек зажал (down) или отпустил кружок сенсора i; null — сенсоры не нажимаются */
   onSensor?: ((i: number, down: boolean) => void) | null;
+  /** щелчок по нейрону (k — слой, 1…; i — номер в слое): табло его обведёт, вкладка покажет его веса. null — не выбираются */
+  onPick?: ((hit: PickedNeuron) => void) | null;
 };
+
 
 export type BrainBoard = {
   /**
@@ -47,15 +51,18 @@ export type BrainBoard = {
   readColors(): void;
   /** Показать другой мозг (лидер роя сменился). Новая форма — всё «остывает» и считается заново */
   setBrain(next: Brain, nextAct?: Act): void;
+  /** Обвести нейрон и его входящие связи (null — снять); marks — входы, которым поставить номерки 1, 2, 3… */
+  pick(sel: PickedNeuron | null, marks?: readonly number[]): void;
 };
 
-export function createBrainBoard({ canvas, card, zoomBar = null, brain, act = SMOOTH, onSensor = null }: BrainBoardOptions): BrainBoard {
+export function createBrainBoard({ canvas, card, zoomBar = null, brain, act = SMOOTH, onSensor = null, onPick = null }: BrainBoardOptions): BrainBoard {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('холст табло не рисует 2D');
   const box = size(canvas);
   let sizes = brainSizes(brain), labels = labelsFor(sizes, act), glow = createGlow(sizes);
   let skin = readSkin();
   let lastLayout: Layout | null = null;
+  let picked: PickedNeuron | null = null, marks: readonly number[] = [];
   let visible = true;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(canvas);
 
@@ -98,6 +105,8 @@ export function createBrainBoard({ canvas, card, zoomBar = null, brain, act = SM
       return [e.clientX - r.left, e.clientY - r.top];
     };
     const sensorUnder = ([mx, my]: Spot) => (onSensor && lastLayout ? sensorAt(lastLayout, (mx - view.x) / view.s, (my - view.y) / view.s) : -1);
+    const neuronUnder = ([mx, my]: Spot) => (onPick && lastLayout ? neuronAt(lastLayout, (mx - view.x) / view.s, (my - view.y) / view.s) : null);
+    let downAt: Spot | null = null; // где нажали: щелчок — только если рука не тащила схему
     const touches = new Map<number, Spot>();
     let drag: { at: Spot; x: number; y: number } | null = null;
     let pinch: { d: number; s: number } | null = null;
@@ -122,6 +131,7 @@ export function createBrainBoard({ canvas, card, zoomBar = null, brain, act = SM
     listen(canvas, 'pointerdown', (e) => {
       if (pressesSensor(e)) return;
       const m = local(e);
+      downAt = m;
       mouse = m; formulaAt = -Infinity; // на телефоне наведения нет — нейрон выбирается касанием, и формула — сразу
       touches.set(e.pointerId, m);
       if (touches.size === 2) { pinch = { d: spread().d, s: view.s }; drag = null; }
@@ -130,7 +140,7 @@ export function createBrainBoard({ canvas, card, zoomBar = null, brain, act = SM
     listen(canvas, 'pointermove', (e) => {
       const m = local(e);
       mouse = m;
-      canvas.style.cursor = sensorUnder(m) >= 0 ? 'pointer' : 'crosshair';
+      canvas.style.cursor = sensorUnder(m) >= 0 || neuronUnder(m) ? 'pointer' : 'crosshair';
       if (touches.has(e.pointerId)) touches.set(e.pointerId, m);
       if (pinch && touches.size === 2) {
         const { d, cx, cy } = spread();
@@ -146,6 +156,15 @@ export function createBrainBoard({ canvas, card, zoomBar = null, brain, act = SM
       if (touches.size < 2) pinch = null;
       if (!touches.size) drag = null;
     });
+    if (onPick) {
+      const choose = onPick;
+      listen(canvas, 'click', (e) => {
+        const m = local(e);
+        if (downAt && Math.hypot(m[0] - downAt[0], m[1] - downAt[1]) > 6) return; // тащили схему, а не щёлкали
+        const hit = neuronUnder(m);
+        if (hit) choose(hit);
+      });
+    }
     listen(canvas, 'pointerleave', (e) => { if (e.pointerType === 'mouse') { mouse = null; formula.value = null; } });
     // колесо зумит только с Ctrl/⌘ — иначе страница перестанет прокручиваться
     listen(canvas, 'wheel', (e) => {
@@ -192,15 +211,16 @@ export function createBrainBoard({ canvas, card, zoomBar = null, brain, act = SM
       ctx.fillStyle = skin.bg; ctx.fillRect(0, 0, W, H);
       ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); // зум — одной матрицей
       const lay = layoutFor(W, H);
-      drawFire(ctx, { lay, brain, glow, labels, zoom: view.s, pressed }, skin);
+      drawFire(ctx, { lay, brain, glow, labels, zoom: view.s, pressed, picked, marks }, skin);
       showFormula(now, trace, lay);
     },
     readColors() { skin = readSkin(); },
+    pick(sel, at = []) { picked = sel; marks = at; },
     setBrain(next, nextAct = act) {
       // зовут каждый кадр, а форма меняется редко: сначала дешёвая проверка, без новых массивов
       if (nextAct !== act || !hasShape(next, sizes)) {
         sizes = brainSizes(next); act = nextAct; labels = labelsFor(sizes, act);
-        glow = createGlow(sizes); lastLayout = null; formula.value = null;
+        glow = createGlow(sizes); lastLayout = null; formula.value = null; picked = null;
       }
       brain = next;
     },

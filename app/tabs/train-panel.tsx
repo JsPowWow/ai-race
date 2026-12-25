@@ -1,67 +1,20 @@
-// Панель «Учится само» справа: рецепт, поколение, соперники, «Машина времени», мозг с «Историей» и рекорды роя.
+// Панель «Учится само» справа: рецепт, мозг с «Историей», «Машина времени»; соперники и рекорды роя — свёрнуты.
 // Как растёт рой (график) — под трассой, app/tabs/train-growth.tsx.
 import { For, Show } from '@reely/dommy';
 import { cloneBrain, checkBrain } from '../../engine/net/brain.ts';
 import { sizesOf } from '../state.ts';
 import { setBrain } from '../library.ts';
 import { showBanner } from '../stage.ts';
-import { secs, pct, num } from '../format.ts';
+import { secs, pct } from '../format.ts';
+import { isBoolean } from '@reely/basics';
+import { stored } from '../storage.ts';
 import { BrainLibrary } from '../components/brain-library.tsx';
-import { ErrorNote } from '../components/error-note.tsx';
-import { train, setTrain } from './train-settings.ts';
-import { results, pickedCars, clearPicked, errorText, currentSwarm, trackForGeneration, mutationId, OWN_MUTATION } from './train-swarm.ts';
+import { results, currentSwarm, trackForGeneration } from './train-swarm.ts';
 import { MILESTONES, moments, startReplay, stopReplay, currentReplay, type Latest } from './train-timeline.ts';
 import type { HallEntry } from '../state.ts';
 import { Recipe } from './train-recipe.tsx';
 import { Rivals } from './train-rivals.tsx';
 import { element } from '../dom.ts';
-
-// ── поколение ──
-
-type SliderProps = { id: string; label: string; min: number; max: number; step: number; value: () => number; format: (v: number) => string; set: (v: number) => void };
-
-function Slider({ id, label, min, max, step, value, format, set }: SliderProps): Node {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input type="range" id={id} min={String(min)} max={String(max)} step={String(step)} value={() => String(value())}
-        onInput={(e) => set(+e.currentTarget.value)} />
-      <output id={`${id}Out`}>{() => format(value())}</output>
-    </div>
-  );
-}
-
-/** Что значит «сила мутации» — у выбранного способа «Как меняем детей» */
-function rateHint(): string {
-  const id = mutationId(train().mutation);
-  if (id === 'noise') return 'Сила мутации — насколько сильно встряхиваем все числа ребёнка.';
-  if (id === OWN_MUTATION) return 'Сила мутации — число rate, которое получает твой mutate() из mutate.js.';
-  return 'Сила мутации — какая доля чисел у ребёнка сдвигается: 0,1 — каждое десятое.';
-}
-
-function pickedText(): string {
-  if (train().parents === 1) return 'Выбрана машина вручную: она станет родителем следующего поколения.';
-  const n = pickedCars().length;
-  return `Выбрано вручную: ${n} из 2. ${n === 2 ? 'Эти двое станут родителями.' : 'Второго родителя возьмём лучшего по фитнесу — или щёлкни ещё одну машину.'}`;
-}
-
-function Generation(): Node {
-  return (
-    <section className="block">
-      <h2>Поколение</h2>
-      <Slider id="tPop" label="Машин" min={10} max={300} step={10} value={() => train().population} format={String}
-        set={(v) => setTrain('population', v)} />
-      <Slider id="tRate" label="Сила мутации" min={0} max={0.5} step={0.01} value={() => train().rate} format={(v) => num(v, 2)}
-        set={(v) => setTrain('rate', v)} />
-      <p className="hint">{rateHint}</p>
-      <div className="pending" id="pickedBar" hidden={() => !pickedCars().length}>
-        <p id="pickedText">{pickedText}</p>
-        <button className="btn small" id="pickedCancel" onClick={clearPicked}>Отменить выбор</button>
-      </div>
-      <ErrorNote id="tError" text={errorText} />
-    </section>
-  );
-}
 
 // ── машина времени ──
 
@@ -137,15 +90,20 @@ function Hall(): Node {
 }
 
 /** Панель целиком */
+/** «Соперники» и «Рекорды роя» — для тех, кому интересно, свёрнуты: учиться рою они не нужны */
+const moreOpen = stored('trainMore', false, isBoolean);
+
 export function TrainPanel(): Node {
   return (
     <>
       <Recipe />
-      <Generation />
-      <Rivals />
-      <TimeMachine />
       <section className="block library"><BrainLibrary /></section>
-      <Hall />
+      <TimeMachine />
+      <details className="block fold fold-group" id="tMore" open={moreOpen} onToggle={(e) => (moreOpen.value = e.currentTarget.open)}>
+        <summary><h2>Соперники и рекорды</h2></summary>
+        <Rivals />
+        <Hall />
+      </details>
     </>
   );
 }

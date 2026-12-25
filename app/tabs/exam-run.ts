@@ -53,7 +53,7 @@ export function verdict(results: readonly ExamResult[]): Verdict {
   const toTrain = { tab: 'train', label: 'Учить рой' } as const;
   if (!failed.length) return { text: 'Доехал везде. Можно на гонку. Теперь выжимай скорость через фитнес.', go: { tab: 'race', label: 'На гонку' } };
   if (known + unknown === 0) {
-    return { text: 'Пока не доехал ни разу: среди машин мозг теряется. На «Учится само» выбери трассу «Микс» и машины «Попутные и встречные», поучи 50–100 поколений и нажми «Взять».', go: toTrain };
+    return { text: 'Пока не доехал ни разу: среди машин мозг теряется. На «Учится само» выбери трассу «Микс» и машины «Попутные и встречные», поучи 50–100 поколений — мозг лучше прежнего возьмётся сам.', go: toTrain };
   }
   const score = `Знакомые трассы: ${known} из ${KNOWN_COUNT}, незнакомые: ${unknown} из ${UNKNOWN_COUNT}.`;
   if (unknown === 0) {

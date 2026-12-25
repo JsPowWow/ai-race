@@ -1,7 +1,7 @@
 // Новый вариант мозга (#24). Его приносят два учителя: ты («Я учу») и рой («Учится само»).
 // Твой мозг он сам не заменяет: сначала оба едут одинаковый контрольный заезд (engine/course/control.ts),
-// и вердикт — ▲ лучше, ▼ хуже или = так же. Лучше — рядом с трассой карточка «Взять», и решаешь ты.
-// Галочка «Брать лучшее само» (выключена) берёт без вопроса. Мозга ещё нет — первый вариант берём сразу: заменять нечего.
+// и вердикт — ▲ лучше, ▼ хуже или = так же. Лучше — галочка «Брать лучшее само» (включена) берёт его сразу:
+// мозг растёт без лишнего шага, прежний — в «Истории». Сняли галочку — рядом с трассой карточка «Взять», решаешь ты. Мозга ещё нет — первый вариант берём сразу: заменять нечего.
 // Вкладки друг друга не знают: обе зовут propose() отсюда и рисуют ленту попыток компонентом components/tries.tsx.
 import { signal, effect } from '@reely/dommy';
 import { isPlainObject } from '@reely/basics';
@@ -50,7 +50,7 @@ export type Offer = Variant & { attempt: Attempt };
 const FEED_SIZE = 12;
 
 /** «Брать лучшее само»: вариант лучше — сразу твой, без карточки */
-export const autoTake = stored<boolean>('autoTake', false);
+export const autoTake = stored<boolean>('autoTake', true);
 
 const feeds = signal<Record<Source, readonly Attempt[]>>({ teach: [], train: [] });
 const offers = signal<Record<Source, Offer | null>>({ teach: null, train: null });

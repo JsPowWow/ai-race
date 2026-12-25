@@ -1,6 +1,6 @@
 // «Учится само» у трассы: кнопки роя под ней и «Рой сейчас» — одно поколение в трёх шагах и что делать дальше.
 import { effect } from '@reely/dommy';
-import { TRAINING_TRACKS } from '../../engine/world/track.ts';
+import { TRACK_CHOICES } from '../tracks.ts';
 import { TRAFFIC_LEVELS } from '../../engine/world/traffic.ts';
 import type { TrafficLevel } from '../../engine/world/traffic.ts';
 import { Seg, Select } from '../components/controls.tsx';
@@ -21,11 +21,11 @@ const SPEEDS: Choice<Speed>[] = [
 const CAMERAS: Choice<Camera>[] = [{ id: 'fit', title: 'Вся трасса' }, { id: 'follow', title: 'За лидером' }];
 const TRACKS: Choice[] = [
   { id: 'mix', title: 'Микс: разные трассы' },
-  ...TRAINING_TRACKS.map(({ id, name }) => ({ id, title: name })),
+  ...TRACK_CHOICES,
   { id: 'seed', title: 'По кодовому слову' },
 ];
 
-/** Кнопки под трассой: старт и пауза, скорость, трасса, машины, камера */
+/** Кнопки под трассой: старт и пауза, скорость, трасса, машины, камера. «Закончить поколение» и «Лидер» — пока рой идёт */
 export function TrainToolbar(): Node {
   return (
     <>
@@ -33,9 +33,9 @@ export function TrainToolbar(): Node {
         {() => (isRunning() ? 'Пауза' : isStarted() ? 'Продолжить' : 'Старт')}
       </button>
       <button className="btn small" id="tEndGen" title="Не ждать, пока доедут все: оценить машины сейчас"
-        disabled={() => !isStarted()} onClick={endGeneration}>Закончить поколение</button>
+        hidden={() => !isStarted()} onClick={endGeneration}>Закончить поколение</button>
       <button className="btn small" id="tPickLead" title="Следующее поколение пойдёт от машины, которая сейчас впереди всех. Можно и щёлкнуть машину на трассе"
-        disabled={() => !isStarted()} onClick={pickLeader}>Лидер — в родители</button>
+        hidden={() => !isStarted()} onClick={pickLeader}>Лидер — в родители</button>
       <TakeShortcut source="train" className="btn brain take-now" />
       <Seg label="Скорость" items={SPEEDS} value={() => train().speed} pick={(speed) => setTrain('speed', speed)} />
       <label className="inline">Трасса{' '}

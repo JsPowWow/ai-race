@@ -10,10 +10,8 @@ import { Car, CAR, carReport, skidOf, kmh } from '../../engine/world/car.ts';
 import type { CarStatus } from '../../engine/world/car.ts';
 import { sampleOf, worthLearning } from '../../engine/learn/imitation.ts';
 import type { Sample } from '../../engine/learn/imitation.ts';
-import type { Trace } from '../../engine/draw/netviz.ts';
 import { cssColor } from '../../engine/draw/render.ts';
 import { state, thinkFn, on, emit } from '../state.ts';
-import { live } from '../student-code.ts';
 import { runs, addRun, type RunStatus } from '../runs.ts';
 import { steerWith, applyKeys } from '../manual-drive.ts';
 import { drawRide, trafficOn, setHud, lapText, showBanner } from '../stage.ts';
@@ -49,7 +47,6 @@ let car: Car;
 let ghost: Ghost | null = null;
 let restartAt = 0;
 let recording: Sample[] | null = null; // идущий заезд — начинается, как только машина тронулась
-let trace: Trace | null = null; // что «горит» в сети на этом кадре (когда едет мозг)
 /** До какого тика табло пишет «газ отпущен»: помощник включается и выключается у порога скорости — надпись не мигает */
 let easedTill = 0;
 /** Сколько раз уже показали «газ отпущен»: с клавиатуры руль всегда до упора — после пары раз подсказка только мешает */
@@ -72,7 +69,7 @@ const bestLaps = stored<Record<string, number>>('bestLaps', {},
   (v): v is Record<string, number> => isPlainObject(v) && Object.values(v).every((x) => Number.isFinite(x)));
 
 const microscope = createMicroscope({
-  trace: () => (mode.peek() === 'brain' ? trace : null),
+  inputs: () => car?.lastInputs ?? null,
   onEdit: () => (mode.peek() === 'brain' ? resetCar() : setMode('brain')), // поправил вес — смотри, как мозг едет теперь
 });
 
@@ -116,23 +113,21 @@ mount(element('#teachPanel'), () => (
 export const teachTab = {
   enter() {
     resetCar();
-    microscope.render();
   },
-  frame(frameNo: number) {
+  frame() {
     const learned = trainStep();
     if (learned) {
       if (learned.taken) setMode('brain'); // поехал новый мозг — смотри, как он едет
       showBanner(learned.text, 4200);
     }
     drive();
-    if (mode.peek() === 'brain' && frameNo % 3 === 0) microscope.render();
+    microscope.frame(!car.done && car.ticks > 0);
   },
 };
 
 // облик поменялся — схема сети и график ошибки перерисовываются (на скрытой вкладке холсты без размера — ждём)
 onLook(() => {
   if (state.tab !== 'teach') return;
-  microscope.render();
   redrawLoss();
 });
 
@@ -161,9 +156,7 @@ function drive(): void {
     }
   } else if (!waiting) {
     const byBrain = mode.peek() === 'brain';
-    if (byBrain) live.think.feedForward.lastTrace = null;
     car.step(track, Infinity, traffic);
-    trace = byBrain ? (live.think.feedForward.lastTrace ?? null) : null;
     stepGhost(ghost, track, traffic, car); // с тем же трафиком, что видела твоя машина на этом тике
     if (!byBrain) record();
     lapSplit();
@@ -220,7 +213,6 @@ function resetCar(): void {
   easedTill = 0;
   laps = { done: 0, from: 0 };
   recording = null;
-  trace = null;
   steerWith(mode.peek() === 'me' ? car.controls : null, { onTouch: () => setMode('me') }); // тронул пульт — рулишь ты
 }
 
@@ -279,12 +271,11 @@ on('config', () => {
   microscope.reset();
   if (state.tab !== 'teach') return;
   resetCar(); // другие глаза — другая машина
-  microscope.render();
 });
 on('champion', ({ by }: { by: string }) => {
   if (state.tab !== 'teach' || by === 'editor') return;
   if (mode.peek() === 'brain') resetCar(); // поехал новый мозг
-  microscope.render();
+  microscope.reset(); // у нового мозга другие веса — прежний выбор и ползунки не про него
 });
 // Пересели в другую машину: недоеханный заезд был записан прежней — новой он не пригодится
 on('car', () => (recording = null));

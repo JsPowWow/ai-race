@@ -216,16 +216,19 @@ test('«Я учу»: заезд с другими глазами виден, о�
   // едет мозг — рядом призраком твой лучший заезд (#10); на табло — на сколько он впереди или сзади
   await page.waitForFunction(() => /ты (впереди на|сзади на|рядом)/.test(document.querySelector('#hud').textContent), null, { timeout: 5000 });
 
-  // «Мозг под микроскопом»: щёлкаем по схеме, пока не попадём в нейрон или связь, и правим вес руками
+  // «Мозг под микроскопом» — то же табло, что у «Мозга лидера»: щёлкаем, пока не попадём в нейрон, и правим его порог руками
   await page.click('summary:has-text("Мозг под микроскопом")'); // свёрнут, пока не раскроют
   await page.locator('#netCanvas').scrollIntoViewIfNeeded();
   const box = await page.locator('#netCanvas').boundingBox();
-  for (let x = box.width - 60; x > 0 && await page.isHidden('#wRow'); x -= 4) {
-    for (let y = 8; y < box.height && await page.isHidden('#wRow'); y += 8) await page.mouse.click(box.x + x, box.y + y);
+  for (let x = box.width - 30; x > 0 && await page.isHidden('#wRow'); x -= 10) {
+    for (let y = 20; y < box.height && await page.isHidden('#wRow'); y += 12) await page.mouse.click(box.x + x, box.y + y);
   }
-  assert.ok(await page.isVisible('#wExplain'), 'выбранный вес объяснён словами');
-  await page.fill('#wVal', '-0.5');
-  assert.equal(await page.textContent('#wValOut'), '-0.50');
+  assert.match(await page.textContent('#wName'), /от чего зависит/);
+  assert.match(await page.textContent('#wExplain'), /срабатывает, когда сумма больше порога/, 'нейрон объяснён словами');
+  assert.ok(await page.locator('#wRow input[type=range]').count() >= 2, 'самые сильные входы и порог — ползунками');
+  await page.fill('#wBias', '-0.5');
+  assert.equal(await page.textContent('#wBiasOut'), '-0.50');
+  assert.match(await page.textContent('#wExplain'), /ниже нуля/);
   assert.match(await page.textContent('#netNote'), /поправлен руками/);
   assert.match(await page.textContent('.library .history summary'), /История · 1/, 'обученный мозг до правки — в «Истории»');
 
@@ -235,7 +238,8 @@ test('«Я учу»: заезд с другими глазами виден, о�
   assert.deepEqual(await rows.first().evaluate((el) => [el.dataset.mark, el.dataset.taken]), ['first', 'true']);
   assert.match(await page.textContent('#teachTries .timing-yours'), /Твой мозг.*\d/);
   // учим ещё раз: мозг уже есть — выученное только вариант, мозг меняется по «Взять»
-  assert.ok(!(await page.isChecked('#teachAutoTake')), '«Брать лучшее само» выключено');
+  assert.ok(await page.isChecked('#teachAutoTake'), '«Брать лучшее само» включено по умолчанию');
+  await page.click('#teachAutoTake'); // снимаем — проверяем, как решаешь сам
   await page.click('#teachGo');
   await page.waitForFunction(() => document.querySelectorAll('#teachTries .timing-row[data-mark]').length === 2, null, { timeout: 10000 });
   assert.match(await page.textContent('#champChip'), /поправлен руками/, 'сам вариант мозг не меняет');
@@ -258,6 +262,7 @@ test('«Учится само»: рой приносит варианты, тв�
   await page.goto(`${base}#train`);
   await page.waitForFunction(() => document.body.dataset.tab === 'train');
   assert.match(await page.textContent('#trainTries .timing-empty'), /Нажми «Старт»/);
+  await page.click('#trainAutoTake'); // по умолчанию лучшее берётся само — снимаем, проверяем «Взять»
   await page.click('.toolbar[data-for="train"] button:has-text("Турбо")');
   await page.click('#tToggle');
   await page.waitForFunction(() => document.querySelectorAll('#trainTries .timing-row[data-mark]').length >= 2, null, { timeout: 30000 });
@@ -288,8 +293,10 @@ test('«Учится само»: рой идёт, панель и кнопки �
   await page.goto(`${base}#train`);
   await page.waitForFunction(() => document.body.dataset.tab === 'train');
   assert.equal(await page.textContent('#tToggle'), 'Старт');
-  assert.ok(await page.isDisabled('#tEndGen'), 'пока роя нет, заканчивать нечего');
-  // урок 3: дети — из mutate.js и crossover.js игрока; рой с ними идёт без ошибок
+  assert.ok(await page.isHidden('#tEndGen'), 'пока роя нет, заканчивать нечего — кнопки и не видно');
+  // урок 3: дети — из mutate.js и crossover.js игрока; рой с ними идёт без ошибок. Это — в свёрнутой «Тонкой настройке»
+  assert.ok(await page.isHidden('#tMutation'), '«Как меняем детей» спрятано в «Тонкую настройку»');
+  await page.click('#tFine summary');
   await page.selectOption('#tMutation', 'own');
   assert.match(await page.textContent('#tMutationHint'), /mutate\(\) и crossover\(\)/);
   await page.click('.toolbar[data-for="train"] button:has-text("Турбо")');
@@ -302,7 +309,8 @@ test('«Учится само»: рой идёт, панель и кнопки �
   assert.match(await page.textContent('#swarmSay'), /Пауза/);
   assert.match(await page.textContent('#stFin'), /^\d+ из 100$/);
 
-  // рекорд роя можно взять в текущий мозг
+  // рекорд роя можно взять в текущий мозг (рекорды — в свёрнутом «Соперники и рекорды»)
+  await page.click('#tMore summary');
   await page.click('#hall button:has-text("Взять")');
   assert.match(await page.textContent('#banner'), /рекорд поколения/);
 
@@ -483,6 +491,7 @@ test('гараж: копия в папке на диске — машины пр
     window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('disk', { create: true });
   });
   await page.goto(`${base}#profile`);
+  await page.click('#gStore summary'); // где лежат машины — свёрнуто
   await page.waitForSelector('#gDisk [data-disk="choose"]');
   // в папке уже лежит машина — например, с другого компьютера
   await page.evaluate(async () => {
@@ -510,6 +519,7 @@ test('гараж: копия в папке на диске — машины пр
   assert.deepEqual(await diskNames(), ['Моя', 'С диска'], 'в папке — все машины полки, с последней правкой');
 
   await page.reload();
+  await page.click('#gStore summary');
   await page.waitForSelector('#gDisk [data-disk="stop"]');
   assert.match(await page.textContent('#gDisk'), /Копия — в папке/, 'после перезагрузки папка помнится');
   await page.click('#gDisk [data-disk="stop"]');
@@ -723,6 +733,7 @@ test('«Учится само»: боты-соперники едут рядом
   const { page, problems, close } = await openPage(SCREENS[1]);
   await page.goto(`${base}#train`);
   await page.waitForFunction(() => document.body.dataset.tab === 'train');
+  await page.click('#tMore summary'); // соперники — в свёрнутом «Соперники и рекорды»
   const [first] = await page.$$('[aria-label="Боты-соперники"] input');
   await first.check();
   const name = (await first.evaluate((input) => input.parentElement.textContent)).trim();

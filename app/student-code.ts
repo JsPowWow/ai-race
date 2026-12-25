@@ -35,30 +35,35 @@ export type StudentFiles = {
   crossover: { crossover(mom: Brain, dad: Brain): Brain };
 };
 export type FileId = keyof StudentFiles;
-/** Файл student/ на вкладке «Код»: required — что он обязан экспортировать, task — задание */
-export type StudentFile = { id: FileId; file: string; title: string; required: string[]; task: string };
+/** Файл student/ на вкладке «Код»: required — что он обязан экспортировать, task — задание, tip — подсказка, если застрял */
+export type StudentFile = { id: FileId; file: string; title: string; required: string[]; task: string; tip: { code: string; text: string } };
 
 // Порядок — как в уроке 3: фитнес, мутация, свой мозг; управление и кроссовер — бонус
 export const FILES: StudentFile[] = [
   {
     id: 'fitness', file: 'fitness.js', title: 'Фитнес', required: ['fitness'],
     task: 'Шаг 1. За что хвалить машину. Сейчас — за расстояние и бонус за быстрый финиш, а за вилянье не ругают. Отними очки за car.wiggle — рой научится рулить ровнее. Чтобы рой считал по этому файлу, в «Рецепте роя» отметь «Мой вариант».',
+    tip: { code: 'if (car.wiggle) score -= car.wiggle * 5;', text: 'Строчка перед return score: каждое дёрганье руля стоит очков. Множитель больше — рой рулит ровнее, но осторожнее.' },
   },
   {
     id: 'mutate', file: 'mutate.js', title: 'Мутация', required: ['mutate'],
-    task: 'Шаг 2. Как из лучшей машины сделать новое поколение. Сейчас — точечно: каждое число с шансом rate чуть сдвигаем. Поменяй шаг STEP или правило — и в «Как меняем детей» выбери «Мой код».',
+    task: 'Шаг 2. Как из лучшей машины сделать новое поколение. Сейчас — точечно: каждое число с шансом rate чуть сдвигаем. Поменяй шаг STEP или правило — и на «Учится само» в «Тонкой настройке» → «Как меняем детей» выбери «Мой код».',
+    tip: { code: 'const STEP = 0.2;', text: 'Шаг поменьше: дети ближе к родителю — рой учится аккуратнее, но медленнее. Побольше — смелее и рискованнее.' },
   },
   {
     id: 'think', file: 'think.js', title: 'Мозг', required: ['feedForward', 'thinkVariants'],
     task: 'Шаг 3. Варианты «мозга». Готовые можно читать и сравнивать, свой пишется в thinkVariants.mine. Выбрать вариант — на «Профиле» или в «Рецепте роя».',
+    tip: { code: 'return feedForward(inputs, brain, (sum, bias) => Math.tanh(sum - bias) * 0.5 + 0.5);', text: 'Строчка в конце thinkVariants.mine: плавная кривая вместо «да/нет». Потом выбери «Мой вариант» на «Профиле».' },
   },
   {
     id: 'controls', file: 'controls.js', title: 'Управление', required: ['handleKey'],
     task: 'Бонус. Ручное управление. Стрелки уже работают. Добавь WASD, пробел — «ручник», Shift — аккуратный газ. Проверить можно на вкладке «Я учу».',
+    tip: { code: "case 'KeyW':\n  controls.gas = value;\n  return true;", text: 'Добавь такие же case рядом со стрелками: KeyW — газ, KeyS — тормоз, KeyA — влево, KeyD — вправо.' },
   },
   {
     id: 'crossover', file: 'crossover.js', title: 'Кроссовер', required: ['crossover'],
     task: 'Бонус. Ребёнок от двух родителей. Сейчас — целыми нейронами: монетка решает, чей нейрон целиком. Попробуй среднее мамы и папы. Рой возьмёт твой код с «Мой код» и «Родителей: 2»; проверить сразу — «Скрестить» на «Гонке».',
+    tip: { code: 'weights: layer.weights.map((row, i) => row.map((w, j) => (w + other.weights[i][j]) / 2)),', text: 'Каждый вес — среднее мамы и папы. Порог — так же: (b + other.biases[j]) / 2.' },
   },
 ];
 

@@ -9,6 +9,9 @@
 export type Point = [x: number, y: number];
 
 /** Рамка группы: вход, заметки на входе, скрытый слой, пульт, заметки на выходе */
+/** Выбранный нейрон: k — слой (1 — первый скрытый, последний — выходы), i — номер в слое */
+export type PickedNeuron = { k: number; i: number };
+
 export type Box = { id: string; x0: number; y0: number; x1: number; y1: number };
 
 export type Layout = {

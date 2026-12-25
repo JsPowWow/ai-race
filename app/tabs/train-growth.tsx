@@ -52,7 +52,8 @@ export function Growth(): Node {
           <div><dt>Доехали</dt><dd id="stFin">{finishers}</dd></div>
         </dl>
       </div>
-      <canvas id="chart" className="chart growth-chart" aria={{ ariaLabel: 'Рост роя по поколениям: сколько трассы проехала лучшая машина и сколько машин доехали' }}
+      {/* до старта график пуст — вместо пустого холста только схема поколения ниже */}
+      <canvas id="chart" className="chart growth-chart" hidden={() => !results().history.length} aria={{ ariaLabel: 'Рост роя по поколениям: сколько трассы проехала лучшая машина и сколько машин доехали' }}
         elementRef={(canvas) => (chart = canvas)} />
       <p className="legend" id="chartLegend" hidden={() => !results().history.length}>
         <span className="sw line" />лучшая машина проехала <span className="sw bar" />доехали из роя <span className="sw dot" />финиш

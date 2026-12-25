@@ -53,3 +53,9 @@
   .gutter { display: none; }
   #codeEditor { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+/* подсказка к файлу: свёрнута — сначала попробуй сам */
+.code-tip { display: grid; gap: 6px; }
+.code-tip pre { margin: 6px 0 0; padding: 8px 10px; border-radius: var(--r-m); background: var(--surface-2); overflow-x: auto; }
+.code-tip code { font: 500 12px/1.5 var(--mono); color: var(--ink); white-space: pre; }
+.code-tip p { margin: 0; font-size: 13px; color: var(--ink-2); }

@@ -1,39 +1,42 @@
-// «Мозг под микроскопом» на вкладке «Я учу»: подсветка работы нейронов и ручная правка весов.
-// Схема — холст (рисует render(), в том числе из кадрового цикла), подписи и ползунок — компонент dommy.
-import { signal } from '@reely/dommy';
+// «Мозг под микроскопом» на вкладке «Я учу»: то же живое табло, что у «Мозга лидера» и в «Профиле»,
+// только нейрон на нём можно выбрать щелчком — и поправить руками его порог и самые сильные входы.
+// Табло рисует кадр вкладки (frame), подписи и ползунки — компонент dommy.
+import { For, Show, signal } from '@reely/dommy';
 import { createBrain, OUTPUT_LABELS, inputLabel } from '../../engine/net/brain.ts';
 import type { Brain } from '../../engine/net/brain.ts';
-import { drawNetwork, hitNetwork } from '../../engine/draw/netviz.ts';
-import type { NetLayout, NetPick, Trace } from '../../engine/draw/netviz.ts';
 import { mulberry32 } from '../../engine/core/utils.ts';
-import { state, sizesOf, setChampion } from '../state.ts';
+import { state, sizesOf, setChampion, thinkFn } from '../state.ts';
 import { remember } from '../library.ts';
+import { liveBrain, type LiveBrain } from '../brain-board/live.ts';
+import type { PickedNeuron } from '../brain-board/board.ts';
 
-/** Где курсор или палец на экране */
-type Spot = { clientX: number; clientY: number };
+/** Сколько входов выбранного нейрона показать ползунками: самые сильные, остальные видно на табло */
+const TOP = 4;
 
 type MicroscopeOptions = {
-  /** Что «горит» в сети прямо сейчас (или null — мозг не едет) */
-  trace: () => Trace | null;
+  /** Что машина видит сейчас (null — ещё не ехала): табло показывает, что мозг нажал бы на этих входах */
+  inputs: () => number[] | null;
   /** Вес поправили руками — мозг стал другим */
   onEdit: () => void;
 };
 
-/** Блок «Мозг под микроскопом»: View — сам блок, render() — перерисовать схему, reset() — забыть выбор (другая форма сети) */
-export function createMicroscope({ trace, onEdit }: MicroscopeOptions) {
-  let net: HTMLCanvasElement | null = null;
-  let slider: HTMLInputElement | null = null;
+/** Ползунок: вход from нейрона (или его порог — from = 'bias'); mark — номерок, тот же стоит у кружка на табло */
+type Knob = { from: number | 'bias'; name: string; mark?: number };
+
+/** Блок «Мозг под микроскопом»: View — сам блок, frame() — кадр табло, reset() — забыть выбор (другая форма сети) */
+export function createMicroscope({ inputs, onEdit }: MicroscopeOptions) {
+  let details: HTMLDetailsElement | null = null;
+  let canvas: HTMLCanvasElement | null = null;
+  let card: HTMLElement | null = null;
+  let board: LiveBrain | null = null;
   let preview: Brain | null = null; // случайная сеть, пока своего мозга нет
-  let layout: NetLayout | null = null;
-  let picked: NetPick | null = null; // что выбрали щелчком
-  let hovered: NetPick | null = null; // что под курсором
   const open = signal(false); // свёрнут, пока не раскроют: схема — для тех, кому интересно
-  const canPick = signal(false);
   const note = signal('');
-  // выбранный вес: значение (null — ничего не выбрано), имя и что он значит
-  const value = signal<number | null>(null);
+  const picked = signal<PickedNeuron | null>(null);
+  const knobs = signal<Knob[]>([]); // порядок замораживаем при выборе: тянешь ползунок — строки не прыгают
   const title = signal('');
   const explain = signal('');
+  const version = signal(0); // правка или новый мозг: ползунки перечитывают веса
 
   /** Какой мозг показываем: текущий, а пока его нет — случайный (его тоже можно править) */
   function shownBrain(): Brain {
@@ -42,18 +45,29 @@ export function createMicroscope({ trace, onEdit }: MicroscopeOptions) {
     return preview;
   }
 
-  function render(): void {
+  /** Кадр табло: running — машина едет (импульсы бегут), иначе стоп-кадр */
+  function frame(running: boolean): void {
+    note.value = noteText();
+    if (!details || !canvas || !card || !open.peek()) return; // свёрнутый — не считаем и не рисуем
+    board ??= liveBrain({ fold: details, canvas, card, onPick: choose, foldOnPhone: false });
     const brain = shownBrain();
-    const now = trace();
-    if (net && open.peek()) layout = drawNetwork(net, brain, now, picked, hovered); // свёрнутый — не рисуем
-    note.value = noteText(now);
-    const weight = picked && read(brain, picked);
-    value.value = weight ?? null;
-    if (picked && weight !== null) {
-      const about = describe(brain, picked, weight, now);
-      title.value = about.title;
-      explain.value = about.explain;
-    }
+    const seen = inputs() ?? new Array<number>(brain.layers[0].weights.length).fill(0);
+    board.show({ brain, inputs: seen, think: thinkFn(), thinkId: state.config.think }, running);
+  }
+
+  // ── выбор нейрона ──
+
+  function choose(hit: PickedNeuron): void {
+    const brain = shownBrain();
+    const layer = brain.layers[hit.k - 1];
+    if (!layer) return;
+    picked.value = hit;
+    const strong = layer.weights.map((row, from) => ({ from, w: Math.abs(row[hit.i] ?? 0) }))
+      .filter((x) => x.w > 0).sort((a, b) => b.w - a.w).slice(0, TOP);
+    board?.pick(hit, strong.map((x) => x.from));
+    knobs.value = [...strong.map(({ from }, n) => ({ from, name: nodeName(brain, hit.k - 1, from), mark: n + 1 })), { from: 'bias', name: 'Порог' }];
+    title.value = `«${nodeName(brain, hit.k, hit.i)}»: от чего зависит`;
+    explain.value = neuronText(brain, hit, strong.length);
   }
 
   // ── правка ──
@@ -68,15 +82,23 @@ export function createMicroscope({ trace, onEdit }: MicroscopeOptions) {
   function commit(brain: Brain): void {
     setChampion(brain, { by: 'editor', handEdited: true });
     if (brain === preview) preview = null;
+    version.update((v) => v + 1);
     onEdit();
-    render();
   }
 
-  function setWeight(next: number): void {
-    if (!picked) return;
-    const brain = shownBrain();
+  function read(knob: Knob): number {
+    const sel = picked.peek(), layer = sel && shownBrain().layers[sel.k - 1];
+    if (!sel || !layer) return 0;
+    return (knob.from === 'bias' ? layer.biases[sel.i] : layer.weights[knob.from]?.[sel.i]) ?? 0;
+  }
+
+  function setKnob(knob: Knob, value: number): void {
+    const sel = picked.peek(), brain = shownBrain(), layer = sel && brain.layers[sel.k - 1];
+    if (!sel || !layer) return;
     beforeEdit();
-    write(brain, picked, next);
+    if (knob.from === 'bias') layer.biases[sel.i] = value;
+    else layer.weights[knob.from][sel.i] = value;
+    explain.value = knobText(brain, sel, knob, value, board?.trace() ?? null);
     commit(brain);
   }
 
@@ -98,93 +120,81 @@ export function createMicroscope({ trace, onEdit }: MicroscopeOptions) {
     commit(brain);
   }
 
-  // ── мышь и палец на схеме ──
-
-  /** Что на схеме под курсором (в CSS-пикселях холста) */
-  function hitAt(e: Spot): NetPick | null {
-    if (!net) return null;
-    const rect = net.getBoundingClientRect();
-    return hitNetwork(layout, shownBrain(), e.clientX - rect.left, e.clientY - rect.top);
-  }
-
-  function hover(e: Spot | null): void {
-    const hit = e && hitAt(e);
-    canPick.value = !!hit;
-    if (JSON.stringify(hit) === JSON.stringify(hovered)) return;
-    hovered = hit;
-    render();
-  }
-
-  function pick(e: Spot): void {
-    picked = hitAt(e);
-    render();
-    if (picked) slider?.focus({ preventScroll: true });
-  }
-
   function View(): Node {
     return (
-      <details className="block fold" open={open} onToggle={(e) => {
+      <details className="block brain-fold microscope" open={open} elementRef={(el) => (details = el)} onToggle={(e) => {
         open.value = e.currentTarget.open;
-        if (open.value) render(); // пока был свёрнут, схему не рисовали
       }}>
         <summary><h2>Мозг под микроскопом</h2></summary>
-        <canvas id="netCanvas" className={() => (canPick.value ? 'net can-pick' : 'net')}
-          aria={{ ariaLabel: 'Схема нейросети: щёлкни связь или нейрон, чтобы поменять вес' }}
-          elementRef={(el) => (net = el)}
-          onPointerMove={hover} onPointerLeave={() => hover(null)} onClick={pick} />
-        <p className="legend"><span className="sw pos" />положительный вес <span className="sw neg" />отрицательный <span className="sw act" />нейрон сработал</p>
-        <div className="wedit" id="wEdit">
-          <p id="wLabel" className="hint" hidden={() => value.value !== null}>Щёлкни связь или нейрон на схеме, чтобы поменять вес руками. Попробуй: нажми «Все веса в ноль» (а скрытый слой можно убрать на «Профиле»), опусти порог «Газа» ниже нуля — и научи машину отворачивать от бордюров.</p>
-          <div className="field" id="wRow" hidden={() => value.value === null}>
-            <label htmlFor="wVal" id="wName">{title}</label>
-            {/* значение приходит сюда после каждой правки — то же, что уже на ползунке, так что тянуть его не мешает */}
-            <input type="range" id="wVal" min="-1" max="1" step="0.01" value={() => String(value.value ?? 0)}
-              elementRef={(el) => (slider = el)} onInput={(e) => setWeight(+e.currentTarget.value)} />
-            <output id="wValOut">{() => fixed(value.value ?? 0)}</output>
+        <p className="hint" id="netNote">{note}</p>
+        <div className="brain-board">
+          <div className="brain-board-bar">
+            <span>Табло мозга</span>
+            <div className="zoom" role="group" aria={{ ariaLabel: 'Масштаб табло' }} />
           </div>
-          <p className="hint" id="wExplain" hidden={() => value.value === null}>{explain}</p>
+          <div className="brain-board-screen">
+            <canvas id="netCanvas" elementRef={(el) => (canvas = el)}
+              aria={{ ariaLabel: 'Схема нейросети: нажми нейрон или кнопку пульта, чтобы поменять его веса' }} />
+            <div className="formula" hidden elementRef={(el) => (card = el)} />
+          </div>
+        </div>
+        <div className="wedit" id="wEdit">
+          <p id="wLabel" className="hint" hidden={() => !!picked.value}>
+            Нажми на нейрон или кнопку пульта — например «Газ»: увидишь, от чего он зависит, и сможешь поправить руками.
+          </p>
+          <div className="wknobs" id="wRow" hidden={() => !picked.value}>
+            <h3 id="wName">{title}</h3>
+            <For each={knobs} by={(k) => String(k.from)}>
+              {(knob) => {
+                const id = knob().from === 'bias' ? 'wBias' : `wIn${String(knob().from)}`;
+                const now = () => (version.value, picked.value, read(knob()));
+                return (
+                  <div className="field">
+                    <label htmlFor={id}>
+                      <Show when={() => knob().mark}>{(n) => <span className="mark" aria-hidden="true">{() => String(n())}</span>}</Show>
+                      {() => knob().name}
+                    </label>
+                    <input type="range" id={id} min="-2" max="2" step="0.01" value={() => String(now())}
+                      onInput={(e) => setKnob(knob(), +e.currentTarget.value)} />
+                    <output id={`${id}Out`} className={() => (now() < 0 ? 'neg' : 'pos')}>{() => fixed(now())}</output>
+                  </div>
+                );
+              }}
+            </For>
+          </div>
+          <p className="hint" id="wExplain" hidden={() => !picked.value}>{explain}</p>
           <div className="row">
             <button className="btn small" id="wZero" onClick={zeroAll}>Все веса в ноль</button>
             <button className="btn small" id="wRandom" onClick={randomAll}>Случайные веса</button>
           </div>
         </div>
-        <p className="hint" id="netNote">{note}</p>
       </details>
     );
   }
 
   return {
     View,
-    render,
-    /** Форма сети поменялась — старая схема и выбор больше не годятся */
+    frame,
+    /** Форма сети или мозг поменялись — старый выбор больше не годится */
     reset(): void {
       preview = null;
-      picked = hovered = null;
+      picked.value = null;
+      knobs.value = [];
+      board?.pick(null);
+      version.update((v) => v + 1);
     },
   };
 }
 
-function noteText(trace: Trace | null): string {
+function noteText(): string {
   if (!state.champion) return 'Пока мозга нет — это случайные веса. Поменяй любой вес, и он станет твоим мозгом. Или обучи его на своих заездах.';
   if (state.handEdited) return 'Мозг поправлен руками. Рой на «Учится само» продолжит с него.';
-  return trace ? 'Текущий мозг. Кружки загораются, когда нейрон срабатывает.' : 'Текущий мозг. Включи «Едет мозг», чтобы увидеть, как он думает.';
+  return 'Горит то, что мозг видит и жмёт: когда рулишь ты — что нажал бы он на твоём месте. Наведи на нейрон — формула.';
 }
 
-// ── чтение и описание весов ──
+// ── подписи ──
 
 const fixed = (x: number) => (Math.round(x * 100) / 100).toFixed(2);
-
-/** Вес связи или порог нейрона (null — такого больше нет: форма сети поменялась) */
-function read(brain: Brain, sel: NetPick): number | null {
-  const layer = brain.layers[sel.k];
-  if (!layer) return null;
-  return (sel.type === 'w' ? layer.weights[sel.i]?.[sel.j] : layer.biases[sel.j]) ?? null;
-}
-
-function write(brain: Brain, sel: NetPick, value: number): void {
-  if (sel.type === 'w') brain.layers[sel.k].weights[sel.i][sel.j] = value;
-  else brain.layers[sel.k].biases[sel.j] = value;
-}
 
 /** Имя нейрона: s1…sN, v, s1′…sN′, зн, m1…m3 на входе, н1.2 внутри, «Газ»… и заметки на выходе */
 function nodeName(brain: Brain, level: number, index: number): string {
@@ -193,22 +203,34 @@ function nodeName(brain: Brain, level: number, index: number): string {
   return `н${level}.${index + 1}`;
 }
 
-function describe(brain: Brain, sel: NetPick, value: number, trace: Trace | null): { title: string; explain: string } {
-  const to = nodeName(brain, sel.k + 1, sel.j);
-  if (sel.type === 'b') {
-    return {
-      title: `Порог «${to}»`,
-      explain: `«${to}» срабатывает, когда сумма входящих сигналов больше ${fixed(value)}. `
-        + (value < 0 ? 'Порог ниже нуля: нейрон срабатывает даже в тишине.' : 'Чем выше порог, тем труднее нейрону сработать.'),
-    };
+/** Что делает нейрон — одной фразой: от кого он загорается и кто ему мешает */
+function neuronText(brain: Brain, sel: PickedNeuron, shown: number): string {
+  const layer = brain.layers[sel.k - 1], name = nodeName(brain, sel.k, sel.i);
+  const top = layer.weights.map((row, from) => ({ from, w: row[sel.i] ?? 0 }))
+    .filter((x) => Math.abs(x.w) >= 0.05).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).slice(0, TOP);
+  const list = (sign: number) => top.filter((x) => Math.sign(x.w) === sign).map((x) => nodeName(brain, sel.k - 1, x.from)).join(', ');
+  const push = list(1), stop = list(-1);
+  const parts = [
+    `«${name}» складывает входы, каждый умножен на свой вес, и срабатывает, когда сумма больше порога.`,
+    push && `Толкают сильнее всего: ${push}.`,
+    stop && `Мешают: ${stop}.`,
+    layer.weights.length > shown && 'Остальные входы слабее — на табло они тонкие.',
+  ];
+  return parts.filter(Boolean).join(' ');
+}
+
+/** Что значит вес, который сейчас тянут */
+function knobText(brain: Brain, sel: PickedNeuron, knob: Knob, value: number, trace: readonly (readonly number[])[] | null): string {
+  const to = nodeName(brain, sel.k, sel.i);
+  if (knob.from === 'bias') {
+    return `Порог ${fixed(value)}: ` + (value < 0 ? `ниже нуля — «${to}» срабатывает даже в тишине.` : `чем выше, тем труднее «${to}» сработать.`);
   }
-  const from = nodeName(brain, sel.k, sel.i);
-  const input = trace?.[sel.k]?.[sel.i];
+  const from = knob.name, input = trace?.[sel.k - 1]?.[knob.from];
   const now = input === undefined ? '' : ` Сейчас: ${fixed(input)} × ${fixed(value)} = ${fixed(input * value)}.`;
   const meaning = Math.abs(value) < 0.05
     ? `Связи почти нет: «${from}» не влияет на «${to}».`
     : value > 0
       ? `Чем сильнее сигнал «${from}», тем сильнее он толкает «${to}» сработать.`
       : `Сигнал «${from}» мешает «${to}» сработать.`;
-  return { title: `Связь ${from} → ${to}`, explain: meaning + now };
+  return meaning + now;
 }
