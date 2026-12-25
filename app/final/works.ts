@@ -54,11 +54,16 @@ export async function chooseKey(file: File): Promise<void> {
   try {
     courseKey = await importPrivateKey(JSON.parse(await file.text()));
     const match = !COURSE_KEY || COURSE_KEY.kid === courseKey.kid;
-    keyNote.value = {
-      text: `Ключ финала ${courseKey.kid} выбран${match ? '' : ` — но сайт шифрует ключом ${COURSE_KEY.kid}: это ключ от другого набора`}.`,
-      error: !match,
-    };
     await rebuild();
+    // Ключ не от сайта, но все работы им открылись — это репетиция на демо-работах, пугать красным не надо
+    const { sealed, opened } = pool.peek();
+    const rehearsal = !match && sealed > 0 && opened === sealed;
+    keyNote.value = {
+      text: match ? `Ключ финала ${courseKey.kid} выбран.`
+        : rehearsal ? `Ключ ${courseKey.kid} выбран: открылись все запечатанные работы (${opened} из ${sealed}). Сайт сейчас запечатывает ключом ${COURSE_KEY?.kid} — для репетиции это нормально, на настоящем финале нужен ключ к course-key.json.`
+          : `Ключ финала ${courseKey.kid} выбран — но сайт шифрует ключом ${COURSE_KEY?.kid}: это ключ от другого набора, работы участников им не откроются.`,
+      error: !match && !rehearsal,
+    };
   } catch (e) {
     // текст ошибки — наш или от JSON.parse; сам ключ в него не попадает
     const still = courseKey ? ` Остаётся ключ ${courseKey.kid}.` : '';

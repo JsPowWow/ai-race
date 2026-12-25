@@ -2,7 +2,7 @@
 import { signal } from '@reely/dommy';
 import { stageLabel } from '../../engine/world/rally.ts';
 import { calc, STAGE_COUNT } from './calc.ts';
-import { stage, phase, speed, camera, watched, play, selectStage } from './stream.ts';
+import { stage, phase, speed, camera, watched, play, selectStage, upcoming } from './stream.ts';
 import type { CameraMode } from './stream.ts';
 import { listen } from '@reely/dommy-kit';
 import { Seg, type Choice } from '../components/controls.tsx';
@@ -37,9 +37,30 @@ function playText(): string {
     case 'counting': return '3… 2… 1…';
     case 'running': return '⏸ Пауза';
     case 'paused': return 'Дальше';
-    default: return 'Старт этапа';
+    default: {
+      const next = upcoming();
+      return `${watched.value.has(next) ? 'Ещё раз' : 'Старт'}: ${stageLabel(next)}`;
+    }
   }
 }
+
+// ── клавиши ведущего: пробел — старт или пауза, N — следующий этап ──
+const typing = (el: EventTarget | null) => el instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(el.tagName) || el.isContentEditable);
+listen(document, 'keydown', (e) => {
+  if (document.body.dataset.tab !== 'final' || !calc.peek() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+  if (e.code === 'Space' && phase.peek() !== 'counting') {
+    e.preventDefault();
+    play();
+  } else if (e.code === 'KeyN' && phase.peek() === 'ready' && stage.peek() + 1 < STAGE_COUNT) {
+    e.preventDefault();
+    selectStage(stage.peek() + 1);
+  }
+});
+
+// Финал посчитан — случайный F5 или закрытая вкладка сотрут его: браузер переспросит. Финал нарочно ничего не хранит
+listen(window, 'beforeunload', (e) => {
+  if (calc.peek()) e.preventDefault();
+});
 
 export function Toolbar(): Node {
   const stages = Array.from({ length: STAGE_COUNT }, (_, i) => i);
@@ -53,7 +74,7 @@ export function Toolbar(): Node {
           </button>
         ))}
       </div>
-      <button className="btn primary" id="fPlay" disabled={() => !calc.value || phase.value === 'counting'} onClick={play}>{playText}</button>
+      <button className="btn primary" id="fPlay" title="Пробел — старт и пауза, N — следующий этап" disabled={() => !calc.value || phase.value === 'counting'} onClick={play}>{playText}</button>
       <Seg label="Скорость показа" items={SHOW_SPEEDS} value={speed} pick={(x) => (speed.value = x)} />
       <Seg<CameraMode> label="Камера" items={CAMERAS} value={camera} pick={(x) => (camera.value = x)} />
       <button className="btn" id="fBroadcast" aria={{ ariaPressed: broadcast }} onClick={() => setBroadcast(!broadcast.peek())}>Трансляция</button>

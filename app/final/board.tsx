@@ -82,10 +82,14 @@ function standingsView(done: Calc, now: StageReplay): BoardView {
   const counts = (n: number) => `Сумма времени этапов. Не доехал — штраф. ${n} участников.`;
   if (isSuperfinal(i) && seen) {
     const superResult = (row: Calc['final'][number]) => done.results[STAGES].get(row.entry.id);
-    const value = (row: Calc['final'][number]) => (row.superTime !== undefined ? resultText(superResult(row)) : `${row.total.toFixed(1)} с`);
+    // у первой десятки — время суперфинала, а сумма этапов рядом: она решает при равном времени
+    const value = (row: Calc['final'][number]) => (row.superTime !== undefined
+      ? `${resultText(superResult(row))} · сумма ${num(row.total)} с`
+      : `сумма ${num(row.total)} с`);
     const short = (row: Calc['final'][number]) => (row.superTime !== undefined ? shortResult(superResult(row)) : shortSecs(row.total));
     return {
-      title: 'Итог финала', flapTitle: 'Итог финала', counts: counts(done.final.length),
+      title: 'Итог финала', flapTitle: 'Итог финала',
+      counts: `Первая десятка — по времени суперфинала (поровну — по сумме этапов), дальше — по сумме этапов. ${done.final.length} участников.`,
       lines: done.final.map((r) => racerLine(r.entry, r.place, value(r), 0, short(r))),
     };
   }

@@ -170,16 +170,19 @@ export function finalStandings<E extends Entry>(rows: StandingRow<E>[], superRes
   return [...top, ...rest];
 }
 
+/** Секунды с двумя знаками и запятой, как пишут по-русски (и как в таблицах сайта) */
+const comma = (x: number): string => x.toFixed(2).replace('.', ',');
+
 /** Номинации: победитель, лучшее время каждого этапа, самая эпичная авария и другие */
 export function nominations<E extends Entry>(entries: E[], results: StageResults[], finalRows: StandingRow<E>[]): Award<E>[] {
   const awards: Award<E>[] = [];
   const alive = entries.filter((e) => !e.dq);
   /** Результат участника на этапе: после расчёта он есть у каждого, кто не снят */
   const resultOf = (s: number, e: E): StageResult => results[s].get(e.id) ?? failedResult('error', 'нет результата');
-  const secs = (ticks: number): string => `${(ticks / TICKS_PER_SECOND).toFixed(2)} с`;
+  const secs = (ticks: number): string => `${comma(ticks / TICKS_PER_SECOND)} с`;
 
   const winner = finalRows[0];
-  if (winner) awards.push({ title: 'Победитель', entry: winner.entry, text: winner.superTime !== undefined ? `суперфинал за ${winner.superTime.toFixed(2)} с` : 'лучшая сумма этапов' });
+  if (winner) awards.push({ title: 'Победитель', entry: winner.entry, text: winner.superTime !== undefined ? `суперфинал за ${comma(winner.superTime)} с` : 'лучшая сумма этапов' });
 
   for (let s = 0; s < STAGES; s++) {
     let best: { e: E; tick: number } | null = null;

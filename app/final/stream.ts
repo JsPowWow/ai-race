@@ -10,7 +10,7 @@ import { field, bold } from '../ui.ts';
 import { secs } from '../format.ts';
 import { StageReplay, countStatuses, drawStage, drawProgressStrip } from './show.ts';
 import type { Placed, ReplayRow } from './show.ts';
-import { calc } from './calc.ts';
+import { calc, STAGE_COUNT } from './calc.ts';
 import type { Calc } from './calc.ts';
 import { pool, racers } from './works.ts';
 import type { FinalEntry } from './entries.ts';
@@ -84,8 +84,21 @@ export function selectStage(i: number, done = calc.peek()): void {
   }));
 }
 
+/**
+ * Какой этап запустит «Старт»: досмотрели этот — следующий (иначе ведущий забудет переключить, и залу покажут
+ * повтор). Суперфинал последний — его можно только пересмотреть
+ */
+export function upcoming(): number {
+  const i = stage.value;
+  return watched.value.has(i) && i + 1 < STAGE_COUNT ? i + 1 : i;
+}
+
 /** Кнопка «Старт этапа» / «Пауза» / «Дальше» */
 export function play(): void {
+  if (phase.peek() === 'ready') {
+    const next = untracked(upcoming);
+    if (next !== stage.peek()) selectStage(next);
+  }
   const now = replay.peek();
   if (!now) return;
   switch (phase.peek()) {

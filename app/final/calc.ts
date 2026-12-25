@@ -1,5 +1,6 @@
 // Финал, шаг 2: расчёт. Все заезды считаются заранее, в Web Worker (pool.ts), — на стриме потом только запись.
 // Одна секретная фраза + одни и те же файлы = один и тот же итог на любом компьютере.
+import { plural } from '../format.ts';
 import { effect, signal, untracked } from '@reely/dommy';
 import {
   STAGES, stageLabel, stageSeed, stageTrack, hardStages, standings, superfinalists, finalStandings, nominations,
@@ -93,7 +94,7 @@ export async function compute(): Promise<void> {
     const hard = hardStages(tracks, bots()).map(stageLabel);
     const pageOnly = computeMode() === 'page' ? ' Браузер не дал создать Web Worker — участники со своим кодом не посчитаны.' : '';
     const warning = hard.length ? ` Осторожно, трудно: ${hard.join(', ')} — не доехал ни один бот. Может, взять другую фразу?` : '';
-    computeNote.value = `Готово за ${seconds} с: ${entries.length} участников, ${jobs.length + finalists.length} заездов.${pageOnly}${warning}`;
+    computeNote.value = `Готово за ${seconds} с: ${entries.length} ${plural(entries.length, 'участник', 'участника', 'участников')}, ${jobs.length + finalists.length} ${plural(jobs.length + finalists.length, 'заезд', 'заезда', 'заездов')}.${pageOnly}${warning}`;
     calc.value = { secret: phrase, entries, tracks, results, after, final, awards: nominations(entries, results, final) };
     showBanner(hard.length ? `${hard.join(', ')}: не доехал ни один бот. Может, взять другую фразу?` : 'Финал посчитан. Можно начинать шоу!', hard.length ? 5000 : 2500);
   } finally {
