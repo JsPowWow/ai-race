@@ -10,7 +10,7 @@ export type NetLayout = { xs: number[]; ys: number[][]; r: number };
 export type Trace = (number[] | undefined)[];
 /** Точка графика обучения (строка истории роя) */
 /** Поколение на графике роста: сколько проехала лучшая, доехала ли, сколько машин доехали из скольких, что поменяли */
-export type GrowthPoint = { gen: number; progressPct: number; finished: boolean; finishers: number; population?: number; changed?: string[] };
+export type GrowthPoint = { gen: number; progressPct: number; finished: boolean; finishers: number; population?: number; changed?: string[]; ticks?: number };
 
 /** Холст для рисования: без него (очень старый браузер) рисовать нечем */
 function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
@@ -160,7 +160,9 @@ export function drawGrowth(canvas: HTMLCanvasElement, history: GrowthPoint[]): v
   ctx.clearRect(0, 0, cw, ch);
   const muted = css('--muted'), line = css('--line'), accent = css('--you-text'), good = css('--good'), crowd = css('--brain-text'), ink = css('--ink');
   ctx.font = '11px "JetBrains Mono", ui-monospace, monospace';
-  const padL = 40, padR = 10, padT = 14, padB = 20;
+  // доехала хоть раз — справа шкала времени финиша: на 100% линия «проехала» лежит плашмя, а рой ещё ускоряется
+  const times = history.flatMap((h) => (h.finished && h.ticks ? [h.ticks] : []));
+  const padL = 40, padR = times.length ? 50 : 10, padT = 14, padB = 20;
   const W = cw - padL - padR, H = ch - padT - padB;
   if (!history.length) {
     ctx.fillStyle = muted;
@@ -219,6 +221,33 @@ export function drawGrowth(canvas: HTMLCanvasElement, history: GrowthPoint[]): v
     if (!h.finished) return;
     ctx.beginPath(); ctx.arc(x(i), y(100), Math.min(3.5, Math.max(2, slot / 2)), 0, Math.PI * 2); ctx.fill();
   });
+  if (times.length) growthTimes(ctx, history, x, { top: padT, bottom: padT + H, right: cw - padR, color: good, label: muted });
+}
+
+/**
+ * Время финиша лучшей машины — линией по правой шкале: выше — быстрее (как и всё на графике: вверх — лучше).
+ * Шкала — от самого медленного финиша до самого быстрого, с запасом, чтобы ускорение было видно, а не 1 пиксель
+ */
+function growthTimes(ctx: CanvasRenderingContext2D, history: GrowthPoint[], x: (i: number) => number,
+  box: { top: number; bottom: number; right: number; color: string; label: string }): void {
+  const secs = history.map((h) => (h.finished && h.ticks ? h.ticks / 60 : null));
+  const known = secs.filter((s): s is number => s !== null);
+  // первый финиш обычно очень медленный: шкала — не дальше полутора лучших времён, медленнее — прижато к низу
+  const fast = Math.min(...known), slow = Math.min(Math.max(...known), fast * 1.5);
+  const span = Math.max(1, slow - fast);
+  const lo = fast - span * 0.15, hi = slow + span * 0.15; // запас сверху и снизу
+  const y = (s: number): number => box.top + ((Math.min(s, hi) - lo) / (hi - lo)) * (box.bottom - box.top);
+  ctx.fillStyle = box.label; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  for (const s of fast === slow ? [fast] : [fast, slow]) ctx.fillText(`${s.toFixed(1).replace('.', ',')} с`, box.right + 6, y(s));
+  ctx.strokeStyle = box.color; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
+  ctx.beginPath();
+  let pen = false;
+  secs.forEach((s, i) => {
+    if (s === null) { pen = false; return; }
+    if (pen) ctx.lineTo(x(i), y(s)); else ctx.moveTo(x(i), y(s));
+    pen = true;
+  });
+  ctx.stroke(); ctx.setLineDash([]);
 }
 
 /** Простой график одной линии: например, ошибка по эпохам обучения */

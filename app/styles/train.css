@@ -13,6 +13,7 @@
 .growth-stats dd { margin: 0; font: 700 16px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--ink); }
 .growth-chart { block-size: 190px; }
 .sw.bar { inline-size: 8px; block-size: 10px; border-radius: 1px; background: color-mix(in srgb, var(--brain-text) 50%, transparent); }
+.sw.time { inline-size: 14px; block-size: 0; border-block-start: 2px dashed var(--good); }
 .sw.mark { inline-size: 2px; block-size: 12px; background: repeating-linear-gradient(var(--ink) 0 3px, transparent 3px 6px); }
 .growth-changes { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
 .growth-changes b {

@@ -14,7 +14,7 @@ import type { Run } from './runs.ts';
 import { parseCarFile, NAME_MAX } from '../engine/course/car-file.ts';
 import { state, blankCar, blankProgress, isMoment, CAR_KEYS, CAR_COLORS, sizesOf, emit, on } from './state.ts';
 import { openCarStore, bytes } from './car-store.ts';
-import { runs, setRuns, legacyRuns } from './runs.ts';
+import { runs, setRuns, legacyRuns, setRoomy } from './runs.ts';
 import { diskSupported, savedFolder, pickFolder, folderAccess, forgetFolder, diskStore } from './car-disk.ts';
 import { load, save, remove, compactJson, usedBytes } from './storage.ts';
 import { debounced, listen } from '@reely/dommy-kit';
@@ -350,6 +350,7 @@ function legacyCar(): { car: CarJson; versions: Version[]; runs: Run[] } {
 export async function startGarage(): Promise<void> {
   store = await openCarStore();
   garage.kind = store.kind;
+  setRoomy(store.kind !== 'local');
   await writePending();
   await loadShelf();
   garage.disk.supported = diskSupported();

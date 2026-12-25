@@ -5,8 +5,8 @@
 .filetabs button { border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); padding: 7px 11px; cursor: pointer; font: 13px var(--mono); display: inline-flex; gap: 6px; align-items: center; }
 .filetabs button:hover { border-color: var(--muted); }
 .filetabs button[aria-selected="true"] { background: var(--brain); color: var(--on-brain); border-color: var(--brain); }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; }
-.dot.pass { background: var(--good); } .dot.advice { background: var(--you); } .dot.fail { background: var(--bad); }
+.filetabs .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; }
+.filetabs .dot.pass { background: var(--good); } .filetabs .dot.advice { background: var(--you); } .filetabs .dot.fail { background: var(--bad); }
 .code-box {
   display: grid; grid-template-columns: auto minmax(0, 1fr);
   min-height: 62vh; border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; background: var(--code-bg);

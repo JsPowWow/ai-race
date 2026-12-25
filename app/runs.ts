@@ -8,7 +8,18 @@ import type { TrafficLevel } from '../engine/world/traffic.ts';
 import { emit } from './state.ts';
 import { load, remove } from './storage.ts';
 
-export const MAX_SAMPLES = 8000;  // всего во всех заездах — чтобы хватило места в браузере
+/**
+ * Сколько примеров помнить во всех заездах машины (60 примеров — секунда езды). В папке сайта (OPFS) и на диске
+ * места много — около 7 минут езды; в localStorage (старый браузер, приватное окно) на всё 5 МБ — около 2 минут.
+ * Больше не стоит и в папке: эпоха обучения идёт по всем примерам за кадр
+ */
+const ROOM = { roomy: 24000, tight: 8000 };
+let maxSamples = ROOM.tight;
+export const sampleLimit = (): number => maxSamples;
+/** Гараж открылся — знаем, где лежат машины, и сколько примеров им можно */
+export function setRoomy(roomy: boolean): void {
+  maxSamples = roomy ? ROOM.roomy : ROOM.tight;
+}
 
 /** Чем кончился заезд: как у машины, плюс stopped — человек сам нажал «Заново» */
 export type RunStatus = Exclude<CarStatus, 'driving'> | 'stopped';
@@ -68,7 +79,11 @@ export function addRun(samples: Sample[], { trackName, traffic, status, progress
     on: true,
   };
   runs = [run, ...runs];
-  while (sampleCount() > MAX_SAMPLES && runs.length > 1) runs = runs.slice(0, -1); // старые уходят
+  // места нет — уходят сначала заезды без галочки (на них и так не учим), потом самые старые; новый остаётся
+  while (sampleCount() > maxSamples && runs.length > 1) {
+    const off = runs.findLastIndex((r) => !r.on);
+    runs = runs.filter((_, i) => i !== (off > 0 ? off : runs.length - 1));
+  }
   saveRuns();
   return run;
 }

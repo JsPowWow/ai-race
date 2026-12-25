@@ -3,7 +3,7 @@
 import { untracked, For, Show } from '@reely/dommy';
 import { sensorsOf } from '../../engine/net/brain.ts';
 import { state, sizesOf } from '../state.ts';
-import { runs, toggleRun, removeRun, sampleCount, MAX_SAMPLES, type Run } from '../runs.ts';
+import { runs, toggleRun, removeRun, sampleCount, sampleLimit, type Run } from '../runs.ts';
 import { secs, pct, plural } from '../format.ts';
 import { fromEvents, BRAIN_EVENTS } from '../signals.ts';
 import { MIN_SAMPLES, lesson, epoch, stopped, canLearn, thinkSwitch, startTraining, LearnBox } from './teach-learn.tsx';
@@ -72,7 +72,7 @@ function status(): string {
   if (samples < MIN_SAMPLES) return `Нужно хотя бы ${MIN_SAMPLES} примеров в отмеченных заездах (сейчас ${samples}) — это около 3 секунд езды. Хороший мозг выходит из 2–3 заездов без аварий.`;
   const count = used().length;
   // про место — здесь, а не баннером поверх трассы: во время езды он мешал
-  const full = sampleCount() >= MAX_SAMPLES * 0.9 ? ' Места почти нет: новые заезды вытеснят самые старые.' : '';
+  const full = sampleCount() >= sampleLimit() * 0.9 ? ' Места почти нет: новые заезды вытеснят сначала заезды без галочки, потом самые старые.' : '';
   return `${count} ${plural(count, 'заезд', 'заезда', 'заездов')}, ${samples} ${plural(samples, 'пример', 'примера', 'примеров')}. ${trained() ? 'Мозг продолжит учиться с того, что уже умеет.' : 'Мозга ещё нет — начнём с нуля.'}${full}`;
 }
 

@@ -255,4 +255,9 @@ function did(what: string): void {
   }
 }
 on('did', did);
+// Цель урока достигнута — шаг «goal:<вкладка>» отмечается сам (например, «покажи, где мозг врезается» — когда он уже доехал)
+effect(() => {
+  const tab = shownTab.value;
+  if (tab && goalNow(tab)?.reached) did(`goal:${tab}`);
+});
 on('champion', ({ by }: { by: string }) => did(`champion:${by}`));
