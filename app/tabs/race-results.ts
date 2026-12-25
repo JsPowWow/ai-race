@@ -69,6 +69,23 @@ export function nominations(racers: readonly Racer[], track: Track): Award[] {
 }
 
 /**
+ * Боты-примеры: как их учили и чему это учит. «Дедушка» сходит нарочно — он переобучен,
+ * и без объяснения это выглядит как сломанный бот, а с ним — как урок
+ */
+const BOT_LESSONS: Record<string, { title: string; text: string }> = {
+  Дедушка: {
+    title: 'Почему сошёл Дедушка',
+    text: 'Его учили только на «Разминке» и без машин: дорогу он запомнил, а ездить не научился. Это переобучение — подробнее на «Экзамене».',
+  },
+};
+
+/** Карточка «почему сошёл» для бота-примера, если он не доехал; null — объяснять нечего */
+export function botLesson(racers: readonly Racer<{ name: string; source: string }>[]): Award | null {
+  const lost = racers.find((r) => r.entrant.source === 'bot' && BOT_LESSONS[r.entrant.name] && r.car.status !== 'finished' && r.car.status !== 'driving');
+  return lost ? BOT_LESSONS[lost.entrant.name] : null;
+}
+
+/**
  * Итог для тебя — первая карточка после гонки: место и что делать дальше. Проигрыш без подсказки — тупик:
  * новичок видит номинации ботов и не знает, куда идти. null — твоего мозга в гонке не было.
  */

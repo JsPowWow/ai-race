@@ -3,7 +3,7 @@
 // Отметки запоминаются в браузере по номерам шагов; сменились шаги (LESSONS_VERSION) — старые отметки забываем.
 // Тексты уроков — app/lessons.ts; здесь только вид и отметки. Урок рисуется один раз и дальше обновляется сам.
 import { mount, signal, effect, Show } from '@reely/dommy';
-import { isPlainObject } from '@reely/basics';
+import { isBoolean, isPlainObject } from '@reely/basics';
 import { LESSONS, LESSONS_VERSION, PAGES } from './lessons.ts';
 import type { LessonTab } from './lessons.ts';
 import { stored } from './storage.ts';
@@ -30,6 +30,11 @@ const done = stored<Done>('lessonDone', { v: LESSONS_VERSION }, isDone);
 const picked = signal<Partial<Record<LessonTab, number>>>({});
 /** Раскрыт ли «Что изучаем и зачем» — помним для каждой вкладки, пока открыта страница */
 const moreOpen: Partial<Record<LessonTab, boolean>> = {};
+/**
+ * Урок свёрнут в одну строку: название, шаги, что сделать, «Готово». Цель и пояснения прячутся — трасса выше,
+ * на ноутбуке её видно целиком. Одно на все уроки и помнится в браузере: свернул — значит, освоился
+ */
+const compact = stored('lessonCompact', false, isBoolean);
 /** Вкладка, над которой сейчас урок (null — на вкладке урока нет) */
 const shownTab = signal<LessonTab | null>(null);
 
@@ -158,7 +163,7 @@ function LessonCard({ tab }: { tab: LessonTab }): Node {
   const lesson = LESSONS[tab];
   const isDone = (i: number) => doneSteps(tab).has(i);
   return (
-    <div className="lesson-card">
+    <div className="lesson-card" data-compact={() => String(compact.value)}>
       <div className="lesson-head">
         <h1 id="lessonTitle">{lesson.title}</h1>
         <ol className="lesson-dots" aria={{ ariaLabel: 'Шаги урока' }}>
@@ -172,6 +177,12 @@ function LessonCard({ tab }: { tab: LessonTab }): Node {
             </li>
           ))}
         </ol>
+        <button type="button" className="lesson-fold" aria={{ ariaExpanded: () => !compact.value }}
+          title={() => (compact.value ? 'Показать цель и пояснения' : 'Свернуть урок в одну строку — трасса будет выше')}
+          onClick={() => compact.update((now) => !now)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg>
+          {() => (compact.value ? 'Развернуть' : 'Свернуть')}
+        </button>
       </div>
       <p className="lesson-goal"><b>Цель:</b> <TextWithCode text={lesson.goal} /></p>
       <GoalMeter tab={tab} />

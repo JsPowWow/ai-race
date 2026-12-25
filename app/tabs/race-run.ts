@@ -13,7 +13,7 @@ import { startCountdown, stopCountdown, updateCountdown } from '../countdown.ts'
 import { trafficOn, showBanner } from '../stage.ts';
 import { entrants } from './race-entrants.tsx';
 import type { Entrant } from './race-entrants.tsx';
-import { standings, resultText, nominations, winStreak, beatBots, yourRace, driverRace } from './race-results.ts';
+import { standings, resultText, nominations, winStreak, beatBots, yourRace, driverRace, botLesson } from './race-results.ts';
 import type { Racer, Award } from './race-results.ts';
 import type { FlapRow } from '../components/flap-board.tsx';
 import { flipRows } from '../components/flip-rows.ts';
@@ -147,7 +147,8 @@ function finish(): void {
   if (!race.track) return;
   const you = yourRace(race.cars, race.track);
   const hands = driverRace(race.cars, race.track);
-  awards.value = [...(hands ? [{ ...hands, you: true }] : []), ...(you ? [{ ...you, you: true }] : []), ...nominations(race.cars, race.track)];
+  const lesson = botLesson(race.cars); // «Дедушка» сошёл — объясняем почему, а не оставляем «сломанным ботом»
+  awards.value = [...(hands ? [{ ...hands, you: true }] : []), ...(you ? [{ ...you, you: true }] : []), ...nominations(race.cars, race.track), ...(lesson ? [lesson] : [])];
   const [winner] = standings(race.cars);
   const won = winner?.car.status === 'finished';
   showBanner(!won ? 'Никто не доехал' : winner.entrant.source === 'driver' ? 'Ты победил!' : `Победил ${winner.entrant.name}!`, 3000);

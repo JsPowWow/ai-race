@@ -7,6 +7,29 @@
 }
 .lesson-head { display: flex; align-items: center; gap: 16px; }
 .lesson-head h1 { font: 700 20px/1.2 var(--font); letter-spacing: -0.01em; }
+/* «Свернуть» — тихая кнопка у дальнего края шапки: урок прочитан — убрал, трасса поднялась */
+.lesson-fold {
+  display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; padding: 6px 10px;
+  border: 0; border-radius: var(--r-s); background: none; color: var(--muted); font: 500 13px/1 var(--font); cursor: pointer;
+}
+.lesson-fold:hover { background: var(--surface-2); color: var(--ink); }
+.lesson-fold svg { inline-size: 14px; block-size: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: rotate 0.2s; }
+.lesson-fold[aria-expanded="false"] svg { rotate: 180deg; }
+
+/* Свёрнутый урок — одна строка: название и кружки, шаг (только действие, без пояснения), «Готово», «Развернуть» */
+.lesson-card[data-compact="true"] { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 10px; }
+.lesson-card[data-compact="true"] .lesson-head { display: contents; }
+.lesson-card[data-compact="true"] :is(.lesson-goal, .lesson-more, .step-detail, .step-more) { display: none; }
+/* от цели в свёрнутом остаётся только «Дальше: …», когда она достигнута, — дорога к следующему уроку не теряется */
+.lesson-card[data-compact="true"] .goal-meter { order: 1; margin: 0; }
+.lesson-card[data-compact="true"] .goal-meter:not([data-reached="true"]),
+.lesson-card[data-compact="true"] :is(.goal-bar, .goal-text) { display: none; }
+.lesson-card[data-compact="true"] .lesson-step { flex: 1 1 0; min-inline-size: 0; grid-template-columns: auto minmax(0, max-content) auto; gap: 12px; }
+.lesson-card[data-compact="true"] .step-num { inline-size: 32px; block-size: 32px; border-radius: var(--r-s); font-size: 17px; }
+.lesson-card[data-compact="true"] .step-text { min-inline-size: 0; }
+.lesson-card[data-compact="true"] .step-action { overflow: hidden; font-size: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.lesson-card[data-compact="true"] .step-done { padding-block: 6px; }
+.lesson-card[data-compact="true"] .lesson-fold { order: 2; }
 .lesson-goal { max-inline-size: 80ch; margin-block-start: -8px; font-size: 15px; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
 .lesson-goal b { color: var(--ink); font-weight: 600; }
 
@@ -97,8 +120,12 @@
   .step-more:not([hidden]) { display: inline; margin-block-start: 2px; }
   .step-done { padding-inline: 14px; }
   .step-action { font-size: 16px; }
+  /* свёрнутый на телефоне: название, кружки и «Развернуть» — строкой, шаг — под ними во всю ширину */
+  .lesson-card[data-compact="true"] .lesson-step { flex-basis: 100%; order: 3; grid-template-columns: minmax(0, 1fr) auto; }
+  .lesson-card[data-compact="true"] .step-action { font-size: 15px; white-space: normal; }
+  .lesson-card[data-compact="true"] .lesson-step :is(.step-detail, .step-more) { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .lesson-dots button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .lesson-dots button, .lesson-fold svg { transition: none; } }
 /* цель достигнута — сразу дорога дальше: ссылка на следующий урок */
 .goal-next { text-decoration: none; }
 
