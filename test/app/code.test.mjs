@@ -3,8 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runTests } from '../../app/tests.ts';
-import { indentEdit } from '../../app/indent.ts';
+import { closeEdit, indentEdit, newlineEdit } from '../../app/indent.ts';
 import { LESSONS } from '../../app/lessons.ts';
+import { DEFAULT_PARTS, fitnessOf } from '../../engine/learn/recipes.ts';
 import * as controls from '../../student/controls.js';
 import * as think from '../../student/think.js';
 import * as mutate from '../../student/mutate.js';
@@ -33,6 +34,16 @@ test('проверки не падают на сломанном коде: об�
   assert.deepEqual(runTests('нет-такого', {}), []);
 });
 
+test('исходный fitness.js считает так же, как галочки роя по умолчанию', () => {
+  const recipe = fitnessOf(DEFAULT_PARTS);
+  const cars = [
+    { progress: 3000, finished: false, crashed: true, ticks: 900, wiggle: 40 },
+    { progress: 3000, finished: false, crashed: false, ticks: 2400, wiggle: 10 },
+    { progress: 9000, finished: true, crashed: false, ticks: 3100, wiggle: 25 },
+  ];
+  for (const car of cars) assert.equal(fitness.fitness(car), recipe(car), JSON.stringify(car));
+});
+
 test('Tab в редакторе: без выделения — два пробела', () => {
   assert.deepEqual(indentEdit('ab', 1, 1, false), { start: 1, end: 1, text: '  ', selStart: 3, selEnd: 3 });
 });
@@ -53,6 +64,34 @@ test('Shift+Tab убирает отступ; нечего убирать — н�
   const edit = indentEdit(value, 0, value.length, true);
   assert.equal(value.slice(0, edit.start) + edit.text + value.slice(edit.end), 'a\nb\nc');
   assert.equal(indentEdit('abc', 1, 1, true), null);
+});
+
+/** Применить правку редактора: текст после неё и где курсор */
+const applyEdit = (value, edit) => ({ text: value.slice(0, edit.start) + edit.text + value.slice(edit.end), caret: edit.selStart });
+
+test('Enter держит отступ строки, после { — на шаг глубже', () => {
+  const value = '  const a = 1;';
+  assert.deepEqual(applyEdit(value, newlineEdit(value, value.length, value.length)), { text: '  const a = 1;\n  ', caret: 17 });
+  const open = 'if (a) {';
+  assert.deepEqual(applyEdit(open, newlineEdit(open, open.length, open.length)), { text: 'if (a) {\n  ', caret: 11 });
+});
+
+test('Enter между { и } разносит скобки, курсор — внутри', () => {
+  const value = '  f() {}';
+  const r = applyEdit(value, newlineEdit(value, 7, 7));
+  assert.equal(r.text, '  f() {\n    \n  }');
+  assert.equal(r.caret, 12, 'курсор на пустой строке с отступом');
+});
+
+test('Enter заменяет выделение и не тащит пробелы справа от курсора', () => {
+  const value = 'ab  cd';
+  assert.deepEqual(applyEdit(value, newlineEdit(value, 2, 4)), { text: 'ab\ncd', caret: 3 });
+});
+
+test('} на пустой строке с отступом встаёт на шаг левее', () => {
+  const value = 'if (a) {\n    ';
+  assert.deepEqual(applyEdit(value, closeEdit(value, value.length, value.length, '}')), { text: 'if (a) {\n  }', caret: 12 });
+  assert.equal(closeEdit('x = 1', 5, 5, '}'), null, 'в строке с кодом — обычная скобка');
 });
 
 test('тексты уроков: у каждого кода пара обратных кавычек, HTML не пишем', () => {

@@ -10,7 +10,7 @@ import type { TestResult, TestStatus } from '../tests.ts';
 import { emit, state } from '../state.ts';
 import { reportGoal } from '../goals.ts';
 import { element } from '../dom.ts';
-import { indentEdit } from '../indent.ts';
+import { closeEdit, indentEdit, newlineEdit } from '../indent.ts';
 import { messageOf } from '@reely/basics';
 import { listen } from '@reely/dommy-kit';
 
@@ -135,6 +135,7 @@ function openFile(meta: FileMeta): void {
 }
 
 // Tab — отступ (выделено несколько строк — сдвигаются все); Esc, потом Tab — уйти из редактора к кнопкам.
+// Enter — новая строка с тем же отступом.
 // Ctrl+Enter (⌘+Enter) — «Применить».
 let tabLeaves = false;
 function onKey(e: KeyboardEvent): void {
@@ -148,6 +149,15 @@ function onKey(e: KeyboardEvent): void {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault();
     apply();
+    return;
+  }
+  if (editor.readOnly || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+  // Enter держит отступ, а } на пустой строке сам встаёт под свою {
+  const { value, selectionStart: from, selectionEnd: to } = editor;
+  const edit = e.key === 'Enter' && !e.shiftKey ? newlineEdit(value, from, to) : closeEdit(value, from, to, e.key);
+  if (edit) {
+    e.preventDefault();
+    replaceText(edit.start, edit.end, edit.text, edit.selStart, edit.selEnd);
   }
 }
 

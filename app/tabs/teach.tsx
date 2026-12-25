@@ -5,7 +5,7 @@
 import { mount, signal, effect } from '@reely/dommy';
 import { isPlainObject } from '@reely/basics';
 import { size, listen } from '@reely/dommy-kit';
-import type { Track } from '../../engine/world/track.ts';
+import { DRIVE_TRACKS, type Track } from '../../engine/world/track.ts';
 import { Car, CAR, carReport, skidOf, kmh } from '../../engine/world/car.ts';
 import type { CarStatus } from '../../engine/world/car.ts';
 import { sampleOf, worthLearning } from '../../engine/learn/imitation.ts';
@@ -61,6 +61,11 @@ const EASE_HINTS = 3;
 let laps = { done: 0, from: 0 };
 /** Машины не наложены друг на друга: дальше длины кузова */
 const apart = (a: Car, b: Car) => Math.hypot(a.x - b.x, a.y - b.y) > CAR.length;
+/**
+ * Длинные трассы — для езды руками: разбился — машина через секунду снова на дороге, там же, а время идёт дальше.
+ * Иначе после аварии на втором круге «Шоссе» пришлось бы ехать всё заново. R — всё равно на старт
+ */
+const recovers = (): boolean => mode.peek() === 'me' && DRIVE_TRACKS.some((t) => t.id === track.id);
 
 /** Твой лучший круг на каждой трассе, в тиках — помним в браузере: рекорд есть ради чего бить и завтра */
 const bestLaps = stored<Record<string, number>>('bestLaps', {},
@@ -148,7 +153,12 @@ function drive(): void {
     if (!restartAt) {
       restartAt = performance.now() + (car.status === 'finished' ? FINISH_DELAY : RESTART_DELAY);
       finishRun();
-    } else if (performance.now() > restartAt) resetCar();
+    } else if (performance.now() > restartAt) {
+      // на длинной трассе — обратно на дорогу (нет места — ждём, пока поток проедет), иначе на старт
+      if (car.status === 'crashed' && recovers()) {
+        if (car.recover(track, traffic)) restartAt = 0;
+      } else resetCar();
+    }
   } else if (!waiting) {
     const byBrain = mode.peek() === 'brain';
     if (byBrain) live.think.feedForward.lastTrace = null;
@@ -255,9 +265,12 @@ function finishRun({ interrupted = false } = {}): void {
   const examples = (n: number) => `${n} ${plural(n, 'пример', 'примера', 'примеров')}`;
   // после аварии последнюю секунду не учим (keptFromRun) — поэтому примеров меньше, чем было «запись N» на табло
   const cut = car.status === 'crashed' ? ' — секунду перед аварией мозг не увидит' : '';
-  const note = !saved ? '' : typeof saved === 'string' ? saved : `Заезд записан: ${examples(saved.packed.length)}${cut}`;
+  const back = car.status === 'crashed' && recovers() ? 'Сейчас вернём на дорогу, R — на старт.' : '';
+  // едем дальше — хватит короткой пометки; «не записан» тут только сбил бы с толку: заезд ведь продолжается
+  const note = !saved ? '' : typeof saved === 'string' ? (back ? '' : saved)
+    : back ? `Записано ${examples(saved.packed.length)}.` : `Заезд записан: ${examples(saved.packed.length)}${cut}`;
   const tip = car.status === 'crashed' && mode.peek() === 'me' ? cockpitTip() : '';
-  showBanner(tip ? `${note} ${tip}`.trim() : note, (finished ? FINISH_DELAY : RESTART_DELAY) + (tip ? 3000 : 400), head, finished ? 'finish' : '');
+  showBanner([back, note, tip].filter(Boolean).join(' '), (finished ? FINISH_DELAY : RESTART_DELAY) + (tip ? 3000 : 400), head, finished ? 'finish' : '');
 }
 
 // ── реакция на перемены ──

@@ -57,6 +57,8 @@ export const BODIES = ['sedan', 'sport', 'hatch', 'pickup', 'minivan'] as const;
 export type BodyKind = typeof BODIES[number];
 /** Дальше этого (px от середины) у машины потока нет ни одного угла: половина автобуса с запасом */
 const NEAR = 56;
+/** Вернуть на дорогу можно, только если ближайшая машина потока дальше этого (px): не встать ей под колёса */
+const RECOVER_GAP = 110;
 const WHEEL_SLOW = (25 * Math.PI) / 180; // полный руль на месте
 const WHEEL_FAST = (15 * Math.PI) / 180; // полный руль на полной скорости
 
@@ -243,6 +245,40 @@ export class Car {
     } else if (this.ticks >= maxTicks) {
       this.status = 'timeout';
     }
+  }
+
+  /**
+   * Вернуть разбитую машину на дорогу — для езды руками на длинных трассах, чтобы не начинать два круга заново.
+   * Встаёт на кольцо там, где разбилась, в свободную полосу (сначала — ближнюю к месту аварии, встречная — последней),
+   * носом по ходу, на месте; время заезда идёт дальше — авария стоит секунд, а не всего заезда.
+   * Рой, гонка и финал этим не пользуются: у них авария — конец заезда. false — места нет, попробуй тиком позже.
+   */
+  recover(track: Track, traffic: TrafficSpot[] | null = null): boolean {
+    if (this.status !== 'crashed') return false;
+    const p = pointAt(track, this.s);
+    const nx = -Math.sin(p.angle), ny = Math.cos(p.angle);
+    const side = (this.x - p.x) * nx + (this.y - p.y) * ny; // где разбилась поперёк дороги
+    // полоса 0 — встречная, если встречные едут: туда — в последнюю очередь
+    const oncoming = traffic?.some((o) => o.oncoming) ? 0 : -1;
+    const offset = (k: number) => -track.width / 2 + (track.width * (k + 0.5)) / track.lanes;
+    const lanes = Array.from({ length: track.lanes }, (_, k) => k)
+      .sort((a, b) => Number(a === oncoming) - Number(b === oncoming) || Math.abs(offset(a) - side) - Math.abs(offset(b) - side))
+      .map(offset);
+    const was = { x: this.x, y: this.y, angle: this.angle };
+    for (const off of lanes) {
+      this.x = p.x + nx * off;
+      this.y = p.y + ny * off;
+      this.angle = p.angle;
+      const clear = !traffic?.some((o) => Math.hypot(o.x - this.x, o.y - this.y) < RECOVER_GAP);
+      if (clear && !this.hitsWall(track)) {
+        Object.assign(this, { speed: 0, steer: 0, prevSteer: 0, status: 'driving', crashedInto: null, crashSpeed: 0, hill: 0, air: 0 });
+        Object.assign(this.controls, { gas: 0, brake: 0, left: 0, right: 0 });
+        Object.assign(this, { road: 0, segIdx: p.idx, bestAlong: this.s, lastImprove: this.ticks, zone: null, slow: false, before: null });
+        return true;
+      }
+    }
+    Object.assign(this, was);
+    return false;
   }
 
   move(): void {

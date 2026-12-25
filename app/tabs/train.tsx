@@ -46,11 +46,14 @@ function idleScene(): { track: Track; car: Car } {
   return idle;
 }
 
+/** Подпись трассы на табло: в «Миксе» видно, что трасса — одна из многих, а не та, что выбрана */
+const trackTitle = (track: Track): string => (train().trackId === 'mix' ? `Микс · ${track.name}` : track.name);
+
 function drawIdle(): void {
   const { track, car } = idleScene();
   drawScene(track, { traffic: trafficOn(track, 0) });
   paintCar(car, { color: state.profile.color, body: state.profile.body });
-  setHud([bold(track.name), state.champion ? `продолжим с поколения ${results().generation}` : 'нажми «Старт»']);
+  setHud([bold(trackTitle(track)), state.champion ? `продолжим с поколения ${results().generation}` : 'нажми «Старт»']);
   showLeaderBrain(null);
   updateTrainFlaps(null, null, results().generation);
 }
@@ -119,7 +122,7 @@ export const trainTab = {
       field('доехали', evo.cars.filter((c) => c.status === 'finished').length),
       field('время', secs(evo.tick)),
       lead ? lapText(track, lead.bestS) : '',
-      bold(track.name),
+      bold(trackTitle(track)),
     ]);
   },
 };

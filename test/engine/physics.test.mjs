@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Car, CAR, wheelAngle } from '../../engine/world/car.ts';
 import { getTrainingTrack } from '../../engine/world/track.ts';
+import { trafficAt, withTraffic } from '../../engine/world/traffic.ts';
 
 const track = getTrainingTrack('warmup');
 
@@ -87,4 +88,39 @@ test('пробег для колёс: вперёд растёт ровно на 
   Object.assign(car.controls, { gas: 0, brake: 0 });
   car.move();
   assert.ok(car.roll < forward, 'назад — колёса крутятся в другую сторону');
+});
+
+/** Разогнаться и врезаться в бордюр: руль вправо до упора */
+function crash(track, traffic = null) {
+  const car = new Car(track);
+  Object.assign(car.controls, { gas: 1, right: 1 });
+  for (let t = 0; t < 2000 && !car.done; t++) car.step(track, Infinity, traffic && trafficAt(track, traffic, car.ticks));
+  return car;
+}
+
+test('разбилась — можно вернуть на дорогу: там же, на месте, время идёт дальше', () => {
+  const car = crash(track);
+  assert.equal(car.status, 'crashed');
+  const { s, ticks } = car;
+  assert.ok(car.recover(track));
+  assert.equal(car.status, 'driving');
+  assert.equal(car.speed, 0);
+  assert.equal(car.ticks, ticks, 'время не обнулилось: авария стоит секунд');
+  assert.ok(Math.abs(car.s - s) < 1, 'встала там же, где разбилась, а не на старте');
+  assert.ok(!car.hitsWall(track), 'не в бордюре');
+  Object.assign(car.controls, { gas: 1, right: 0 });
+  for (let t = 0; t < 30; t++) car.step(track);
+  assert.equal(car.status, 'driving', 'и сразу едет дальше');
+  assert.ok(car.bestS > s, 'прогресс растёт с места аварии');
+});
+
+test('на дорогу встаёт не под колёса потоку; целую машину не трогаем', () => {
+  const busy = withTraffic(track, 'all');
+  const car = crash(busy, busy.traffic);
+  const traffic = trafficAt(busy, busy.traffic, car.ticks);
+  if (car.recover(busy, traffic)) {
+    const near = Math.min(...traffic.map((o) => Math.hypot(o.x - car.x, o.y - car.y)));
+    assert.ok(near >= 110, `до ближайшей машины ${near.toFixed(0)} px`);
+  } else assert.equal(car.status, 'crashed', 'места нет — стоит, пока не освободится');
+  assert.equal(new Car(track).recover(track), false, 'едущую машину не переставляют');
 });
