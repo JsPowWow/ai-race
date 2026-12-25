@@ -4,7 +4,7 @@ import { stageLabel } from '../../engine/world/rally.ts';
 import { calc, STAGE_COUNT } from './calc.ts';
 import { stage, phase, speed, camera, watched, play, selectStage, upcoming } from './stream.ts';
 import type { CameraMode } from './stream.ts';
-import { listen } from '@reely/dommy-kit';
+import { listen, debounced } from '@reely/dommy-kit';
 import { Seg, type Choice } from '../components/controls.tsx';
 
 // ── режим трансляции: только трасса и таблица, на весь экран ──
@@ -16,9 +16,21 @@ export function setBroadcast(on: boolean): void {
   if (broadcast.peek() === on) return;
   broadcast.value = on;
   document.body.classList.toggle('broadcast', on);
+  wake();
   if (on) document.documentElement.requestFullscreen?.().catch(() => {}); // не дали на весь экран — просто без него
   else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
 }
+// Мышь не трогают 3 секунды — пульт и курсор прячутся: на проекторе только трасса и таблица.
+// Шевельнул мышью или нажал клавишу — всё вернулось
+const IDLE_MS = 3000;
+const sleep = debounced(() => document.body.classList.add('idle'), IDLE_MS);
+function wake(): void {
+  document.body.classList.remove('idle');
+  if (broadcast.peek()) sleep();
+  else sleep.cancel();
+}
+listen(window, ['pointermove', 'pointerdown', 'keydown'], wake);
+
 // Вышли из полноэкранного режима (Esc браузера) — выходим и из трансляции
 listen(document, 'fullscreenchange', () => {
   if (!document.fullscreenElement) setBroadcast(false);

@@ -838,6 +838,14 @@ test('финал: работы → расчёт → этап идёт, табл�
   assert.equal(new Set(appLoads).size, 1, `app.js загружен по разным адресам — приложение запустилось дважды: ${appLoads.join(', ')}`);
   assert.equal(await page.textContent('#fBoardTitle'), 'Участники');
   assert.equal(await page.$$eval('#fBoard li', (list) => list.length), 4);
+  // трансляция: мышь не трогают 3 секунды — пульт прячется, шевельнул — вернулся; Esc — выход
+  await page.click('#fBroadcast');
+  await page.waitForFunction(() => document.body.classList.contains('idle'), null, { timeout: 5000 });
+  assert.ok(await page.isHidden('.toolbar[data-for="final"]'), 'в покое пульт трансляции спрятан');
+  await page.mouse.move(200, 200);
+  assert.ok(await page.isVisible('.toolbar[data-for="final"]'), 'шевельнул мышью — пульт вернулся');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.evaluate(() => document.body.classList.contains('broadcast'))), 'Esc — из трансляции');
   assert.match(await page.textContent('#fNotes'), /Одинаковый мозг: групп 1/, 'anna и gleb — один и тот же бот');
 
   await page.fill('#fSecret', 'проверка');
