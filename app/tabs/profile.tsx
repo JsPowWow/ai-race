@@ -53,7 +53,7 @@ export const profileTab = {
     drawRide(track, { me: { car, color: state.profile.color, body: state.profile.body }, traffic: trafficOn(track, car.ticks), tick: car.ticks });
     showBrain();
     paintShowroom();
-    const readings = car.readings.map((v) => v.toFixed(2));
+    const readings = car.readings.map((v) => v.toFixed(2).replace('.', ',')); // по-русски дробь — через запятую
     const front = car.sensors.count;
     setHud([
       car.brain ? `едет <b class="word">мозг</b>${draft.peek() ? ' · черновик' : ''}` : state.champion ? 'черновик: мозг не подходит — стоит' : 'мозг не обучен — машина стоит',

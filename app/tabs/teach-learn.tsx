@@ -188,7 +188,7 @@ function bestTry(brains: Brain[]): { brain: Brain; finished: number } {
 // ── «Как учится»: график ошибки, эпохи и шаг ──
 
 const chart = canvas({ id: 'lossChart', className: 'chart', aria: { ariaLabel: 'Ошибка по эпохам' } });
-const drawLoss = (values: readonly number[]) => drawSeries(chart, [...values], { label: 'Здесь появится график ошибки' });
+const drawLoss = (values: readonly number[]) => drawSeries(chart, [...values], { label: 'эпоха за эпохой линия ползёт вниз' });
 /** Перерисовать график (сменилась тема или размер) */
 export const redrawLoss = () => drawLoss(losses.peek());
 

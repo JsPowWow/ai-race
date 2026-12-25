@@ -37,7 +37,7 @@ const shelf = fromEvents(['garage', 'car', 'save', 'config', 'champion'], () => 
 on('car', () => (ask.value = null));
 
 const total = (car: Summary) => car.bytes.car + car.bytes.history + (car.bytes.runs ?? 0);
-const progress = (car: Summary) => (!car.trained ? 'не обучена' : car.generation ? `поколение ${car.generation}` : 'обучена');
+const progress = (car: Summary) => (!car.trained ? 'не обучена' : car.generation ? `рой прошёл ${car.generation} пок.` : 'обучена');
 const nameOf = (profile: Profile) => profile.name || 'Без имени';
 
 /** Машины на полке — каждый раз новые объекты: так строки полки узнают, что сводка поменялась */
