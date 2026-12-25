@@ -206,7 +206,8 @@ export function endGeneration(): void {
     if (now.id === 'snake') emit('did', 'train:snake'); // шаг 1 урока 2 — рой учится на «Змейке»
     if (chosen.length) emit('did', 'train:pick'); // шаг 2 — от выбранной тобой машины пошло поколение
     // шаг 3 — рой проехал «Развилку» хотя бы на двух кругах (остров есть и на трассах из seed, но урок — про эту)
-    if (now.id === 'maze' && forksPassed(now, parentCar.bestS) >= 2) emit('did', 'train:maze');
+    // в «Турбо» знака не разглядеть — шаг засчитываем, только если развилку было видно
+    if (now.id === 'maze' && train().speed !== 'turbo' && forksPassed(now, parentCar.bestS) >= 2) emit('did', 'train:maze');
     saveOften();
     if (train().speed === '1' || train().speed === '4') shownEnds.value++;
     startGeneration(evo);

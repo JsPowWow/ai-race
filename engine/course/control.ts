@@ -6,8 +6,6 @@ import { lapOf, type Track } from '../world/track.ts';
 import { trafficSnapshot } from '../world/rally.ts';
 
 const TICKS_PER_SECOND = 60;
-/** Разница меньше — «так же»: доли секунды на глаз не видны, а вердикт должен быть понятен */
-export const SAME_SECONDS = 0.1;
 
 /** Как проехал одну трассу контрольного */
 export type ControlLeg = {
@@ -71,6 +69,12 @@ export function controlPower(result: { legs: Pick<ControlLeg, 'seconds' | 'progr
   return result.legs.reduce((sum, leg, i) => sum + legPower(leg, tracks[i]), 0) / Math.max(1, result.legs.length);
 }
 
+/**
+ * Сила 0…1 → очки 0…100 с десятыми — ровно то число, что видно на табло «Рост мозга». Вердикт считает по ним же:
+ * иначе выходит «87,8 против 87,8 — хуже». Десятая очка — это примерно 0,15 с на одной трассе.
+ */
+export const powerPoints = (power: number): number => Math.round(power * 1000) / 10;
+
 /** ▲ лучше, ▼ хуже, = так же */
 export type Mark = 'better' | 'worse' | 'same';
 export type Verdict = { mark: Mark; text: string };
@@ -80,28 +84,38 @@ const why = (leg: ControlLeg): string =>
   leg.status === 'crashed' ? `разбился на ${leg.lap}-м круге` : leg.status === 'error' ? 'ошибка в think()' : 'не успел доехать';
 
 /**
- * Сравнить вариант с прежним мозгом. Текст — самое заметное отличие, коротко:
- * «быстрее на 2,1 с», «трасса «Змейка»: разбился на 2-м круге», «трасса «Змейка»: доехал, а прежний разбивался».
+ * Сравнить вариант с прежним мозгом по силе на табло (очки с десятыми): совпали — «так же».
+ * Текст — самое заметное отличие, коротко: «быстрее на 2,1 с», «трасса «Змейка»: разбился на 2-м круге»,
+ * «трасса «Змейка»: доехал, а прежний разбивался».
  */
-export function verdict(now: ControlResult, before: ControlResult): Verdict {
-  const diff = before.score - now.score;
-  const mark: Mark = Math.abs(diff) < SAME_SECONDS ? 'same' : diff > 0 ? 'better' : 'worse';
-  // сначала — трасса, где один доехал, а другой нет: это важнее секунд
-  const i = now.legs.findIndex((leg, k) => (leg.seconds === null) !== (before.legs[k]?.seconds === null));
-  if (i !== -1 && mark !== 'same') {
+export function verdict(now: ControlResult, before: ControlResult, tracks: readonly Track[]): Verdict {
+  const diff = powerPoints(controlPower(now, tracks)) - powerPoints(controlPower(before, tracks));
+  if (diff === 0) return { mark: 'same', text: 'сила та же, разница меньше 0,1' };
+  const mark: Mark = diff > 0 ? 'better' : 'worse';
+  const better = mark === 'better';
+  // сначала — трасса, где один доехал, а другой нет: это важнее секунд. Только в сторону вердикта:
+  // «хуже — доехал, а прежний разбивался» сбивает с толку
+  const i = now.legs.findIndex((leg, k) => (leg.seconds !== null) === better && (before.legs[k]?.seconds !== null) !== better);
+  if (i !== -1) {
     const leg = now.legs[i];
     return leg.seconds === null
       ? { mark, text: `трасса «${leg.track}»: ${why(leg)}` }
       : { mark, text: `трасса «${leg.track}»: доехал, а прежний ${before.legs[i].status === 'crashed' ? 'разбивался' : 'не доезжал'}` };
   }
-  if (mark === 'same') return { mark, text: `разница меньше ${sec(SAME_SECONDS)}` };
-  const allFinish = now.legs.every((leg) => leg.seconds !== null);
-  if (allFinish) return { mark, text: `${mark === 'better' ? 'быстрее' : 'медленнее'} на ${sec(Math.abs(diff))}` };
-  // не доезжают оба — сравниваем, кто дальше
-  const far = (r: ControlResult) => r.legs.reduce((sum, leg) => sum + leg.progress, 0) / r.legs.length;
-  const pct = Math.round(Math.abs(far(now) - far(before)) * 100);
-  const more = mark === 'better' ? 'дальше' : 'меньше';
-  return { mark, text: pct ? `проехал ${more} на ${pct}% трассы` : `проехал чуть ${more}` };
+  const faster = before.score - now.score;
+  if (now.legs.every((leg) => leg.seconds !== null) && faster !== 0 && (faster > 0) === better) {
+    return { mark, text: `${better ? 'быстрее' : 'медленнее'} на ${sec(Math.abs(faster))}` };
+  }
+  // иначе — трасса, где разница в силе больше всего в сторону вердикта: «в сумме» секунды и проценты
+  // разных трасс складывать нечестно (короткая трасса весит в силе больше), а одну трассу видно в таблице
+  const gains = now.legs.map((leg, j) => legPower(leg, tracks[j]) - legPower(before.legs[j], tracks[j]));
+  const k = gains.indexOf(better ? Math.max(...gains) : Math.min(...gains));
+  const [a, b] = [now.legs[k], before.legs[k]];
+  if (a.seconds !== null && b.seconds !== null) {
+    return { mark, text: `трасса «${a.track}»: ${better ? 'быстрее' : 'медленнее'} на ${sec(Math.abs(b.seconds - a.seconds))}` };
+  }
+  const far = (leg: ControlLeg) => `${Math.round(leg.progress * 100)}%`;
+  return { mark, text: `трасса «${a.track}»: сход на ${far(a)} трассы, а прежний — на ${far(b)}` };
 }
 
 /** Итог контрольного одной строкой: «42,3 с», «финиш на 1 трассе из 2» или «проехал 60%» */

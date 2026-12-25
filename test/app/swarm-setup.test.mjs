@@ -11,7 +11,7 @@ test('ничего не меняли — пусто; первое поколен
 });
 
 test('каждая перемена — короткой строкой', () => {
-  assert.deepEqual(setupChanges(base, { ...base, parts: ['finish', 'smooth'] }), ['+ «Штраф за виляние»', '− «Половина очков разбившимся»']);
+  assert.deepEqual(setupChanges(base, { ...base, parts: ['finish', 'smooth'] }), ['+ «Штраф за виляние»', '− «Разбился — теряет половину очков»']);
   assert.deepEqual(setupChanges(base, { ...base, rate: 0.2, population: 200 }), ['мутация 0,10 → 0,20', 'машин 100 → 200']);
   assert.deepEqual(setupChanges(base, { ...base, track: 'Разминка', traffic: 'none' }), ['трасса: Разминка', 'машины: без машин']);
   assert.deepEqual(setupChanges(base, { ...base, own: true }), ['свой fitness из fitness.js']);

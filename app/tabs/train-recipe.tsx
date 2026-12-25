@@ -21,7 +21,7 @@ type CheckProps = { id: string; title: string; hint: string; checked: () => bool
  * под группой говорит о той галочке, на которую навели, перешли с клавиатуры или которую нажали
  */
 const told = signal<{ id: string; hint: string; on: () => boolean } | null>(null);
-const DEFAULT_HINT = 'Основа — сколько проехал. Галочки добавляют поправки: что делает каждая и включена ли она, появится здесь, когда наведёшь на неё или нажмёшь.';
+const DEFAULT_HINT = 'Основа — сколько проехал. Галочки добавляют поправки: что делает каждая и включена ли она, появится здесь, когда наведёшь на неё или нажмёшь «?».';
 
 /** Галочка: пояснение — в общей строке под группой (aria-describedby связывает их для читалки) */
 function Check({ id, title, hint, checked, disabled, toggle }: CheckProps): Node {
@@ -31,6 +31,8 @@ function Check({ id, title, hint, checked, disabled, toggle }: CheckProps): Node
       <input type="checkbox" checked={checked} disabled={disabled ?? false} aria={{ ariaDescribedby: 'tPartsHint' }}
         onFocus={tell} onChange={(e) => { tell(); toggle(e.currentTarget.checked); }} />
       <b>{title}</b>
+      {/* на сенсорном экране «навести» нельзя, а нажать на галочку — значит переключить: «?» только рассказывает */}
+      <button type="button" className="check-why" aria={{ ariaLabel: `Что делает «${title}»` }} onClick={(e) => { e.preventDefault(); tell(); }}>?</button>
     </label>
   );
 }
@@ -94,7 +96,7 @@ function rateHint(): string {
 function pickedText(): string {
   if (train().parents === 1) return 'Выбрана машина вручную: она станет родителем следующего поколения.';
   const n = pickedCars().length;
-  return `Выбрано вручную: ${n} из 2. ${n === 2 ? 'Эти двое станут родителями.' : 'Второго родителя возьмём лучшего по фитнесу — или щёлкни ещё одну машину.'}`;
+  return `Выбрано вручную: ${n} из 2. ${n === 2 ? 'Эти двое станут родителями.' : 'Второго родителя возьмём лучшего по фитнесу — или выбери ещё одну машину на трассе.'}`;
 }
 
 /** «Тонкая настройка» свёрнута: чтобы рой учился, хватает «За что хвалим» и силы мутации; браузер помнит, раскрыта ли */
@@ -132,7 +134,7 @@ export function Recipe(): Node {
             <span className="lbl">Родителей</span>
             <Seg label="Сколько родителей" items={[{ id: 1, title: '1' }, { id: 2, title: '2' }]} value={() => train().parents} pick={setParents} />
           </div>
-          <p className="hint">Родители — лучшие 10% поколения: с двумя ребёнок берёт нейроны от обоих (кроссовер), с одним — копия. Лучший едет дальше без изменений, на трассе он № 1.</p>
+          <p className="hint">Родители — лучшие 10% поколения (или машины, выбранные на трассе): с двумя ребёнок берёт нейроны от обоих (кроссовер), с одним — копия. Лучший едет дальше без изменений, на трассе он № 1.</p>
           <Slider id="tPop" label="Машин" min={10} max={300} step={10} value={() => train().population} format={String}
             set={(v) => setTrain('population', v)} />
           <p className="hint">Больше машин — больше удачных детей за поколение, но поколение дольше. Новый рецепт — со следующего поколения.</p>

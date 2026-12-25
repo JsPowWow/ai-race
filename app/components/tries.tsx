@@ -5,27 +5,26 @@
 import { For, Keyed, Show } from '@reely/dommy';
 import { autoTake, dismiss, feed, offer, take, yours, CONTROL_NAMES, type Attempt, type LegMark, type Source } from '../variants.ts';
 import { num, pct } from '../format.ts';
+import { powerPoints } from '../../engine/course/control.ts';
+import { showBanner } from '../stage.ts';
 
 const WORDS: Record<Attempt['mark'], string> = { better: 'лучше', worse: 'хуже', same: 'так же', first: 'первый мозг' };
 const WHO: Record<Source, string> = { teach: 'ты', train: 'рой' };
 /** Сколько попыток на табло: последние, остальное — в «Истории» мозга */
 const ROWS = 6;
 
-/** Сила 0…1 → очки 0…100: одно число, которое растёт вместе с мозгом */
-const points = (power: number): number => Math.round(power * 100);
+/** Очки силы с десятыми — те же, по которым вердикт (engine/course/control.ts): «87,8» */
+const pointsText = (power: number): string => num(powerPoints(power), 1);
 
-/** «сила 61 против 34 у твоего мозга»; разница меньше очка — с десятыми, чтобы не вышло «32 против 32» */
-function versus(power: number, base: number): string {
-  const digits = points(power) === points(base) ? 1 : 0;
-  return `сила ${num(power * 100, digits)} против ${num(base * 100, digits)} у твоего мозга`;
-}
+/** «сила 61,2 против 34,0 у твоего мозга» */
+const versus = (power: number, base: number): string => `сила ${pointsText(power)} против ${pointsText(base)} у твоего мозга`;
 
 /** Ячейка трассы: «22,3 с» или «сход 40%» */
 const cellText = (leg: LegMark): string => (leg.seconds === null ? `сход ${pct(leg.progress * 100)}` : `${num(leg.seconds)} с`);
-/** Лучше или хуже твоего мозга на этой трассе (разница меньше очка — так же) */
+/** Лучше или хуже твоего мозга на этой трассе (разница меньше десятой очка — так же) */
 function cellMark(leg: LegMark, base: LegMark | undefined): string {
   if (!base) return 'first';
-  const diff = points(leg.power) - points(base.power);
+  const diff = powerPoints(leg.power) - powerPoints(base.power);
   return diff > 0 ? 'better' : diff < 0 ? 'worse' : 'same';
 }
 
@@ -35,6 +34,14 @@ function labelOf(a: Attempt): string {
   const first = a.from.match(/^(.*?)(\d+)$/), last = a.label.match(/^(.*?)(\d+)$/);
   if (first && last && first[1] === last[1]) return `${first[1].replace(/поколение /, 'поколения ')}${first[2]}–${last[2]}`;
   return `${a.label} ×${a.count}`;
+}
+
+/** «Взять» — и сказать словами, что произошло: иначе меняется только строка в шапке, и не понять, взялось ли */
+function takeNow(source: Source): void {
+  const now = offer(source);
+  take(source);
+  const { attempt } = now ?? {};
+  if (attempt) showBanner(`Вариант «${labelOf(attempt)}» — теперь твой мозг: сила ${pointsText(attempt.power)} вместо ${pointsText(attempt.base ?? 0)}. Прежний — в «Истории»`, 3200);
 }
 
 const describe = (a: Attempt) =>
@@ -120,7 +127,7 @@ export function Tries({ source, empty, control, duel }: {
               <span className="offer-note">{() => versus(offer().attempt.power, offer().attempt.base ?? 0)}</span>
             </p>
             <div className="offer-actions">
-              <button className="btn brain" onClick={() => take(source)}>Взять</button>
+              <button className="btn brain" onClick={() => takeNow(source)}>Взять</button>
               <button className="btn" onClick={() => dismiss(source)}>Не надо</button>
             </div>
           </div>
@@ -135,14 +142,13 @@ export function Tries({ source, empty, control, duel }: {
 
 /** Сила: очки и полоска; у попытки — ещё засечка, где был твой мозг, и разница */
 function PowerCell({ power, base = null, mark }: { power: number; base?: number | null; mark?: Attempt['mark'] }): Node {
-  const diff = base === null ? null : points(power) - points(base);
-  // вердикт считает секунды, очки — округлены: «лучше» на доли очка — всё равно «+», а не пусто
-  const delta = diff === null || mark === 'same' || mark === 'first' ? null
-    : diff !== 0 ? (diff > 0 ? `+${diff}` : `−${-diff}`) : `${mark === 'better' ? '+' : '−'}${num(Math.abs(power - (base ?? 0)) * 100, 1)}`;
+  // вердикт считает по тем же очкам: разница есть — значит, и «лучше» или «хуже»
+  const diff = base === null || mark === 'first' ? 0 : Math.round((powerPoints(power) - powerPoints(base)) * 10) / 10;
+  const delta = diff ? `${diff > 0 ? '+' : '−'}${num(Math.abs(diff), 1)}` : null;
   return (
     <span className="timing-power" role="cell">
       <span className="power-bar" data-base={String(base !== null)} styles={{ '--p': power.toFixed(3), '--b': (base ?? 0).toFixed(3) }} aria={{ ariaHidden: true }} />
-      <b className="power-num">{String(points(power))}</b>
+      <b className="power-num">{pointsText(power)}</b>
       {delta && <span className="power-delta" data-up={String(delta.startsWith('+'))}>{delta}</span>}
     </span>
   );
@@ -156,7 +162,7 @@ export function TakeShortcut({ source, className }: { source: Source; className:
   return (
     <Show when={() => !autoTake.value && offer(source)}>
       {(o) => (
-        <button className={className} id={`${source}TakeNow`} onClick={() => take(source)}
+        <button className={className} id={`${source}TakeNow`} onClick={() => takeNow(source)}
           title={() => `${labelOf(o().attempt)}: ${o().attempt.text}`}>
           <span aria-hidden="true">▲</span> <span>Взять мозг лучше</span>
         </button>

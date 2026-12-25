@@ -77,6 +77,13 @@
 #tParts .check { align-items: center; font-size: 14px; border-radius: var(--r-s); margin-inline: -6px; padding: 3px 6px; }
 #tParts .check b { font-weight: 500; }
 #tParts .check input { flex: none; }
+#tParts .check-why {
+  flex: none; margin-inline-start: auto; inline-size: 22px; block-size: 22px; border-radius: 50%;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted);
+  font: 600 12px/1 var(--mono); cursor: help;
+}
+#tParts .check-why:hover, #tParts .check[data-told="true"] .check-why { color: var(--ink); border-color: var(--ink-2); }
+@media (pointer: coarse) { #tParts .check-why { inline-size: 32px; block-size: 32px; font-size: 14px; } }
 #tParts .check[data-told="true"] { background: var(--surface-2); }
 #tParts .check:has(input:disabled) { opacity: .55; cursor: default; }
 /* одна строка пояснения на всю группу — о галочке, на которую навели или которую нажали; высота не прыгает */

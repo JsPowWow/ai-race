@@ -12,7 +12,7 @@ import { getTrainingTrack, type Track } from '../engine/world/track.ts';
 import { withTraffic, type TrafficLevel } from '../engine/world/traffic.ts';
 import { state, thinkFn, on, type Shape } from './state.ts';
 import { setBrain } from './library.ts';
-import { debounced, listen } from '@reely/dommy-kit';
+import { listen } from '@reely/dommy-kit';
 import { stored, load, save, compactJson, asSaved } from './storage.ts';
 import { fromEvents } from './signals.ts';
 
@@ -123,7 +123,7 @@ export function propose(proposed: Variant, label: string): Attempt | null {
   const tracks = controlTracks();
   const before = yourResult(tracks);
   const now = drive(variant.brain, variant.config, tracks);
-  const judged = before && verdict(now, before);
+  const judged = before && verdict(now, before, tracks);
   const attempt: Attempt = {
     id: ++lastId,
     mark: judged?.mark ?? 'first',
@@ -227,13 +227,19 @@ function restore(): void {
 on('garage', () => {
   if (!restored) restore();
 });
-// рой в «Турбо» приносит варианты часто — пишем, когда на секунду утихнет, и перед уходом со страницы
-const persist = debounced(() => save(KEPT, { brain: brainMark(), feeds: feeds.peek(), offers: offers.peek() }), 1000);
+// рой в «Турбо» приносит варианты каждый кадр — пишем не чаще раза в секунду, но и не позже: «когда утихнет»
+// в «Турбо» не наступает никогда, и закрытая вкладка теряла найденное «Взять». И ещё раз — перед уходом со страницы
+let timer: ReturnType<typeof setTimeout> | null = null;
+function persist(): void {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  save(KEPT, { brain: brainMark(), feeds: feeds.peek(), offers: offers.peek() });
+}
 effect(() => {
   void feeds.value; void offers.value;
-  if (restored) persist();
+  if (restored && !timer) timer = setTimeout(persist, 1000);
 });
-listen(window, 'pagehide', () => persist.flush());
+listen(window, 'pagehide', () => { if (timer) persist(); });
 
 /**
  * Твой мозг на контрольном как сигнал (табло «Рост мозга», цель урока). Объявлен после обработчиков выше:

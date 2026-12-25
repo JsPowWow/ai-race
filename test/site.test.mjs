@@ -218,7 +218,7 @@ test('«Я учу»: заезд с другими глазами виден, о�
   assert.match(await page.textContent('#banner'), /думает теперь «Плавный»/);
   assert.ok(await page.isHidden('#teachThink'), 'мозг уже плавный — предупреждать не о чем');
   assert.match(await page.textContent('#lrSummary'), /^Эпоха 20 · ошибка/);
-  assert.match(await page.textContent('#champChip'), /обучен на 1 заезде/);
+  assert.match(await page.textContent('#champChip'), /выучен на твоих заездах \(1\)/);
   // мозг появился — индикатор цели меряет его на «Разминке» той же меркой, что табло «Рост мозга»
   assert.match(await page.textContent('#lesson .goal-meter'), /Цель достигнута|проезжает \d+% этой трассы/);
   assert.match(await page.textContent('#teachDuel'), /^«Разминка» — ты: 0,7 с · мозг: /, 'твоё лучшее время рядом с временем мозга');
@@ -259,7 +259,7 @@ test('«Я учу»: заезд с другими глазами виден, о�
   }
   else {
     await page.click('#teachTries .offer button:has-text("Взять")');
-    assert.match(await page.textContent('#champChip'), /твои заезды/, '«Взять» — и вариант стал твоим мозгом');
+    assert.match(await page.textContent('#champChip'), /доучен на твоих заездах/, '«Взять» — и вариант стал твоим мозгом');
     assert.ok(await page.isHidden('#teachTries .offer'));
   }
   await close();

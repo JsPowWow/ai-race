@@ -127,7 +127,7 @@ for (let k = 1; k <= RUNS; k++) {
     if (bResult.score < aResult.score) tally.taughtFirst++;
     const c = teach(cloneBrain(a.brain), samples, k);
     const cResult = drive(c, TEACH_THINK);
-    const v = verdict(cResult, aResult);
+    const v = verdict(cResult, aResult, CONTROL);
     console.log(`  ${line(`В. рой → «Я учу» (${name})`, cResult)}  ${v.mark === 'better' ? '▲' : v.mark === 'worse' ? '▼' : '='} ${v.text}`);
     if (v.mark === 'better') tally.teachHelps++;
     if (v.mark === 'worse') tally.teachHurts++;

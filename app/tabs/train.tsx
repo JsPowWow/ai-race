@@ -123,6 +123,14 @@ export const trainTab = {
     if (lead) paintCar(lead, { color, sensors: true, highlight: picked.includes(lead), label: picked.includes(lead) ? 'родитель' : null, number: lead === elite ? 1 : null });
     showLeaderBrain(lead, isRunning());
     updateTrainFlaps(evo, lead, results().generation);
+    // в «Турбо» поколение мелькает быстрее кадра: «едут», «доехали» и время посреди заезда ни о чём не говорят
+    // («доехали 0» всегда). Там честнее итог последнего законченного поколения — тот же, что на графике
+    const last = train().speed === 'turbo' && isRunning() ? state.history.at(-1) : undefined;
+    if (last) return setHud([
+      field('поколение', results().generation + 1),
+      field(`доехали в ${last.gen}-м`, `${last.finishers}/${last.population ?? evo.cars.length}`),
+      bold(trackTitle(track)),
+    ]);
     setHud([
       field('поколение', results().generation + 1),
       field('едут', `${evo.cars.filter((c) => !c.done).length}/${evo.cars.length}`),
@@ -140,7 +148,7 @@ listen(canvas, 'click', (e: MouseEvent) => {
   if (state.tab !== 'train' || currentReplay()) return;
   if (!evo) return toggleRunning(); // роя ещё нет — трасса работает как «Старт»
   const car: Car | null = carAt(e, evo.cars);
-  if (!car) return showBanner('Мимо — щёлкни прямо по машине, и она станет родителем', 1800);
+  if (!car) return showBanner(`Мимо — ${phone.value ? 'коснись самой машины' : 'щёлкни прямо по машине'}, и она станет родителем`, 1800);
   const was = pickedCars().includes(car);
   togglePick(car);
   showBanner(was ? 'Выбор снят — родителя возьмём по фитнесу' : 'Родитель выбран: от этой машины пойдёт следующее поколение', 2200);

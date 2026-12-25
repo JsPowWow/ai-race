@@ -160,13 +160,13 @@ export function trainStep(): Learned | null {
   const { brain, finished } = bestTry(now.brains);
   const match = Math.round(agreement(brain, now.samples) * 100);
   const switched = state.config.think !== TEACH_THINK;
-  const base = now.before.replace(/ \+ твои заезды.*$/, ''); // «… + твои заезды + твои заезды» не копим
+  const base = now.before.replace(/(, доучен| \+ твои заезды).*$/, ''); // «…, доучен…, доучен…» не копим
   const runs = `${now.runs} ${plural(now.runs, 'заезде', 'заездах', 'заездах')}`;
   const attempt = propose({
     brain,
     config: { ...state.config, think: TEACH_THINK },
     by: 'teach',
-    note: now.fresh ? `обучен на ${runs}` : `${base} + твои заезды`,
+    note: `${now.fresh ? 'выучен' : `${base}, доучен`} на твоих заездах (${now.runs})`,
   }, `учёба на ${runs}`);
   const outcome = finished ? `доехали ${finished} из ${triesText(TRIES)}, взял лучшую` : `ни одна из ${triesText(TRIES)} не доехала`;
   // что было внутри «учёбы» — одной фразой, иначе она выглядит как фокус: нажал — и мозг поехал
@@ -174,7 +174,8 @@ export function trainStep(): Learned | null {
   const how = first !== undefined && lastLoss !== undefined
     ? `Мозг ${now.total} ${plural(now.total, 'раз', 'раза', 'раз')} пересмотрел ${now.samples.length} ${plural(now.samples.length, 'твой пример', 'твоих примера', 'твоих примеров')} и подгонял веса (ошибка ${num(first, 3)} → ${num(lastLoss, 3)}). `
     : '';
-  const repeats = `${how || 'Мозг '}${how ? 'Повторяет' : 'повторяет'} тебя в ${match}% примеров (${outcome})`;
+  // «всего 45%, а едет лучше меня?» — совпадать в каждом кадре не нужно: нажал руль на миг позже — пример не совпал
+  const repeats = `${how || 'Мозг '}${how ? 'Жмёт' : 'жмёт'} те же кнопки, что ты, в ${match}% примеров — в остальных обычно на миг раньше или позже (${outcome})`;
   if (!attempt) return { text: `${repeats}. Едет так же, как твой`, taken: false };
   const advice = finished ? '' : '. Прокатись ещё пару чистых кругов — плавнее, без рывков руля — или поставь «Много» в «Как учится»';
   if (attempt.mark === 'first') return { text: `${repeats}${finished ? ' и едет сам' : ''}${switched ? `, думает теперь «${titleOf(TEACH_THINK)}»` : ''}${advice}`, taken: true };

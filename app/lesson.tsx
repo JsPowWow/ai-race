@@ -254,6 +254,8 @@ function did(what: string): void {
     if (!isLessonTab(tab) || !('auto' in lesson)) continue;
     lesson.auto.forEach((action, step) => {
       if (action !== what || doneSteps(tab).has(step)) return;
+      // цель урока достигнута — значит, и шаги до неё пройдены: иначе карточка так и просит «прокатись без аварий»
+      if (what.startsWith('goal:')) for (let i = 0; i < step; i++) setDone(tab, i, true);
       setDone(tab, step, true);
       if (picked.value[tab] === step) pick(tab, null); // смотрел этот шаг — покажем следующий
     });

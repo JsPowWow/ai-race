@@ -23,6 +23,8 @@ const COLUMNS: readonly FlapColumn<Key>[] = [
 ];
 /** Три раза в секунду: флапы успевают долистаться */
 const EVERY_FRAMES = 20;
+/** В «Турбо» поколения мелькают каждый кадр — раз в две секунды, чтобы табло успело встать и его можно было прочитать */
+const TURBO_FRAMES = 120;
 /** Сколько машин роя на табло: видно, что их много и они борются, а твой мозг не теряется внизу */
 const TOP = 8;
 
@@ -67,8 +69,9 @@ let shownGen = -1;
 export function updateTrainFlaps(evo: Evolution | null, lead: Car | null, generation: number): void {
   // новое поколение — сразу, чтобы номер на табло не отставал от счётчика над трассой; в «Турбо» поколение
   // меняется каждый кадр — там тоже раз в EVERY_FRAMES, иначе флапы не долистываются и читается каша
-  const fresh = generation !== shownGen && train().speed !== 'turbo';
-  if (frames++ % EVERY_FRAMES && !fresh) return;
+  const turbo = train().speed === 'turbo';
+  const fresh = generation !== shownGen && !turbo;
+  if (frames++ % (turbo ? TURBO_FRAMES : EVERY_FRAMES) && !fresh) return;
   shownGen = generation;
   if (!evo) {
     // до старта табло не пустое: кто выйдет на трассу — рой и твой мозг рядом
@@ -82,8 +85,9 @@ export function updateTrainFlaps(evo: Evolution | null, lead: Car | null, genera
   }
   const me = state.profile;
   const shown: Shown[] = [];
-  // лидер — впереди среди тех, кто ещё едет (за ним камера и «Мозг лидера»); доехавшие могут стоять выше него
-  if (lead) shown.push({ id: 'lead', car: lead, name: 'Лучший в рое', color: me.color });
+  // лидер — впереди среди тех, кто ещё едет (за ним камера и «Мозг лидера»); доехавшие могут стоять выше него —
+  // поэтому «в пути», а не «лучший»: иначе «лучший» на 4-м месте
+  if (lead) shown.push({ id: 'lead', car: lead, name: 'Лидер в пути', color: me.color });
   // номер — место машины в поколении: строка не меняет имя, пока табло перещёлкивается
   const best = evo.cars.map((car, i) => ({ car, i })).filter(({ car }) => car !== lead).sort((a, b) => ahead(a.car, b.car)).slice(0, TOP - 1);
   for (const { car, i } of best) shown.push({ id: `car-${i}`, car, name: `Машина №${i + 1}`, color: me.color });
@@ -96,7 +100,8 @@ export function updateTrainFlaps(evo: Evolution | null, lead: Car | null, genera
     const info = rival && rivalInfo(rival);
     shown.push({ id: `rival-${info?.id ?? i}`, car, name: info?.name ?? 'Соперник', color: info?.color ?? me.color });
   });
-  show(`Поколение ${generation + 1}`, evo.track, shown);
+  // в «Турбо» табло встаёт раз в две секунды, а счётчик над трассой бежит дальше — честно назвать это снимком
+  show(`${turbo ? 'Снимок: поколение' : 'Поколение'} ${generation + 1}`, evo.track, shown);
 }
 
 /** «Машина времени»: на табло — поколения, кто как едет */
