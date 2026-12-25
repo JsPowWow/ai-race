@@ -73,7 +73,7 @@ export function onTrackDrop(active: () => boolean, drop: (data: DataTransfer) =>
 
 // Что лежит поверх холста (табло, кнопки вида): «вся трасса» вписывается между ними, чтобы ничего не пряталось под табло.
 // Меряем, только когда что-то из них меняет размер, — не каждый кадр
-const overlays = ['#hud', '#teachView', '#raceView'].map((q) => element(q));
+const overlays = ['#hud', '#teachView', '#raceView', '.keys-hint'].map((q) => element(q));
 const covered = { top: 0, bottom: 0 }; // CSS px
 function measureCover(): void {
   const box = canvas.getBoundingClientRect();

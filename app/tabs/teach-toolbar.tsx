@@ -1,9 +1,14 @@
 // «Я учу», полоска под трассой: кто рулит, «Заново», трасса и машины на ней.
+// На телефоне «Мои заезды» далеко внизу — сюда же короткая «Учить мозг», когда примеров хватает.
 // Трасса и машины — общие для всех машин гаража (state.drive), поэтому помним их в localStorage.
 import { TRACK_CHOICES as TRACKS } from '../tracks.ts';
 import { TRAFFIC_LEVELS, type TrafficLevel } from '../../engine/world/traffic.ts';
 import { state, persist } from '../state.ts';
+import { Show } from '@reely/dommy';
 import { Seg, Select, type Choice } from '../components/controls.tsx';
+import { phone } from '../ui.ts';
+import { lesson } from './teach-learn.tsx';
+import { teachReady, TeachButton } from './teach-runs.tsx';
 
 /** Кто рулит: 'me' — ты (заезд записывается), 'brain' — текущий мозг */
 export type Mode = 'me' | 'brain';
@@ -31,6 +36,7 @@ export function DriveBar({ mode, onMode, onRestart }: DriveBarProps): Node {
     <>
       <Seg<Mode> label="Кто рулит" items={SEATS} value={mode} pick={onMode} />
       <button className="btn" id="dRestart" title="Заново (R)" onClick={onRestart}>Заново</button>
+      <Show when={() => phone.value && (teachReady() || !!lesson.value)}><TeachButton id="dTeach" short /></Show>
       <label className="inline">Трасса {select('dTrack', 'trackId', TRACKS)}</label>
       <label className="inline">Машины {select('dTraffic', 'traffic', TRAFFIC_LEVELS)}</label>
     </>

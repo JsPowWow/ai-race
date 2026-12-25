@@ -206,6 +206,7 @@ test('«Я учу»: заезд с другими глазами виден, о�
   assert.match(await page.textContent('#teachStatus'), /^1 заезд, 250 примеров/);
   assert.match(await page.textContent('#teachThink'), /с «Ступенька» на «Плавный»/, 'заранее говорим, что вариант мозга сменится');
   assert.match(await page.textContent('#lesson .goal-meter'), /Мозга пока нет/, 'цель урока: видно, далеко ли до неё');
+  assert.equal(await page.locator('#dTeach').count(), 0, 'на широком экране «Учить» и так рядом с трассой — короткой под трассой нет');
 
   await page.click('#teachGo');
   await page.waitForFunction(() => document.querySelector('[aria-label="Кто рулит"] [data-value="brain"]').getAttribute('aria-pressed') === 'true', null, { timeout: 10000 });
@@ -260,6 +261,24 @@ test('«Я учу»: заезд с другими глазами виден, о�
   assert.deepEqual(problems, []);
 });
 
+
+test('«Я учу» на телефоне: «Мои заезды» далеко внизу — «Учить мозг» прямо под трассой', async () => {
+  const { page, problems, close } = await openPage(SCREENS[1]);
+  await page.goto(`${base}app/icon.svg`);
+  await page.evaluate(() => {
+    const sample = (inputs) => String.fromCharCode(0x101) + String.fromCharCode(0x100 + 100).repeat(inputs);
+    const run = { id: 'r1', at: '2026-09-01T10:00:00Z', trackName: 'Разминка', traffic: 'none', status: 'finished', progressPct: 100, ticks: 250, inputs: 15, packed: Array(250).fill(sample(15)), on: true };
+    localStorage.setItem('ai-race:config', JSON.stringify({ sensors: { count: 5, spread: 90, length: 160 }, hidden: [6], think: 'smooth' }));
+    localStorage.setItem('ai-race:runs', JSON.stringify([run]));
+  });
+  await page.goto(`${base}#teach`);
+  await page.waitForSelector('#teachToolbar #dTeach');
+  assert.equal(await page.textContent('#dTeach'), 'Учить мозг');
+  await page.tap('#dTeach');
+  await page.waitForFunction(() => document.querySelector('[aria-label="Кто рулит"] [data-value="brain"]').getAttribute('aria-pressed') === 'true', null, { timeout: 10000 });
+  await close();
+  assert.deepEqual(problems, []);
+});
 test('«Учится само»: рой приносит варианты, твой мозг едет рядом и меняется только по «Взять»', async () => {
   const { page, problems, close } = await openPage(SCREENS[0]);
   await page.goto(`${base}#train`);

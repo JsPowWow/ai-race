@@ -169,7 +169,8 @@ body:not([data-tab="teach"]) #teachView { display: none; }
   .view-btn { min-inline-size: 40px; min-block-size: 40px; padding: 0; justify-content: center; }
   .view-btn span { display: none; }
 }
-@media (pointer: fine) {
+/* мышью на широком экране пульт — в углах трассы; на узком он и с мышью в своей полосе под трассой */
+@media (pointer: fine) and (min-width: 701px) {
   .pad { inset-inline: 18px; inset-block-end: 18px; }
   .pad button { inline-size: 56px; block-size: 56px; }
   .pad .gas, .pad .brake { inline-size: 64px; block-size: 64px; }

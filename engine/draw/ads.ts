@@ -4,13 +4,14 @@
 // Печать плоская, как наклейка из набора: заливки без градиентов и теней.
 import { adAt, type Ad, type BoardSize, type Prop } from '../world/scenery.ts';
 import { UI_FONT, MONO_FONT, type Palette } from './render.ts';
+import { paintReelyBanner, paintReelyBoard, paintReelyMural } from './reely-logo.ts';
 
 type Ctx = CanvasRenderingContext2D;
 
 /** Цвета чужих марок — их собственные: от темы сайта они не зависят, как настоящий логотип на щите */
 const BRAND = {
   rsInk: '#000000', rs: '#ffb749',   // RS School: чёрный круг, янтарные буквы
-  reely: '#2c3e50', reely2: '#4fd1c5', // reely: тёмно-синий и бирюзовый
+  navy: '#2c3e50', teal: '#4fd1c5',  // signals: тёмно-синий и бирюзовый
   dommy: '#3494e6', dommy2: '#ec6ead', // dommy: скобки синие, косая — розовая
   npm: '#cb3837', screen: '#1d1f24', screenInk: '#e9edf1',
   paper: '#f3f4f6', white: '#ffffff',
@@ -21,9 +22,9 @@ function inks(ad: Ad, p: Palette): { field: string; ink: string } {
   switch (ad) {
     case 'ai-race': return { field: p.bill, ink: p.billInk };
     case 'rs-school': return { field: BRAND.rs, ink: BRAND.rsInk };
-    case 'signals': return { field: BRAND.reely, ink: BRAND.white };
+    case 'signals': return { field: BRAND.navy, ink: BRAND.white };
     case 'npm': return { field: BRAND.screen, ink: BRAND.screenInk };
-    default: return { field: BRAND.paper, ink: BRAND.reely };
+    default: return { field: BRAND.paper, ink: BRAND.navy };
   }
 }
 
@@ -45,9 +46,10 @@ export function paintBoard(ctx: Ctx, o: Board, w: number, h: number, p: Palette,
   ctx.restore();
 }
 
-/** Реклама на щите любого размера: низкий баннер — свой рисунок, щиты побольше — общий */
+/** Реклама на щите любого размера: низкий баннер — свой рисунок, щиты побольше — общий; reely — свой логотип */
 export function paintAd(ctx: Ctx, ad: Ad, size: BoardSize, w: number, h: number, p: Palette): void {
-  if (size === 'banner') paintBannerAd(ctx, ad, w, h, p);
+  if (ad === 'reely') (size === 'banner' ? paintReelyBanner : paintReelyBoard)(ctx, w, h);
+  else if (size === 'banner') paintBannerAd(ctx, ad, w, h, p);
   else paintBoardAd(ctx, ad, w, h, p);
 }
 
@@ -91,6 +93,7 @@ function paintBoardAd(ctx: Ctx, ad: Ad, w: number, h: number, p: Palette): void 
 
 /** Роспись на торце дома: поле марки во всю стену, большой значок сверху, имя под ним — стена высокая и узкая */
 export function paintMuralAd(ctx: Ctx, ad: Ad, w: number, h: number, p: Palette): void {
+  if (ad === 'reely') { paintReelyMural(ctx, w, h); return; }
   const { field, ink } = inks(ad, p);
   ctx.fillStyle = field; ctx.fillRect(0, 0, w, h);
   const s = Math.min(w * 0.72, h * 0.6), top = Math.min(h * 0.16, w * 0.3);
@@ -105,7 +108,7 @@ function words(ad: Ad): [string, string?] {
   switch (ad) {
     case 'ai-race': return ['AI Race', 'учи свою машину'];
     case 'rs-school': return ['RS School', 'учит JavaScript'];
-    case 'reely': return ['reely', 'маленькие пакеты'];
+    case 'reely': return ['reely']; // рисуется логотипом марки, reely-logo.ts
     case 'dommy': return ['dommy', '@reely/dommy'];
     case 'signals': return ['signals', '@reely/signals'];
     case 'npm': return ['npm i @reely/dommy'];
@@ -132,12 +135,6 @@ function mark(ctx: Ctx, ad: Ad, x: number, y: number, s: number, p: Palette): vo
       ctx.font = `800 ${s * 0.44}px ${UI_FONT}`; ctx.fillText('RS', c, c + s * 0.02);
       break;
     }
-    case 'reely': { // катушка: скруглённая рамка и бирюзовая сердцевина
-      ctx.fillStyle = BRAND.reely; ctx.beginPath(); ctx.roundRect(0, 0, s, s, s * 0.28); ctx.fill();
-      ctx.fillStyle = BRAND.paper; ctx.beginPath(); ctx.roundRect(s * 0.22, s * 0.22, s * 0.56, s * 0.56, s * 0.16); ctx.fill();
-      ctx.fillStyle = BRAND.reely2; ctx.beginPath(); ctx.roundRect(s * 0.34, s * 0.34, s * 0.32, s * 0.32, s * 0.1); ctx.fill();
-      break;
-    }
     case 'dommy': { // </> — разметка страницы
       ctx.lineWidth = s * 0.12; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.strokeStyle = BRAND.dommy; ctx.beginPath();
@@ -153,7 +150,7 @@ function mark(ctx: Ctx, ad: Ad, x: number, y: number, s: number, p: Palette): vo
       ctx.moveTo(nodes[0][0] * s, nodes[0][1] * s); ctx.lineTo(nodes[1][0] * s, nodes[1][1] * s); ctx.lineTo(nodes[2][0] * s, nodes[2][1] * s);
       ctx.stroke();
       nodes.forEach(([u, v], i) => {
-        ctx.fillStyle = i === 1 ? BRAND.reely2 : BRAND.white;
+        ctx.fillStyle = i === 1 ? BRAND.teal : BRAND.white;
         ctx.beginPath(); ctx.arc(u * s, v * s, s * 0.16, 0, Math.PI * 2); ctx.fill();
       });
       break;

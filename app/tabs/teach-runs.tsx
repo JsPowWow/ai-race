@@ -27,6 +27,19 @@ const carName = fromEvents(['save', 'car'], () => state.profile.name || 'Без 
 /** На чём будем учить: отмеченные заезды, которые подходят к сети */
 const used = () => rows().filter((run) => run.on && run.fits);
 const sampleTotal = () => used().reduce((n, run) => n + run.packed.length, 0);
+/** Можно учить прямо сейчас: примеров хватает и ничего не мешает */
+export const teachReady = (): boolean => !lesson.value && sampleTotal() >= MIN_SAMPLES && canLearn();
+const teachLabel = (short: boolean): string =>
+  lesson.value ? `Учится… ${epoch()}/${lesson.value.total}` : short ? 'Учить мозг' : 'Учить на заездах';
+
+/** Кнопка «Учить на заездах»; short — короткая, для полоски под трассой на телефоне */
+export function TeachButton({ id, short = false }: { id: string; short?: boolean }): Node {
+  return (
+    <button className="btn primary" id={id} disabled={() => !teachReady()} onClick={startTraining}>
+      {() => teachLabel(short)}
+    </button>
+  );
+}
 /** Заезды с другими глазами — на них сейчас не учим, и об этом надо сказать */
 const strangers = () => rows().filter((run) => !run.fits).length;
 
@@ -90,10 +103,7 @@ export function Runs(): Node {
         <Show when={() => !rows().length}>{() => <li className="empty">Пока пусто. Нажми газ — запись начнётся сама.</li>}</Show>
       </ol>
       <p className="note" id="runsOthers" hidden={() => !strangers()}>{others}</p>
-      <button className="btn primary" id="teachGo" disabled={() => !!lesson.value || sampleTotal() < MIN_SAMPLES || !canLearn()}
-        onClick={startTraining}>
-        {() => (lesson.value ? `Учится… ${epoch()}/${lesson.value.total}` : 'Учить на заездах')}
-      </button>
+      <TeachButton id="teachGo" />
       <p className="note" id="teachStatus" aria={{ role: 'status' }}>{status}</p>
       <p className="note" id="teachThink" hidden={() => !thinkSwitch()}>{thinkSwitch}</p>
       <LearnBox />
