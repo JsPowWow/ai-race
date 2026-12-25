@@ -12,11 +12,17 @@ export type Racer<Who extends { name: string } = { name: string }> = { entrant: 
 export type Award = { title: string; text: string; you?: boolean };
 
 const finished = (car: Car) => car.status === 'finished';
+/** Группа в таблице: доехал, ещё едет, сошёл */
+const group = (car: Car) => (car.status === 'finished' ? 0 : car.status === 'driving' ? 1 : 2);
 
-/** Места: сначала доехавшие (кто быстрее), потом остальные (кто дальше уехал) */
+/**
+ * Места: сначала доехавшие (кто быстрее), потом кто ещё едет, потом сошедшие (кто дальше уехал).
+ * Сошедший не стоит над едущими, даже если разбился дальше их: посреди гонки «первый — в бордюре» только путает
+ */
 export function standings<R extends Racer>(racers: readonly R[]): R[] {
   return [...racers].sort((a, b) => {
-    if (finished(a.car) !== finished(b.car)) return finished(a.car) ? -1 : 1;
+    const g = group(a.car) - group(b.car);
+    if (g) return g;
     return finished(a.car) ? (a.car.finishTick ?? 0) - (b.car.finishTick ?? 0) : b.car.bestS - a.car.bestS;
   });
 }
@@ -86,7 +92,7 @@ export function yourRace<R extends Racer<{ name: string; source: string }>>(
     return { title, text: `авария на ${done} — мозг не умеет объезжать машины. Поучи рой с «Попутные и встречные».` };
   }
   if (car.status === 'crashed') {
-    return { title, text: `бордюр на ${done} — эта трасса мозгу незнакома. Поучи рой на «Миксе» — он выучит дорогу вообще, а не одну трассу.` };
+    return { title, text: `бордюр на ${done} — на этой дороге мозг теряется. Поучи рой подольше — или дай ему глаза дальше: «Профиль» → «Сборка», сенсоры длиннее и больше.` };
   }
   return { title, text: `не доехал, проехал ${done} — мозг ползёт или встал. Посмотри на «Экзамене», где он теряется.` };
 }

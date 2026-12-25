@@ -1,7 +1,7 @@
 // Цель урока 5 (#30): обогнать всех ботов на трёх трассах подряд — не перебирая их.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { winStreak, beatBots, yourRace } from '../../app/tabs/race-results.ts';
+import { winStreak, beatBots, yourRace, standings } from '../../app/tabs/race-results.ts';
 
 test('победа на новой трассе — в серию, на той же — не считается, проигрыш — серия с нуля', () => {
   let s = winStreak([], 'аня', true);
@@ -48,7 +48,18 @@ test('итог для тебя: место из скольких и совет �
   assert.match(hit.text, /авария на 17%.*машин/);
 
   const kerb = yourRace([...bots, ride('Ты', 'mine', 'crashed', { bestS: 420, crashedInto: 'wall' })], TRACK);
-  assert.match(kerb.text, /бордюр на 42%.*Микс/);
+  assert.match(kerb.text, /бордюр на 42%.*Сборка/, "совет ведёт к сборке: глаза дальше");
 
   assert.equal(yourRace(bots, TRACK), null, 'твоего мозга в гонке нет — карточки нет');
+});
+
+test('посреди гонки разбившийся стоит ниже тех, кто ещё едет, даже если уехал дальше', () => {
+  const racer = (name, status, bestS, finishTick = null) => ({ entrant: { name }, car: { status, bestS, finishTick } });
+  const order = standings([
+    racer('Молния', 'crashed', 900),
+    racer('Дедушка', 'driving', 400),
+    racer('Торетто', 'finished', 3000, 2400),
+    racer('Бабушка', 'driving', 600),
+  ]).map((r) => r.entrant.name);
+  assert.deepEqual(order, ['Торетто', 'Бабушка', 'Дедушка', 'Молния']);
 });
