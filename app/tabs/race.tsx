@@ -7,7 +7,8 @@ import { mount, Show, effect } from '@reely/dommy';
 import { TRAFFIC_LEVELS, type TrafficLevel } from '../../engine/world/traffic.ts';
 import { state, persist } from '../state.ts';
 import { drawScene, drawRide, paintCar, paintSensors, trafficOn, setHud, lapText } from '../stage.ts';
-import { field, bold, isTyping } from '../ui.ts';
+import { field, bold, isTyping, phone } from '../ui.ts';
+import { stored } from '../storage.ts';
 import { listen } from '@reely/dommy-kit';
 import { secs } from '../format.ts';
 import { element } from '../dom.ts';
@@ -23,6 +24,12 @@ import { standings, type Racer } from './race-results.ts';
 import type { Entrant } from './race-entrants.tsx';
 
 const SPEEDS: Choice<number>[] = [1, 2, 4, 8].map((x) => ({ id: x, title: `×${x}` }));
+
+type RaceCamera = 'fit' | 'follow';
+const CAMERAS: Choice<RaceCamera>[] = [{ id: 'fit', title: 'Вся трасса' }, { id: 'follow', title: 'Крупно' }];
+/** Камера сверху, пока смотришь гонку. Не выбирал — на телефоне сразу «Крупно»: там вся трасса — машинки с булавочную головку */
+const camera = stored<RaceCamera | null>('raceCamera', null, (v): v is RaceCamera | null => v === null || v === 'fit' || v === 'follow');
+const cameraNow = (): RaceCamera => camera.value ?? (phone.value ? 'follow' : 'fit');
 
 function FinalLink(): Node {
   return (
@@ -71,6 +78,10 @@ function Toolbar(): Node {
         <button className="btn small" id="rDriveNow" onClick={addDriver} title="Сам за рулём: стрелки (R — заново) или пульт">+ Я за рулём</button>
       </Show>
       <Seg label="Скорость гонки" items={SPEEDS} value={speed} pick={(x) => (speed.value = x)} />
+      {/* сам за рулём — камера и так за тобой */}
+      <Show when={() => !entrants.value.some((e) => e.source === 'driver')}>
+        <Seg label="Камера" items={CAMERAS} value={cameraNow} pick={(id) => (camera.value = id)} />
+      </Show>
     </>
   );
 }
@@ -118,6 +129,32 @@ function seatNow(order: readonly Racer<Entrant>[]): Racer<Entrant> | undefined {
     rider = order.find((r) => !r.car.done) ?? rider ?? mine;
   }
   return rider;
+}
+
+/** За кем «Крупно» без тебя в гонке: первые две секунды — за тем, кто вырвался вперёд, дальше — за ним же, пока не сойдёт */
+let watched: Racer<Entrant> | null = null;
+function watchNow(order: readonly Racer<Entrant>[]): Racer<Entrant> | undefined {
+  if (race.cars.some((r) => r.entrant.source === 'mine' || r.entrant.source === 'cross')) return seatNow(order);
+  const gone = !watched || !race.cars.includes(watched) || (watched.car.done && race.tick - watched.car.ticks >= WATCH_CRASH);
+  if (gone || race.tick < WATCH_CRASH) watched = order.find((r) => !r.car.done) ?? order[0] ?? null;
+  return watched ?? undefined;
+}
+
+/** Подписи ближе этого (px трассы) слипаются в одно слово */
+const LABEL_GAP = 90;
+/**
+ * Кого подписать. Издалека — только лидера (first): подписи всех слипнутся. Крупно — сначала того, за кем камера,
+ * потом остальных едущих по местам, если рядом ещё нет подписи
+ */
+function labelled(order: readonly Racer<Entrant>[], first: Racer<Entrant> | undefined, close: boolean): Set<Racer<Entrant>['car']> {
+  const named = new Set<Racer<Entrant>['car']>();
+  if (first) named.add(first.car);
+  if (!close) return named;
+  for (const { car } of order) {
+    if (car.status === 'crashed') continue; // разбитая стоит полупрозрачной — её имя есть на табло, а подпись только мешает
+    if (![...named].some((o) => Math.hypot(o.x - car.x, o.y - car.y) < LABEL_GAP)) named.add(car);
+  }
+  return named;
 }
 
 /** Ты за рулём, вид сверху: камера едет за тобой, как на «Я учу» (вся трасса целиком — машинка с ноготь, не порулишь) */
@@ -175,13 +212,17 @@ export const raceTab = {
     }
     if (cockpitOn()) return drawFromSeat(standings(race.cars));
     if (me) return drawDriving(me, standings(race.cars));
-    drawScene(track, { traffic: trafficOn(track, race.tick), tick: race.tick });
-    const [leader] = standings(race.cars);
-    for (const { entrant, car } of race.cars) {
-      const isLeader = leader?.car === car;
-      paintCar(car, { color: entrant.color, body: entrant.body, alpha: car.status === 'crashed' ? 0.5 : 1, label: isLeader ? entrant.name : null });
+    const order = standings(race.cars);
+    const close = cameraNow() === 'follow';
+    const watching = close ? watchNow(order) : undefined;
+    drawScene(track, { camera: cameraNow(), follow: watching?.car ?? null, traffic: trafficOn(track, race.tick), tick: race.tick });
+    const named = labelled(order, close ? watching : order[0], close);
+    // подписанные — последними: иначе соседняя машина ляжет поверх подписи
+    for (const { entrant, car } of [...race.cars].sort((a, b) => Number(named.has(a.car)) - Number(named.has(b.car)))) {
+      paintCar(car, { color: entrant.color, body: entrant.body, alpha: car.status === 'crashed' ? 0.5 : 1, label: named.has(car) ? entrant.name : null });
     }
-    if (leader && !leader.car.done) paintSensors(leader.car);
+    const shown = close ? watching : order[0]; // сенсоры — у того, за кем камера, а издалека — у лидера
+    if (shown && !shown.car.done) paintSensors(shown.car);
     // места, круги и отставания — на табло-флапах; над трассой — только время и что сейчас происходит
     setHud([
       field('время', secs(race.tick)),
