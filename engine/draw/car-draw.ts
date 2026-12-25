@@ -395,26 +395,47 @@ export function drawCar(ctx: Ctx, car: CarView, { color = null, body: kind = nul
   }
   ctx.restore();
   if (trail && sceneryMoves()) paintSparks(ctx, trail, onTable, p.spark);
-  if (label) drawLabel(ctx, label, lift(car.x, car.y, c.roof + 14), cam?.inset);
+  if (label) drawLabel(ctx, label, lift(car.x, car.y, c.roof + 14), cam?.inset, cam?.tags);
 }
 
 /** Сверху стол и холст в одних единицах — камера уже в ctx; высоту даёт наклон */
 const onTable: ToCanvas = (x, y, z) => ({ ...lift(x, y, z), k: 1 });
 
 /** Подпись над машиной — в пикселях экрана: наклон пола не должен сплющивать буквы.
- * cover — сколько px холста сверху и снизу закрыто табло: подпись туда не заходит */
-function drawLabel(ctx: Ctx, label: string, at: Point, cover: { top: number; bottom: number } = { top: 0, bottom: 0 }): void {
-  const m = ctx.getTransform(), { width, height } = ctx.canvas;
+ * cover — сколько px холста сверху и снизу закрыто табло: подпись туда не заходит; placed — подписи кадра, уже на холсте */
+function drawLabel(ctx: Ctx, label: string, at: Point, cover: { top: number; bottom: number } = { top: 0, bottom: 0 }, placed: TagRect[] = []): void {
+  const m = ctx.getTransform();
   const dpr = canvasDpr();
   const x = m.a * at.x + m.c * at.y + m.e, y = m.b * at.x + m.d * at.y + m.f;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const box = tagBox(ctx, label, dpr);
-  // машина у края кадра или под табло — подпись не прячется, а прижимается к краю свободного места
-  const left = Math.min(Math.max(x - box.w / 2, 2 * dpr), width - box.w - 2 * dpr);
-  const top = Math.min(Math.max(y - box.h, cover.top + 2 * dpr), height - cover.bottom - box.h - 2 * dpr);
+  const { left, top } = placeTag(box, { x, y }, ctx.canvas, cover, placed, dpr);
   paintTag(ctx, label, left, top, dpr);
   ctx.restore();
+}
+
+type TagRect = Camera['tags'][number];
+
+/**
+ * Где встанет табличка размером box над точкой at (px холста). Машина у края кадра или под табло —
+ * подпись не прячется, а прижимается к краю свободного места; две машины рядом — новая подпись встаёт
+ * над прежней (у верхнего края — под неё). placed — подписи кадра: новая туда же и дописывается.
+ */
+export function placeTag(box: { w: number; h: number }, at: Point, canvas: { width: number; height: number },
+  cover: { top: number; bottom: number }, placed: TagRect[], dpr = 1): { left: number; top: number } {
+  const gap = 2 * dpr;
+  const left = Math.min(Math.max(at.x - box.w / 2, gap), canvas.width - box.w - gap);
+  const highest = cover.top + gap, lowest = canvas.height - cover.bottom - box.h - gap;
+  let top = Math.min(Math.max(at.y - box.h, highest), lowest);
+  for (let tries = 0; tries < 6; tries++) {
+    const hit = placed.find((r) => left < r.left + r.w && r.left < left + box.w && top < r.top + r.h && r.top < top + box.h);
+    if (!hit) break;
+    const above = hit.top - box.h - gap;
+    top = above >= highest ? above : Math.min(hit.top + hit.h + gap, lowest);
+  }
+  placed.push({ left, top, ...box });
+  return { left, top };
 }
 
 /** Размер таблички с подписью, px холста */

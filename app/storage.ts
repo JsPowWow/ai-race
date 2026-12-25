@@ -13,6 +13,11 @@ const compact = (_key: string, value: unknown) => (typeof value === 'number' && 
 
 /** JSON покороче: дробные числа — 5 знаков после запятой (для весов мозга хватает с запасом) */
 export const compactJson = (value: unknown): string => JSON.stringify(value, compact);
+/**
+ * То же значение, каким оно ляжет на диск и вернётся после F5. Мозг меряем и берём уже таким:
+ * иначе контрольный заезд хвалит один мозг, а после перезагрузки едет чуть другой — и бывает, что хуже
+ */
+export const asSaved = <T>(value: T): T => JSON.parse(compactJson(value)) as T;
 
 const fullListeners: ((key: string) => void)[] = [];
 let warnedFull = false;

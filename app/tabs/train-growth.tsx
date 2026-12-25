@@ -61,6 +61,8 @@ export function Growth(): Node {
         <Show when={() => !mixed() && results().history.some((h) => h.finished)}><span className="sw time" />время финиша (справа, выше — быстрее)</Show>
         <span className="sw mark" />что-то поменял
       </p>
+      {/* в «Миксе» «лучшая» скачет вместе с трассой — два рецепта так не сравнить */}
+      <Show when={mixed}><p className="hint">В «Миксе» трасса каждое поколение своя, и время скачет вместе с ней. Сравниваешь рецепты — выбери одну трассу.</p></Show>
       <Show when={() => changes().length > 0}>
         {() => (
           <ol className="growth-changes" aria={{ ariaLabel: 'Что меняли в рецепте' }}>

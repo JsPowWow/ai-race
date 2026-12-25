@@ -133,7 +133,7 @@ details .btn { margin-block-start: 6px; }
   .field { grid-template-columns: 92px minmax(0, 1fr) 52px; }
   .field:has(input[type="text"]), .field:has(input[type="search"]), .field.wide { grid-template-columns: 92px minmax(0, 1fr); }
   .block { padding: 14px; }
-  .btn { min-block-size: 42px; }
+  .btn, .btn.small { min-block-size: 42px; }
   .seg button { padding: 10px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

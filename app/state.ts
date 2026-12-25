@@ -7,7 +7,7 @@ import { DEFAULT_PARTS } from '../engine/learn/recipes.ts';
 import type { GenerationEntry } from '../engine/learn/evolution.ts';
 import type { TrafficLevel } from '../engine/world/traffic.ts';
 import { debounced } from '@reely/dommy-kit';
-import { load, save } from './storage.ts';
+import { load, save, asSaved } from './storage.ts';
 import { live, type ThinkVariant } from './student-code.ts';
 
 export { CAR_COLORS };
@@ -197,7 +197,7 @@ const NOTES: Record<string, (gen: number) => string> = {
 
 /** Поставить новый лучший мозг той же формы. by, generation… — кто и как его получил */
 export function setChampion(brain: Brain, { by, generation = state.generation, handEdited = false, note }: { by: string; generation?: number; handEdited?: boolean; note?: string }): void {
-  state.champion = brain;
+  state.champion = asSaved(brain); // с той точностью, что переживёт F5 (app/storage.ts)
   state.generation = generation;
   state.handEdited = handEdited;
   state.brainNote = note ?? NOTES[by]?.(generation) ?? state.brainNote;

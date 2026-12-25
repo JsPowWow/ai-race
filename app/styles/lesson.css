@@ -88,7 +88,8 @@
 /* «Готово» — контурная деталь: заметнее обычной кнопки, но сплошная заливка остаётся только у «Газа» */
 .step-done { border: 2px solid var(--ink-2); font-weight: 600; }
 .step-done:hover { border-color: var(--ink); }
-.step-done[aria-pressed="true"] { background: var(--surface); color: var(--good); border-color: color-mix(in srgb, var(--good) 50%, var(--line)); box-shadow: none; }
+.step-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.step-check { align-self: center; font-weight: 600; color: var(--good); white-space: nowrap; }
 
 .lesson-more summary { inline-size: fit-content; font-size: 14px; color: var(--brain-text); }
 .lesson-more summary:hover { color: var(--ink); }
@@ -121,6 +122,8 @@
   .lesson-step[data-more="false"] .step-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .step-more:not([hidden]) { display: inline; margin-block-start: 2px; }
   .step-done { padding-inline: 14px; }
+  /* «✓ Сделано» — над кнопкой, а не рядом: иначе тексту шага остаётся узкая полоска */
+  .step-end { flex-direction: column; align-items: flex-end; gap: 6px; }
   .step-action { font-size: 16px; }
   /* свёрнутый на телефоне: название, кружки и «Развернуть» — строкой, шаг — под ними во всю ширину */
   .lesson-card[data-compact="true"] .lesson-step { flex-basis: 100%; order: 3; grid-template-columns: minmax(0, 1fr) auto; }
@@ -133,8 +136,9 @@
 
 /* Сенсорный экран: кружки шагов, «Подробнее» и «Что изучаем и зачем» — зона нажатия ~40 px */
 @media (pointer: coarse) {
-  .lesson-dots button { position: relative; }
+  .lesson-dots button, .lesson-fold { position: relative; }
   .lesson-dots button::after { content: ""; position: absolute; inset: -7px -3px; }
+  .lesson-fold::after { content: ""; position: absolute; inset: -8px -6px; }
   .step-more:not([hidden]) { padding-block: 10px; margin-block: -8px; }
   .lesson-more summary { padding-block: 10px; }
 }

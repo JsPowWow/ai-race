@@ -3,8 +3,10 @@
 import { TRAINING_TRACKS } from '../../engine/world/track.ts';
 import type { Track } from '../../engine/world/track.ts';
 import { FITNESS_PARTS } from '../../engine/learn/recipes.ts';
-import { secs, pct } from '../format.ts';
+import { secs, pct, plural } from '../format.ts';
 import type { HistoryEntry } from '../state.ts';
+
+const times = (n: number): string => plural(n, 'раз', 'раза', 'раз');
 
 /** Столько поколений без улучшения — рой застрял */
 const STUCK_GENS = 10;
@@ -52,8 +54,8 @@ export function swarmAdvice({ started, running, trained, history, track, slowdow
   const finishBonus = `Поставь галочку «${FITNESS_PARTS.finish.title}».`;
   if (maze && last.finished && slowdowns > 0) {
     return timeBonus
-      ? `Доехал, но в медленную зону на развилке заехал ${slowdowns} раз. Время дороже — рой ещё научится читать знак.`
-      : `Доехал, но в медленную зону на развилке заехал ${slowdowns} раз. Без бонуса за время рою всё равно — кто доехал, тот и хорош. ${finishBonus}`;
+      ? `Доехал, но в медленную зону на развилке заехал ${slowdowns} ${times(slowdowns)}. Время дороже — рой ещё научится читать знак.`
+      : `Доехал, но в медленную зону на развилке заехал ${slowdowns} ${times(slowdowns)}. Без бонуса за время рою всё равно — кто доехал, тот и хорош. ${finishBonus}`;
   }
   if (maze && last.finished) {
     return 'Каждый круг — по свободному пути: рой читает знак. Посмотри в «Мозге лидера», как горит вход «зн» у знака и что делают заметки m1…m3 после него — знак-то остаётся позади раньше развилки.';

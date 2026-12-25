@@ -4,9 +4,12 @@ import type { Car } from '../../engine/world/car.ts';
 import { state } from '../state.ts';
 import { liveBrain } from '../brain-board/live.ts';
 import { element } from '../dom.ts';
+import { train } from './train-settings.ts';
 
 const IDLE = 'Нажми «Старт» — здесь загорится мозг машины, которая едет впереди.';
 const LIVE = 'Горит то, что лидер видит и жмёт прямо сейчас. Пунктир — память.';
+/** В «Турбо» поколение кончается быстрее кадра: лидер почти не трогается с места, и табло стоит */
+const TURBO = 'В «Турбо» поколения мелькают быстрее кадра — табло почти стоит. Поставь ×1, чтобы смотреть, как думает лидер.';
 
 const board = liveBrain({ fold: '.leader-brain', canvas: '#leaderBoard', card: '#leaderFormula' });
 const hint = element('#leaderHint');
@@ -19,11 +22,12 @@ let shown = false; // табло уже что-то показало
  */
 export function showLeaderBrain(lead: Car | null, running = true): void {
   if (!board.isOpen()) return;
-  if (lead && !lead.lastInputs && shown) return; // новое поколение ещё не тронулось: держим прошлый кадр, иначе табло мигнёт и страница прыгнет
+  const turbo = train().speed === 'turbo' && running;
+  const say = (text: string) => void (hint.textContent !== text && (hint.textContent = text));
+  if (lead && !lead.lastInputs && shown) return say(turbo ? TURBO : LIVE); // новое поколение ещё не тронулось: держим прошлый кадр, иначе табло мигнёт и страница прыгнет
   const brain = lead?.brain, inputs = lead?.lastInputs, think = lead?.think;
   const ready = !!(brain && inputs && think);
-  const text = ready ? LIVE : IDLE;
-  if (hint.textContent !== text) hint.textContent = text;
+  say(!ready ? IDLE : turbo ? TURBO : LIVE);
   screen.hidden = !ready;
   if (!brain || !inputs || !think) return;
   board.show({ brain, inputs, think, thinkId: state.config.think }, running);

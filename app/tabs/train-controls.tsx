@@ -14,6 +14,7 @@ import { swarmAdvice } from './train-advice.ts';
 import { offer, autoTake } from '../variants.ts';
 import { TakeShortcut } from '../components/tries.tsx';
 import { Growth } from './train-growth.tsx';
+import { showBanner } from '../stage.ts';
 
 const SPEEDS: Choice<Speed>[] = [
   { id: '1', title: '×1' }, { id: '4', title: '×4' }, { id: '16', title: '×16' }, { id: 'turbo', title: 'Турбо' },
@@ -35,7 +36,10 @@ export function TrainToolbar(): Node {
       <button className="btn small" id="tEndGen" title="Не ждать, пока доедут все: оценить машины сейчас"
         hidden={() => !isStarted()} onClick={endGeneration}>Закончить поколение</button>
       <button className="btn small" id="tPickLead" title="Следующее поколение пойдёт от машины, которая сейчас впереди всех. Можно и щёлкнуть машину на трассе"
-        hidden={() => !isStarted()} onClick={pickLeader}>Лидер — в родители</button>
+        hidden={() => !isStarted()} onClick={() => {
+          pickLeader();
+          showBanner('Лидер — родитель: от него пойдёт следующее поколение', 2200);
+        }}>Лидер — в родители</button>
       <TakeShortcut source="train" className="btn brain take-now" />
       <Seg label="Скорость" items={SPEEDS} value={() => train().speed} pick={(speed) => setTrain('speed', speed)} />
       <label className="inline">Трасса{' '}

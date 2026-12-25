@@ -1,5 +1,5 @@
 // Урок над вкладкой — как страница инструкции к набору: крупно один текущий шаг, остальные — кружками.
-// Цель — сразу под названием. «Готово» отмечает шаг и открывает следующий. Теория и влияние на гонку — под «Что изучаем».
+// Цель — сразу под названием. «Готово» отмечает шаг и открывает следующий; у сделанного — «✓ Сделано» и переход к несделанному. Теория и влияние на гонку — под «Что изучаем».
 // Отметки запоминаются в браузере по номерам шагов; сменились шаги (LESSONS_VERSION) — старые отметки забываем.
 // Тексты уроков — app/lessons.ts; здесь только вид и отметки. Урок рисуется один раз и дальше обновляется сам.
 import { mount, signal, effect, Show } from '@reely/dommy';
@@ -63,11 +63,10 @@ function stepToShow(tab: LessonTab): number {
   return next === -1 ? LESSONS[tab].tasks.length - 1 : next;
 }
 
-/** «Готово»: отметить шаг и показать следующий невыполненный. Ещё раз — снять отметку */
-function toggleDone(tab: LessonTab, step: number): void {
-  const isDone = doneSteps(tab).has(step);
-  setDone(tab, step, !isDone);
-  if (!isDone) pick(tab, null);
+/** «Готово»: отметить шаг и показать следующий невыполненный */
+function markDone(tab: LessonTab, step: number): void {
+  setDone(tab, step, true);
+  pick(tab, null);
 }
 
 /** Шаг: первое предложение — что сделать (крупно), остальное — пояснение (мельче) */
@@ -82,6 +81,8 @@ function Step({ tab }: { tab: LessonTab }): Node {
   const step = () => stepToShow(tab);
   const task = () => splitTask(LESSONS[tab].tasks[step()]);
   const isDone = () => doneSteps(tab).has(step());
+  /** Первый ещё не сделанный шаг (всё сделано — null) */
+  const nextOpen = (): number | null => { const i = LESSONS[tab].tasks.findIndex((_, n) => !doneSteps(tab).has(n)); return i === -1 ? null : i; };
   // на телефоне пояснение шага — две строки и «Подробнее»: иначе урок занимает больше половины первого экрана
   const more = signal(false);
   return (
@@ -96,10 +97,14 @@ function Step({ tab }: { tab: LessonTab }): Node {
           {() => (more.value ? 'Свернуть' : 'Подробнее')}
         </button>
       </p>
-      <button type="button" className="btn step-done" aria={{ ariaPressed: isDone }}
-        onClick={() => toggleDone(tab, step())}>
-        {() => (isDone() ? 'Сделано' : 'Готово')}
-      </button>
+      {/* сделанный шаг — отметка, а не кнопка: нажать «Сделано» хочется, а снимать отметку незачем */}
+      <div className="step-end">
+        <span className="step-check" hidden={() => !isDone()}>{() => (nextOpen() === null ? '✓ Все шаги сделаны' : '✓ Сделано')}</span>
+        <button type="button" className="btn step-done" hidden={() => isDone() && nextOpen() === null}
+          onClick={() => (isDone() ? pick(tab, null) : markDone(tab, step()))}>
+          {() => (isDone() ? `К шагу ${(nextOpen() ?? 0) + 1} →` : 'Готово')}
+        </button>
+      </div>
     </div>
   );
 }
@@ -243,7 +248,7 @@ export function renderLesson(tab: string): void {
   shownPage.value = tab in PAGES ? (tab as keyof typeof PAGES) : null;
 }
 
-// Шаг отмечается сам, когда игрок сделал то, что в нём сказано (lessons.ts → auto). Снять отметку можно кнопкой.
+// Шаг отмечается сам, когда игрок сделал то, что в нём сказано (lessons.ts → auto).
 function did(what: string): void {
   for (const [tab, lesson] of Object.entries(LESSONS)) {
     if (!isLessonTab(tab) || !('auto' in lesson)) continue;

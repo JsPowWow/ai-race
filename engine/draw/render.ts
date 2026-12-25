@@ -67,7 +67,10 @@ export class Camera {
   ready = false;
   /** Сколько px холста сверху и снизу закрыто табло и кнопками: вся трасса вписывается в то, что между ними */
   inset = { top: 0, bottom: 0 };
+  /** Подписи над машинами в этом кадре, px холста: новая не ложится на прежнюю (car-draw.ts) */
+  tags: { left: number; top: number; w: number; h: number }[] = [];
   update(canvas: HTMLCanvasElement, track: Track, target: (Point & { angle?: number; speed?: number }) | null | undefined, dpr: number): void {
+    this.tags = []; // новый кадр — прежние подписи стёрты
     const W = canvas.width, H = canvas.height;
     if (this.mode === 'fit' || !target) {
       const b = track.bbox, pad = 40;

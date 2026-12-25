@@ -2,12 +2,12 @@
 // Как растёт рой (график) — под трассой, app/tabs/train-growth.tsx.
 import { For, Show } from '@reely/dommy';
 import { cloneBrain, checkBrain } from '../../engine/net/brain.ts';
-import { sizesOf } from '../state.ts';
-import { setBrain } from '../library.ts';
+import { sizesOf, state } from '../state.ts';
+import { propose } from '../variants.ts';
 import { showBanner } from '../stage.ts';
 import { secs, pct } from '../format.ts';
 import { isBoolean } from '@reely/basics';
-import { stored } from '../storage.ts';
+import { asSaved, stored } from '../storage.ts';
 import { BrainLibrary } from '../components/brain-library.tsx';
 import { results, currentSwarm, trackForGeneration } from './train-swarm.ts';
 import { MILESTONES, moments, startReplay, stopReplay, currentReplay, type Latest } from './train-timeline.ts';
@@ -56,10 +56,22 @@ function TimeMachine(): Node {
 
 // ── рекорды роя ──
 
+/**
+ * Рекорд хорош на своей трассе, но не обязательно вообще: «Взять» гонит его на тот же контрольный заезд,
+ * что и всех (app/variants.ts), — слабее твоего мозга он его не заменит
+ */
 function takeRecord(record: HallEntry): void {
   if (checkBrain(record.brain, sizesOf())) return showBanner('Этот мозг от другой архитектуры сети');
-  setBrain(cloneBrain(record.brain), { by: 'hall', generation: record.gen });
-  showBanner(`Текущий мозг — рекорд поколения ${record.gen}. Прежний — в «Истории»`, 2800);
+  const label = `рекорд пок. ${record.gen}`;
+  const attempt = propose({ brain: cloneBrain(record.brain), config: state.config, by: 'train', note: `рекорд роя, поколение ${record.gen}` }, label);
+  if (!attempt) {
+    // рой сам уже приносил этот мозг на контрольный заезд — повторять незачем
+    const yours = JSON.stringify(asSaved(record.brain)) === JSON.stringify(state.champion);
+    return showBanner(yours ? `Рекорд поколения ${record.gen} — это и есть твой мозг` : `Рекорд поколения ${record.gen} уже проверен — смотри табло «Рост мозга»`, 2800);
+  }
+  if (attempt.taken) return showBanner(`Рекорд поколения ${record.gen} теперь твой мозг. Прежний — в «Истории»`, 2800);
+  if (attempt.mark === 'better') return showBanner('Рекорд лучше твоего мозга — жми «Взять» на табло «Рост мозга»', 3200);
+  showBanner(`Рекорд хорош на трассе «${record.trackName}», а на контрольном ${attempt.mark === 'same' ? 'не лучше' : 'слабее'} твоего мозга — оставили твой`, 3600);
 }
 
 function HallRow({ record }: { record: () => HallEntry }): Node {
@@ -80,6 +92,7 @@ function Hall(): Node {
   return (
     <section className="block">
       <h2>Рекорды роя</h2>
+      <p className="hint">Лучший на каждой трассе. «Взять» сначала сверит рекорд с твоим мозгом на контрольном заезде.</p>
       <ol className="hall" id="hall">
         <Show when={() => rows().length > 0} fallback={() => <li className="empty">Здесь появятся рекорды: лучший результат на каждой трассе.</li>}>
           {() => <For each={rows} by={(row) => row.place}>{(row) => <HallRow record={() => row().record} />}</For>}

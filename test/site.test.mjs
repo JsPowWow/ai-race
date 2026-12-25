@@ -336,10 +336,10 @@ test('«Учится само»: рой идёт, панель и кнопки �
   assert.match(await page.textContent('#swarmSay'), /Пауза/);
   assert.match(await page.textContent('#stFin'), /^\d+ из 100$/);
 
-  // рекорд роя можно взять в текущий мозг (рекорды — в свёрнутом «Соперники и рекорды»)
+  // рекорд роя можно взять: он идёт на контрольный заезд (рекорды — в свёрнутом «Соперники и рекорды»)
   await page.click('#tMore summary');
   await page.click('#hall button:has-text("Взять")');
-  assert.match(await page.textContent('#banner'), /рекорд поколения/);
+  assert.match(await page.textContent('#banner'), /Рекорд поколения \d+/);
 
   // трасса по seed: появляется поле для seed
   assert.ok(await page.isHidden('#tSeedRow'));

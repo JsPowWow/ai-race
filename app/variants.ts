@@ -12,7 +12,7 @@ import { getTrainingTrack, type Track } from '../engine/world/track.ts';
 import { withTraffic, type TrafficLevel } from '../engine/world/traffic.ts';
 import { state, thinkFn, on, type Shape } from './state.ts';
 import { setBrain } from './library.ts';
-import { stored, keepForTab, loadForTab, compactJson } from './storage.ts';
+import { stored, keepForTab, loadForTab, compactJson, asSaved } from './storage.ts';
 import { fromEvents } from './signals.ts';
 
 export type Source = 'teach' | 'train';
@@ -111,7 +111,9 @@ const lastBrain: Record<Source, string> = { teach: '', train: '' };
  * Учитель принёс вариант: контрольный заезд, строка в ленте, а если лучше — карточка «Взять»
  * (или сразу «Взять», если стоит галочка). Тот же мозг, что и в прошлый раз, — ничего не делаем, вернём null.
  */
-export function propose(variant: Variant, label: string): Attempt | null {
+export function propose(proposed: Variant, label: string): Attempt | null {
+  // меряем тот мозг, что сохранится, а не его точную копию: после F5 он должен ехать так же, как на табло
+  const variant = { ...proposed, brain: asSaved(proposed.brain) };
   const source = variant.by;
   const json = JSON.stringify(variant.brain);
   // тот же, что в прошлый раз, или просто твой мозг (рой начал с него) — сравнивать не с чем

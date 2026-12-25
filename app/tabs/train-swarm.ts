@@ -186,7 +186,8 @@ export function endGeneration(): void {
   const now = track.peek();
   if (!evo || !now) return;
   batch(() => {
-    const { entry, report, parentCar } = evo.evaluate([...picked.peek()]);
+    const chosen = [...picked.peek()];
+    const { entry, report, parentCar } = evo.evaluate(chosen);
     const best = evo.parent;
     if (!best) throw new Error('после отбора у роя нет родителя');
     const setup = setupOf(now.name, evo.cars.length);
@@ -203,7 +204,9 @@ export function endGeneration(): void {
     const brain = cloneBrain(best);
     propose({ brain, config: state.config, by: 'train', note: `рой, поколение ${evo.generation}` }, `поколение ${evo.generation}`);
     if (now.id === 'snake') emit('did', 'train:snake'); // шаг 1 урока 2 — рой учится на «Змейке»
-    if (isMaze(now) && forksPassed(now, parentCar.bestS) >= 2) emit('did', 'train:maze'); // шаг 3 — рой проехал развилку хотя бы на двух кругах
+    if (chosen.length) emit('did', 'train:pick'); // шаг 2 — от выбранной тобой машины пошло поколение
+    // шаг 3 — рой проехал «Развилку» хотя бы на двух кругах (остров есть и на трассах из seed, но урок — про эту)
+    if (now.id === 'maze' && forksPassed(now, parentCar.bestS) >= 2) emit('did', 'train:maze');
     saveOften();
     if (train().speed === '1' || train().speed === '4') shownEnds.value++;
     startGeneration(evo);
@@ -239,11 +242,14 @@ function setRunning(on: boolean): void {
 /** «Старт» / «Пауза» / «Продолжить» */
 export const toggleRunning = (): void => setRunning(!running.peek());
 
-/** Сменили трассу или машины. На паузе новое поколение сразу встаёт на новую трассу — видно, что выбрал */
+/**
+ * Сменили трассу или машины — поколение сразу начинается заново на новой: выбрал «Развилку» — она и едет,
+ * а не ещё полминуты прежняя трасса. Недоехавшее поколение не жалко: оно ещё не дало родителей
+ */
 export function setTrackSetting<K extends 'trackId' | 'traffic' | 'seed'>(key: K, value: TrainSettings[K]): void {
   setTrain(key, value);
   const evo = evolution.peek();
-  if (evo && !running.peek()) startGeneration(evo);
+  if (evo) startGeneration(evo);
 }
 
 // Соперники поменялись. На паузе — сразу на старт с ними, на ходу — со следующего поколения (как рецепт)

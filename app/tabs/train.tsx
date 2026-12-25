@@ -5,12 +5,12 @@ import { mount } from '@reely/dommy';
 import { Car } from '../../engine/world/car.ts';
 import type { Track } from '../../engine/world/track.ts';
 import { state } from '../state.ts';
-import { canvas, drawScene, paintCar, trafficOn, carAt, setHud, lapText } from '../stage.ts';
-import { field, bold } from '../ui.ts';
+import { canvas, drawScene, paintCar, trafficOn, carAt, setHud, lapText, showBanner } from '../stage.ts';
+import { field, bold, phone } from '../ui.ts';
 import { secs } from '../format.ts';
 import { element } from '../dom.ts';
 import { train } from './train-settings.ts';
-import { currentSwarm, currentTrack, pickedCars, togglePick, results, trackForGeneration, isYours, isRunning, leaderOf } from './train-swarm.ts';
+import { currentSwarm, currentTrack, pickedCars, togglePick, results, trackForGeneration, isYours, isRunning, leaderOf, toggleRunning } from './train-swarm.ts';
 import { TrainToolbar, SwarmNow } from './train-controls.tsx';
 import { TrainPanel } from './train-panel.tsx';
 import { drawSwarmChart } from './train-growth.tsx';
@@ -53,7 +53,10 @@ function drawIdle(): void {
   const { track, car } = idleScene();
   drawScene(track, { traffic: trafficOn(track, 0) });
   paintCar(car, { color: state.profile.color, body: state.profile.body });
-  setHud([bold(trackTitle(track)), results().generation > 0 ? `продолжим с поколения ${results().generation}` : 'нажми «Старт»']);
+  // «Старт» на телефоне — экраном ниже трассы, поэтому до старта рой запускает и касание трассы (обработчик щелчка ниже)
+  const start = phone.value ? 'коснись трассы — старт' : 'нажми «Старт» или щёлкни трассу';
+  const gen = results().generation;
+  setHud([bold(trackTitle(track)), gen > 0 ? `поколение ${gen + 1} — ${start}` : start]);
   showLeaderBrain(null);
   updateTrainFlaps(null, null, results().generation);
 }
@@ -72,7 +75,9 @@ function drawReplay(replay: Replay): void {
   const color = state.profile.color;
   riders.forEach((rider, i) => {
     const fresh = riders.length > 1 ? i / (riders.length - 1) : 1; // 0 — самое старое поколение, 1 — самое новое
-    if (rider.car !== lead) paintCar(rider.car, { color, alpha: (rider.car.done ? 0.5 : 1) * (0.35 + 0.65 * fresh), label: riderLabel(rider) });
+    // разбившиеся без подписи: они стоят кучкой, и таблички налезают друг на друга — кто сошёл, видно на табло
+    const label = rider.car.status === 'crashed' ? null : riderLabel(rider);
+    if (rider.car !== lead) paintCar(rider.car, { color, alpha: (rider.car.done ? 0.5 : 1) * (0.35 + 0.65 * fresh), label });
   });
   const leader = riders.find((r) => r.car === lead);
   if (leader) paintCar(leader.car, { color, sensors: true, label: riderLabel(leader) }); // лидер — поверх всех, с сенсорами
@@ -109,11 +114,13 @@ export const trainTab = {
     // твой мозг и соперники — своим цветом и с именем: в отбор они не идут, просто едут рядом
     evo.rivalCars.forEach((car, i) => {
       const rival = evo.rivals[i];
-      const info = rival && (isYours(rival) ? { color, body, name: yourName() } : rivalInfo(rival));
+      // твой мозг едет рядом с роем — подписан словами, иначе «Молния» на трассе ни о чём не говорит
+      const info = rival && (isYours(rival) ? { color, body, name: `${yourName()} · твой мозг` } : rivalInfo(rival));
       paintCar(car, { color: info?.color ?? color, body: info?.body, alpha: car.status === 'crashed' ? 0.5 : 1, label: info?.name ?? null });
     });
-    for (const car of picked) if (car !== lead) paintCar(car, { color, body, highlight: true });
-    if (lead) paintCar(lead, { color, sensors: true, highlight: picked.includes(lead), number: lead === elite ? 1 : null });
+    // выбранные щелчком — с жёлтой рамкой и подписью: из сотни машин их должно быть видно сразу
+    for (const car of picked) if (car !== lead) paintCar(car, { color, body, highlight: true, label: 'родитель' });
+    if (lead) paintCar(lead, { color, sensors: true, highlight: picked.includes(lead), label: picked.includes(lead) ? 'родитель' : null, number: lead === elite ? 1 : null });
     showLeaderBrain(lead, isRunning());
     updateTrainFlaps(evo, lead, results().generation);
     setHud([
@@ -130,7 +137,11 @@ export const trainTab = {
 // Щелчок по машине на трассе — выбрать её в родители следующего поколения
 listen(canvas, 'click', (e: MouseEvent) => {
   const evo = currentSwarm();
-  if (state.tab !== 'train' || !evo) return;
+  if (state.tab !== 'train' || currentReplay()) return;
+  if (!evo) return toggleRunning(); // роя ещё нет — трасса работает как «Старт»
   const car: Car | null = carAt(e, evo.cars);
-  if (car) togglePick(car);
+  if (!car) return showBanner('Мимо — щёлкни прямо по машине, и она станет родителем', 1800);
+  const was = pickedCars().includes(car);
+  togglePick(car);
+  showBanner(was ? 'Выбор снят — родителя возьмём по фитнесу' : 'Родитель выбран: от этой машины пойдёт следующее поколение', 2200);
 });

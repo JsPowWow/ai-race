@@ -12,7 +12,6 @@ import { steerWith } from './manual-drive.ts';
 import { onStorageFull, load, save, remove } from './storage.ts';
 import { startGarage } from './garage.ts';
 import { $$ } from './ui.ts';
-import { secs, pct } from './format.ts';
 import { element } from './dom.ts';
 import { initTheme } from './theme.ts';
 import { lookChanged } from './look.ts';
@@ -120,11 +119,9 @@ function renderChampion(): void {
       parts.push(' · доезжает ', bold(`${done} из ${yours.legs.length}`), ' контрольных');
     }
   }
-  // рой учит свой вариант: его лучший — отдельно, чтобы не путать с твоим мозгом
-  const last = state.history.at(-1);
-  if (isTraining()) {
-    parts.push(' · рой: ', bold(last && state.generation > 0 ? (last.finished ? `лучший ${secs(last.ticks)}` : `лучший ${pct(last.progressPct)}`) : 'учится'));
-  }
+  // рой учится в фоне — видно с любой вкладки. Его время не пишем: оно на другой трассе, чем контрольный,
+  // и рядом с «доезжает» путает — «какое же время моё?»
+  if (isTraining()) parts.push(' · рой учится: ', bold(state.generation > 0 ? `поколение ${state.generation}` : 'старт'));
   const text = parts.map((p) => (isString(p) ? p : p.textContent)).join('');
   if (text === chipText) return; // зовём дважды в секунду — страницу трогаем, только когда текст другой
   chipText = text;

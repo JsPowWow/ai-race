@@ -72,10 +72,15 @@ export function Tries({ source, empty, control, duel }: {
           <span className="timing-who" role="rowheader"><b>Твой мозг</b></span>
           <Show when={yours} fallback={() => <span className="timing-none" role="cell">Мозга пока нет — первый вариант станет твоим сразу</span>}>
             {(now) => (
-              <>
-                {now().legs.map((leg) => <span className="timing-cell" role="cell" data-done={String(leg.seconds !== null)}>{cellText(leg)}</span>)}
-                <PowerCell power={now().power} />
-              </>
+              // мозг сменился (взял вариант, вернул из «Истории») — ячейки строим заново: Show перестраивает только «есть / нет»
+              <Keyed value={now}>
+                {(yourNow) => (
+                  <>
+                    {yourNow.legs.map((leg) => <span className="timing-cell" role="cell" data-done={String(leg.seconds !== null)}>{cellText(leg)}</span>)}
+                    <PowerCell power={yourNow.power} />
+                  </>
+                )}
+              </Keyed>
             )}
           </Show>
         </div>

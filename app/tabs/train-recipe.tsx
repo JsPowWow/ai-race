@@ -21,7 +21,7 @@ type CheckProps = { id: string; title: string; hint: string; checked: () => bool
  * под группой говорит о той галочке, на которую навели, перешли с клавиатуры или которую нажали
  */
 const told = signal<{ id: string; hint: string } | null>(null);
-const DEFAULT_HINT = 'Основа — сколько проехал. Галочки добавляют поправки: наведи или нажми — расскажу, что делает каждая.';
+const DEFAULT_HINT = 'Основа — сколько проехал. Галочки добавляют поправки: что делает каждая, появится здесь, когда наведёшь на неё или отметишь.';
 
 /** Галочка: пояснение — в общей строке под группой (aria-describedby связывает их для читалки) */
 function Check({ id, title, hint, checked, disabled, toggle }: CheckProps): Node {
@@ -44,7 +44,7 @@ function FitnessParts(): Node {
   const own = () => train().ownFitness;
   return (
     <fieldset className="parts">
-      <legend>За что хвалим</legend>
+      <legend>За что хвалим — фитнес</legend>
       <div id="tParts">
         {Object.entries(FITNESS_PARTS).map(([id, part]) => (
           <Check id={id} title={part.title} hint={part.hint} checked={() => train().parts.includes(id)} disabled={own} toggle={(on) => setPart(id, on)} />

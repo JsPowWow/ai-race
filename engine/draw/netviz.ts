@@ -79,19 +79,20 @@ export function drawGrowth(canvas: HTMLCanvasElement, history: GrowthPoint[]): v
   });
   ctx.globalAlpha = 1;
 
-  // засечки: тут поменяли рецепт
-  let mark = 0;
+  // засечки: тут поменяли рецепт. Стоят вплотную (поменял две вещи подряд) — одна подпись «1–2», а не «12»
   ctx.setLineDash([3, 3]); ctx.strokeStyle = ink; ctx.lineWidth = 1;
-  history.forEach((h, i) => {
-    if (!h.changed?.length) return;
-    mark++;
-    const xx = x(i) - slot / 2;
+  const marks = history.flatMap((h, i) => (h.changed?.length ? [x(i) - slot / 2] : []));
+  const groups: { at: number; from: number; to: number }[] = [];
+  marks.forEach((xx, k) => {
     ctx.globalAlpha = 0.6;
     ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, padT + H); ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(String(mark), xx + 3, 1);
+    const last = groups.at(-1);
+    if (last && xx - last.at < ctx.measureText(`${last.from}–${k + 1}`).width + 8) last.to = k + 1; // подпись не влезает до следующей
+    else groups.push({ at: xx, from: k + 1, to: k + 1 });
   });
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  for (const g of groups) ctx.fillText(g.from === g.to ? String(g.from) : `${g.from}–${g.to}`, g.at + 3, 1);
   ctx.setLineDash([]);
 
   // линия: сколько проехала лучшая. В «Миксе» — тонкой по поколениям и жирной в среднем: видно, растёт ли рой, а не какая трасса выпала
