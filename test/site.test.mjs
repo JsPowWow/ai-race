@@ -877,6 +877,18 @@ test('финал: работы → расчёт → этап идёт, табл�
   assert.equal(flapPlaces[0], '1'); // anna и gleb — один бот: у них одно время и одно место
   const { scroll, width } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: innerWidth }));
   assert.ok(scroll <= width, 'без горизонтальной прокрутки');
+
+  // досмотрели суперфинал — поверх трассы пьедестал, потом номинации; × закрывает
+  await page.click('#fStages button:nth-child(4)');
+  await page.click('.toolbar[data-for="final"] button[data-value="4"]');
+  await page.click('#fPlay');
+  await page.waitForSelector('#fPodium', { state: 'visible', timeout: 90000 });
+  const winner = await page.textContent('#fBoard li:first-child .who b');
+  assert.equal(await page.textContent('#fPodium .step.p1 .name'), winner, 'на верхней ступени — первый из таблицы');
+  await page.keyboard.press('ArrowRight');
+  assert.match(await page.textContent('#fPodium .kicker'), /^Номинация 1 из \d+$/, 'стрелка — следующий слайд: номинация');
+  await page.click('#fPodiumClose');
+  assert.ok(await page.isHidden('#fPodium'), '× — пьедестал закрыт');
   await close();
   assert.deepEqual(problems, []);
 });

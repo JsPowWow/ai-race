@@ -22,7 +22,8 @@ const LIVE_ROWS = 10; // в живой таблице — первая деся�
  * Строка участника: place — место (null — мест ещё нет), move — на сколько мест поднялся (+) или опустился (−),
  * value — результат; short — он же коротко, для плиток табло-флапов («54,32», «АВАРИЯ», «87%»)
  */
-export type RacerLine = { kind: 'racer'; key: string; entry: FinalEntry; place: number | null; move: number; value: string; short: string };
+/** note — мелкая подпись под ником (у первой десятки в итоге — сумма этапов) */
+export type RacerLine = { kind: 'racer'; key: string; entry: FinalEntry; place: number | null; move: number; value: string; short: string; note?: string };
 /** Ключи служебных строк начинаются с @ — в нике GitHub такого знака не бывает */
 export type Line = RacerLine | { kind: 'gap'; key: '@gap' } | { kind: 'empty'; key: '@empty' };
 /** flapTitle — заголовок табло-флапов: короткий, на плитки */
@@ -82,15 +83,14 @@ function standingsView(done: Calc, now: StageReplay): BoardView {
   const counts = (n: number) => `Сумма времени этапов. Не доехал — штраф. ${n} участников.`;
   if (isSuperfinal(i) && seen) {
     const superResult = (row: Calc['final'][number]) => done.results[STAGES].get(row.entry.id);
-    // у первой десятки — время суперфинала, а сумма этапов рядом: она решает при равном времени
-    const value = (row: Calc['final'][number]) => (row.superTime !== undefined
-      ? `${resultText(superResult(row))} · сумма ${num(row.total)} с`
-      : `сумма ${num(row.total)} с`);
+    // у первой десятки — время суперфинала, а сумма этапов под ником: она решает при равном времени
+    const value = (row: Calc['final'][number]) => (row.superTime !== undefined ? resultText(superResult(row)) : `сумма ${num(row.total)} с`);
+    const note = (row: Calc['final'][number]) => (row.superTime !== undefined ? `сумма ${num(row.total)} с` : undefined);
     const short = (row: Calc['final'][number]) => (row.superTime !== undefined ? shortResult(superResult(row)) : shortSecs(row.total));
     return {
       title: 'Итог финала', flapTitle: 'Итог финала',
       counts: `Первая десятка — по времени суперфинала (поровну — по сумме этапов), дальше — по сумме этапов. ${done.final.length} участников.`,
-      lines: done.final.map((r) => racerLine(r.entry, r.place, value(r), 0, short(r))),
+      lines: done.final.map((r) => ({ ...racerLine(r.entry, r.place, value(r), 0, short(r)), note: note(r) })),
     };
   }
   const shown = seen ? Math.min(i, STAGES - 1) : i - 1; // зачёт после скольких этапов (−1 — ещё ни одного)
@@ -130,7 +130,7 @@ function RacerRow({ line }: { line: () => RacerLine }): Node {
     <li className={rowClass}>
       <Show when={() => place() !== null}>{() => <span className="pos">{place}</span>}</Show>
       <span className="car-dot" styles={{ background: () => entry().color }} />
-      <span className="who"><b>{() => entry().name}</b><span className="kind">{() => `@${entry().author}`}</span></span>
+      <span className="who"><b>{() => entry().name}</b><span className="kind">{() => `@${entry().author}${line().note ? ` · ${line().note}` : ''}`}</span></span>
       <Show when={move}>
         {() => <span className={() => (move() > 0 ? 'up' : 'down')}>{() => (move() > 0 ? `▲${move()}` : `▼${-move()}`)}</span>}
       </Show>

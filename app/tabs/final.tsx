@@ -19,6 +19,7 @@ import { Setup } from '../final/setup.tsx';
 import { Standings } from '../final/board.tsx';
 import { Toolbar, setBroadcast } from '../final/toolbar.tsx';
 import { FinalFlaps } from '../final/flaps.tsx';
+import { Podium } from '../final/podium.tsx';
 
 mount(element('#finalPanel'), () => (
   <>
@@ -29,6 +30,7 @@ mount(element('#finalPanel'), () => (
 mount(element('.toolbar[data-for="final"]'), () => <Toolbar />);
 const flapsHost = element('#finalFlaps');
 mount(flapsHost, () => <FinalFlaps host={flapsHost} />);
+mount(element('#finalPodium'), Podium);
 
 // Папку с работами можно перетащить прямо на трассу
 onTrackDrop(() => state.tab === 'final', (data) => loadFiles(readDrop(data)));

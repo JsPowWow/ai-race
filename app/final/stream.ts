@@ -15,6 +15,7 @@ import type { Calc } from './calc.ts';
 import { pool, racers } from './works.ts';
 import type { FinalEntry } from './entries.ts';
 import { flipRows } from '../components/flip-rows.ts';
+import { openPodium, podiumOpen } from './podium.tsx';
 
 // Обновлять таблицу раз в столько кадров — два раза в секунду. Чаще нельзя: строка переезжает 250 мс,
 // а флапы долистывают имя за ~0,5 с — при частых перестановках строки вечно в пути и наезжают друг на друга,
@@ -118,6 +119,7 @@ export function play(): void {
       phase.value = 'running';
       break;
     case 'ready':
+      podiumOpen.value = false; // поехали снова — пьедестал не загораживает трассу
       tick = 0;
       phase.value = 'counting';
       boardOrder.value = now.order(0);
@@ -138,8 +140,7 @@ function stageEnded(done: Calc, now: StageReplay): void {
     boardOrder.value = order;
   }));
   if (isSuperfinal(i)) {
-    const winner = done.final[0]?.entry;
-    showBanner(winner ? `Победитель финала — ${winner.name} (@${winner.author})!` : 'Финал завершён', 6000);
+    openPodium(); // пьедестал и номинации поверх трассы — app/final/podium.tsx
   } else {
     const leader = order[0]?.row.entry;
     showBanner(leader ? `${stageLabel(i)}: быстрее всех ${leader.name}` : `${stageLabel(i)} завершён`, 4000);

@@ -38,14 +38,73 @@ body.broadcast .board-block { height: calc(100vh - 24px); }
 }
 .award { border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 10px; font-size: 13px; background: var(--surface-2); }
 .award b { display: block; font: 600 13px var(--font); color: var(--brain-text); margin-bottom: 3px; }
-/* трансляция, мышь не трогают (app/final/toolbar.tsx): пульт и курсор уходят, трасса — во всю высоту */
 /* трансляцию смотрят с проектора из конца зала: табло над трассой и таблица — крупнее */
 body.broadcast .hud { font-size: 16px; }
 body.broadcast .hud span { padding: 8px 14px; }
 body.broadcast .hud span b { font-size: 18px; }
 body.broadcast .fboard .who b { font-size: 16px; }
 body.broadcast .fboard .pos { font-size: 18px; }
+/* трансляция, мышь не трогают (app/final/toolbar.tsx): пульт и курсор уходят, трасса — во всю высоту */
 body.broadcast.idle { cursor: none; }
 body.broadcast.idle .toolbar[data-for="final"] { display: none; }
 /* табло-флапы сбоку от трассы: в трансляции трасса занимает всю высоту, строка сетки — тоже */
 body.broadcast .stage { grid-template-rows: minmax(0, 1fr); }
+
+/* Итог финала поверх трассы (app/final/podium.tsx): тёмный пластик табло, пьедестал 2 — 1 — 3, потом номинации.
+   Размеры — от ширины трассы (cqi), чтобы на проекторе было крупно, а в окне ноутбука — помещалось */
+/* пока открыт итог, табло над трассой не выглядывает из-под него */
+.viewport:has(#fPodium:not([hidden])) .hud { visibility: hidden; }
+#finalPodium { position: absolute; inset: 0; z-index: 3; pointer-events: none; container-type: size; }
+.podium {
+  position: absolute; inset: 6cqh 6cqi; display: grid; grid-template-rows: minmax(0, 1fr) auto; pointer-events: auto;
+  background: var(--hud-panel); color: var(--hud-ink); border-radius: var(--r-l); box-shadow: var(--shadow-lift);
+  padding: clamp(16px, 3cqi, 40px); text-align: center; overflow: hidden;
+  animation: podium-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.podium::before { /* клетчатый флаг поверху — финиш */
+  content: ""; position: absolute; inset: 0 0 auto; block-size: 12px;
+  background: repeating-conic-gradient(var(--hud-ink) 0 25%, var(--hud-panel) 0 50%) 0 0 / 12px 12px;
+}
+@keyframes podium-in { from { opacity: 0; transform: scale(0.94); } }
+.podium .slide { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 1.6cqi, 20px); min-block-size: 0; }
+.podium .kicker { margin: 0; color: var(--hud-muted); font: 700 clamp(12px, 1.4cqi, 18px)/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; }
+.podium h2 { margin: 0; color: var(--hud-digit); font: 800 clamp(24px, 4.2cqi, 64px)/1.1 var(--font); text-wrap: balance; }
+.podium .who { color: var(--hud-muted); font: 500 clamp(12px, 1.4cqi, 18px)/1.2 var(--mono); }
+.podium .car { display: inline-block; inline-size: 0.9em; block-size: 0.9em; border-radius: 4px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--hud-ink) 25%, transparent); }
+
+.podium .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: clamp(8px, 1.4cqi, 20px); inline-size: min(100%, 900px); margin: 0; padding: 0; list-style: none; }
+.podium .step { display: flex; flex-direction: column; align-items: center; gap: 4px; min-inline-size: 0; }
+.podium .step::before { content: none; }
+.podium .step .car { inline-size: clamp(22px, 3cqi, 44px); block-size: clamp(14px, 1.8cqi, 26px); margin-block-end: 4px; }
+.podium .step .name { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 clamp(15px, 2.2cqi, 34px)/1.15 var(--font); }
+.podium .step .time { color: var(--hud-ink); font: 600 clamp(13px, 1.6cqi, 22px)/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.podium .step .plinth {
+  display: grid; place-items: start center; inline-size: 100%; margin-block-start: 8px; padding-block-start: 0.2em;
+  border-radius: 8px 8px 0 0; background: var(--hud-tile); box-shadow: inset 0 4px 0 var(--medal);
+  font: 800 clamp(28px, 5cqi, 72px)/1 var(--font); color: var(--medal);
+}
+.podium .step.p1 { --medal: var(--hud-digit); }
+.podium .step.p2 { --medal: var(--hud-silver); }
+.podium .step.p3 { --medal: var(--hud-bronze); }
+.podium .step.p1 .plinth { block-size: clamp(70px, 16cqh, 200px); }
+.podium .step.p2 .plinth { block-size: clamp(50px, 11cqh, 140px); }
+.podium .step.p3 .plinth { block-size: clamp(36px, 8cqh, 100px); }
+.podium .step.p1 .name { color: var(--hud-digit); }
+
+.podium .award-slide .winner { display: flex; align-items: center; gap: 0.5em; flex-wrap: wrap; justify-content: center; margin: 0; font: 800 clamp(20px, 3.2cqi, 48px)/1.15 var(--font); }
+.podium .award-slide .why { margin: 0; max-inline-size: 40ch; color: var(--hud-ink); font: 500 clamp(14px, 1.9cqi, 26px)/1.35 var(--font); text-wrap: balance; }
+
+.podium-nav { display: flex; align-items: center; justify-content: center; gap: 12px; padding-block-start: 8px; }
+.podium .dots { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.podium .dots li { inline-size: 8px; block-size: 8px; border-radius: 50%; background: color-mix(in srgb, var(--hud-muted) 45%, transparent); }
+.podium .dots li::before { content: none; }
+.podium .dots li.on { background: var(--hud-digit); }
+.podium-arrow, .podium-close {
+  display: grid; place-items: center; inline-size: 36px; block-size: 36px; border: 0; border-radius: 50%;
+  background: var(--hud-tile); color: var(--hud-ink); font: 700 22px/1 var(--font); cursor: pointer;
+}
+.podium-arrow:hover, .podium-close:hover { color: var(--hud-digit); }
+.podium-arrow:focus-visible, .podium-close:focus-visible { outline: 2px solid var(--hud-digit); outline-offset: 2px; }
+.podium-close { position: absolute; inset-block-start: 20px; inset-inline-end: 16px; z-index: 1; }
+body.broadcast.idle .podium-nav, body.broadcast.idle .podium-close { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .podium { animation: none; } }

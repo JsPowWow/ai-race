@@ -13,8 +13,8 @@
 <script>try{const t=JSON.parse(localStorage.getItem('ai-race:theme'));if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
 <link rel="preload" href="app/generated/assets/rubik-cyrillic-DveCct9I.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app/generated/app.css?v=698f9b4e3f">
-<script type="module" src="app/generated/app.js?v=c8a872c0b8"></script>
+<link rel="stylesheet" href="app/generated/app.css?v=0f97bee0bd">
+<script type="module" src="app/generated/app.js?v=2ccf223bc5"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">К содержимому</a>
@@ -183,6 +183,8 @@
       <div class="hud" id="hud"></div>
       <div class="banner" id="banner" hidden></div>
       <div class="countdown" id="countdown" hidden><span></span></div>
+      <!-- «Финал»: пьедестал и номинации после суперфинала — app/final/podium.tsx -->
+      <div data-panel="final" id="finalPodium" hidden></div>
       <!-- «Я учу»: вид сверху или из машины — app/tabs/teach-view.tsx -->
       <div class="view-switch" id="teachView"></div>
       <!-- «Гонка»: та же кнопка вида — app/tabs/race.tsx -->
