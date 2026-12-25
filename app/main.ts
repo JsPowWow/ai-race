@@ -135,8 +135,26 @@ on('champion', renderChampion);
 
 // ── кадровый цикл ──
 
+// Мир живёт тиками: 60 тиков — секунда. Браузер зовёт кадр с частотой экрана — 60, 120, 144 Гц или 30 на слабом
+// ноутбуке, — поэтому один кадр = один тик нельзя: на 144 Гц машина ехала бы в 2,4 раза быстрее. Копим время и
+// делаем тик, когда набежала 1/60 секунды (немного раньше — дрожание кадров не должно пропускать тики на 60 Гц);
+// на медленном экране — до двух тиков за кадр. Время на табло от этого не зависит: оно всегда в тиках.
+const TICK_MS = 1000 / 60;
+const JITTER_MS = 3;
 let frameNo = 0;
-function frame(): void {
+let lastTime = 0;
+let owed = 0;
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  owed = Math.min(owed + (lastTime ? now - lastTime : TICK_MS), TICK_MS * 3); // вкладка спала — не догоняем рывком
+  lastTime = now;
+  for (let i = 0; i < 2 && owed >= TICK_MS - JITTER_MS; i++) {
+    owed -= TICK_MS;
+    tick();
+  }
+}
+
+function tick(): void {
   frameNo++;
   try {
     beginFrame();
@@ -147,7 +165,6 @@ function frame(): void {
     console.error(e);
     showBanner(`Ошибка: ${messageOf(e)}`, 3000);
   }
-  requestAnimationFrame(frame);
 }
 
 // Сменились размер, тема или догрузились шрифты — холсты перерисуются сами (app/look.ts)
