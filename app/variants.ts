@@ -12,7 +12,8 @@ import { getTrainingTrack, type Track } from '../engine/world/track.ts';
 import { withTraffic, type TrafficLevel } from '../engine/world/traffic.ts';
 import { state, thinkFn, on, type Shape } from './state.ts';
 import { setBrain } from './library.ts';
-import { stored, keepForTab, loadForTab, compactJson, asSaved } from './storage.ts';
+import { debounced, listen } from '@reely/dommy-kit';
+import { stored, load, save, compactJson, asSaved } from './storage.ts';
 import { fromEvents } from './signals.ts';
 
 export type Source = 'teach' | 'train';
@@ -195,8 +196,9 @@ const forget = () => {
 on('car', forget);
 on('reset', forget);
 
-// ── пережить F5: «Взять» и лента попыток не пропадают от случайной перезагрузки ──
-// Помним до закрытия вкладки и только для того же мозга: сменился (другая машина, взял, сбросил) — старое не про него
+// ── пережить F5 и закрытие вкладки: «Взять» и лента попыток не пропадают ──
+// Рой мог полчаса искать мозг сильнее твоего — терять его из-за перезагрузки обидно. Помним в браузере,
+// но только для того же мозга: сменился (другая машина, взял, сбросил) — старое не про него
 
 const KEPT = 'variants';
 // мозг на диске — с 5 знаками после запятой (compactJson): сравниваем так же, иначе после F5 он «другой»
@@ -205,7 +207,7 @@ let restored = false;
 
 function restore(): void {
   restored = true;
-  const kept = loadForTab(KEPT);
+  const kept = load<unknown>(KEPT, null);
   if (!isPlainObject(kept) || kept.brain !== brainMark() || !isPlainObject(kept.feeds) || !isPlainObject(kept.offers)) return;
   const list = (x: unknown): Attempt[] => (Array.isArray(x) ? x.filter(isPlainObject) as Attempt[] : []);
   const one = (x: unknown): Offer | null => (isPlainObject(x) && isPlainObject(x.brain) && isPlainObject(x.attempt) ? x as Offer : null);
@@ -225,10 +227,13 @@ function restore(): void {
 on('garage', () => {
   if (!restored) restore();
 });
+// рой в «Турбо» приносит варианты часто — пишем, когда на секунду утихнет, и перед уходом со страницы
+const persist = debounced(() => save(KEPT, { brain: brainMark(), feeds: feeds.peek(), offers: offers.peek() }), 1000);
 effect(() => {
-  const now = { brain: brainMark(), feeds: feeds.value, offers: offers.value };
-  if (restored) keepForTab(KEPT, now);
+  void feeds.value; void offers.value;
+  if (restored) persist();
 });
+listen(window, 'pagehide', () => persist.flush());
 
 /**
  * Твой мозг на контрольном как сигнал (табло «Рост мозга», цель урока). Объявлен после обработчиков выше:

@@ -101,7 +101,8 @@ export function updateTrainFlaps(evo: Evolution | null, lead: Car | null, genera
 
 /** «Машина времени»: на табло — поколения, кто как едет */
 export function updateReplayFlaps(replay: Replay): void {
-  if (frames++ % EVERY_FRAMES) return;
+  // только включили — табло сразу про поколения, а не 20 кадров прежний рой под новым заголовком
+  if (frames++ % EVERY_FRAMES && title.peek() === 'Машина времени') return;
   const { color } = state.profile;
   show('Машина времени', replay.track, replay.riders.map(({ gen, now, car }) => ({ id: `gen-${gen}`, car, name: `${now ? 'Сейчас' : 'Пок.'} ${gen}`, color })));
 }

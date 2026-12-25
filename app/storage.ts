@@ -86,21 +86,3 @@ export function usedBytes(): number {
   }
 }
 
-/**
- * Пока вкладка открыта — sessionStorage: переживает F5, но не закрытие вкладки. Для того, что жалко потерять
- * при случайной перезагрузке, но незачем хранить вечно (предложенный вариант мозга). Места у него — своё, не из 5 МБ
- */
-export function keepForTab(key: string, value: unknown): void {
-  try {
-    sessionStorage.setItem(PREFIX + key, compactJson(value));
-  } catch { /* нет хранилища или нет места — после F5 просто не вернётся */ }
-}
-
-export function loadForTab(key: string): unknown {
-  try {
-    const raw = sessionStorage.getItem(PREFIX + key);
-    return raw === null ? null : JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
