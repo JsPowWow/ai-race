@@ -1,5 +1,6 @@
 // Опыт к ценам сборки (#22, ADR 0003): есть ли у каждой покупки трасса, где она выигрывает, и нет ли сборки «лучше везде».
-// Запуск: node tools/price-check.mjs [поколений=60] [опытов=2]   (60 × 2 — минут двадцать, 100 × 3 — около часа)
+// Запуск: node tools/price-check.mjs [поколений=60] [опытов=2]
+// Каждая сборка — свой процесс, сколько ядер, столько сразу: 100 × 3 на четырёх ядрах — минут двадцать, на одном — около часа.
 //
 // Сборки на границе бюджета учатся одинаково: рой по умолчанию на «Миксе» (как на вкладке: три поколения из пяти —
 // учебные трассы, два — новые по seed), с попутными и встречными. Потом лучший мозг едет «экзамен»:
@@ -14,6 +15,9 @@ import { mulberry32 } from '../engine/core/utils.ts';
 import { thinkVariants, DEFAULT_THINK } from '../student/think.js';
 import { fitnessOf, MUTATIONS, DEFAULT_RECIPE, crossover } from '../engine/learn/recipes.ts';
 import { cost, BUDGET } from '../engine/course/build.ts';
+import { execFile } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const GENERATIONS = Number(process.argv[2] ?? 60), RUNS = Number(process.argv[3] ?? 2);
 const POPULATION = 100, RATE = 0.1;
@@ -60,8 +64,9 @@ function drive(brain, build, base) {
   return { car, track };
 }
 
-console.log(`Бюджет ${BUDGET}. Рой ${POPULATION} × ${GENERATIONS} поколений на «Миксе» с машинами, ${RUNS} опыта на сборку.\n`);
-for (const [name, build] of Object.entries(BUILDS)) {
+/** Одна сборка: учится RUNS раз и едет экзамен → строка таблицы */
+function measure(name) {
+  const build = BUILDS[name];
   const rows = { 'учебные': [], 'новые': [] };
   for (let k = 0; k < RUNS; k++) {
     const brain = train(build, k + 1);
@@ -74,5 +79,29 @@ for (const [name, build] of Object.entries(BUILDS)) {
     const pct = runs.reduce((sum, r) => sum + carReport(r.car, r.track).progressPct, 0) / runs.length;
     return `${group}: ${done.length}/${cars.length} доехали${done.length ? ` за ${time.toFixed(1)} с` : ''}, в среднем ${pct.toFixed(0)}%`;
   });
-  console.log(`${name.padEnd(14)} ${String(cost(build)).padStart(3)} очк.  ${text.join('  |  ')}`);
+  return `${name.padEnd(14)} ${String(cost(build)).padStart(3)} очк.  ${text.join('  |  ')}`;
+}
+
+/** Сборку считает отдельный процесс (этот же файл с --one=имя): рой занимает ядро целиком */
+const inChild = (name) => new Promise((done, fail) => {
+  const args = [fileURLToPath(import.meta.url), String(GENERATIONS), String(RUNS), `--one=${name}`];
+  execFile(process.execPath, args, { maxBuffer: 1 << 20 }, (error, stdout) => (error ? fail(error) : done(stdout.trim())));
+});
+
+const one = process.argv.find((a) => a.startsWith('--one='));
+if (one) {
+  console.log(measure(one.slice('--one='.length)));
+} else {
+  console.log(`Бюджет ${BUDGET}. Рой ${POPULATION} × ${GENERATIONS} поколений на «Миксе» с машинами, ${RUNS} опыта на сборку.\n`);
+  const names = Object.keys(BUILDS), lines = new Array(names.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < names.length) {
+      const i = next++;
+      lines[i] = await inChild(names[i]);
+      console.error(`готово: ${names[i]}`);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(availableParallelism(), names.length) }, worker));
+  for (const line of lines) console.log(line);
 }

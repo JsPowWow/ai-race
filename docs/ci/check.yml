@@ -1,0 +1,22 @@
+# Проверка на GitHub: сборка, линтер и тесты на каждый push и пул-реквест.
+# Агент положить этот файл сам не может (у его токена нет права `workflow`), поэтому он лежит здесь.
+# Включить: скопировать в .github/workflows/check.yml и запушить от своего имени.
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      # Сборка в репозитории должна совпадать с исходниками: Pages раздаёт её как есть
+      - run: git diff --exit-code -- index.html app/generated dist

@@ -122,7 +122,7 @@ export function createMicroscope({ inputs, onEdit }: MicroscopeOptions) {
 
   function View(): Node {
     return (
-      <details className="block brain-fold microscope" open={open} elementRef={(el) => (details = el)} onToggle={(e) => {
+      <details className="block brain-fold" open={open} elementRef={(el) => (details = el)} onToggle={(e) => {
         open.value = e.currentTarget.open;
       }}>
         <summary><h2>Мозг под микроскопом</h2></summary>

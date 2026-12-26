@@ -13,7 +13,9 @@
     "seal": "node tools/seal.mjs",
     "test": "node --test \"test/**/*.test.mjs\"",
     "test:engine": "node --test \"test/engine/*.test.mjs\"",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "check": "npm run build && npm run lint && npm test",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

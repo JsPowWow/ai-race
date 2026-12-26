@@ -116,7 +116,7 @@ const fineOpen = stored('trainFine', false, isBoolean);
 export function Recipe(): Node {
   const thinkChoices = () => Object.entries(variants()).map(([id, v]) => ({ id, title: v.title || id }));
   return (
-    <section className="block recipe" id="recipe">
+    <section className="block" id="recipe">
       <h2>Рецепт роя</h2>
       <FitnessParts />
       <Slider id="tRate" label="Сила мутации" min={0} max={0.5} step={0.01} value={() => train().rate} format={(v) => num(v, 2)}

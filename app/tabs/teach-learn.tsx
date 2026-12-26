@@ -210,7 +210,7 @@ function summary(): string {
 export function LearnBox(): Node {
   effect(() => drawLoss(losses.value)); // новая эпоха — новая точка на графике
   return (
-    <details className="learn-box" open={open} onToggle={(e) => {
+    <details open={open} onToggle={(e) => {
       open.value = e.currentTarget.open;
       if (open.value) redrawLoss(); // свёрнутый холст был без размера
     }}>

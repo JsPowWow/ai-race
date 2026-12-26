@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default [
-  { ignores: ['node_modules/', 'dist/', 'app/generated/', 'tools/shot*.mjs', '.claude/', '.impeccable/'] }, // .claude — сторонние скиллы
+  { ignores: ['node_modules/', 'dist/', 'app/generated/', '.claude/', '.impeccable/'] }, // .claude — сторонние скиллы
   js.configs.recommended,
   {
     languageOptions: {

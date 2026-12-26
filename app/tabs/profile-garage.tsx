@@ -271,7 +271,7 @@ export function Garage(): Node {
   const biggest = () => Math.max(1, ...shelf().cars.map(total));
   const asksRow = (kind: Ask['kind']) => () => ask.value?.at === 'row' && ask.value.kind === kind;
   return (
-    <section className="block garage" aria={{ ariaLabelledby: 'gTitle' }}>
+    <section className="block" aria={{ ariaLabelledby: 'gTitle' }}>
       <h2 id="gTitle">Гараж</h2>
       <p className="hint">У каждой машины свой облик, сборка, мозг, «История» и заезды. Учишь, проверяешь и сдаёшь ту, что выбрана, — она жёлтая.</p>
       <div className="g-shelf" id="gShelf" aria={{ role: 'group', ariaLabel: 'Машины гаража', ariaBusy: busy }}>

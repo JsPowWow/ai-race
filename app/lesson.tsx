@@ -228,7 +228,7 @@ const shownPage = signal<keyof typeof PAGES | null>(null);
 function PageCard({ page }: { page: keyof typeof PAGES }): Node {
   const { title, text } = PAGES[page];
   return (
-    <div className="lesson-card page-card">
+    <div className="lesson-card">
       <div className="lesson-head"><h1 id="lessonTitle">{title}</h1></div>
       <p className="lesson-goal"><TextWithCode text={text} /></p>
     </div>

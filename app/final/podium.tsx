@@ -90,7 +90,7 @@ function Step({ row, place, top }: { row: Row | undefined; place: number; top: R
 
 function PodiumSlide({ top }: { top: () => Row[] }): Node {
   return (
-    <div className="slide podium-slide">
+    <div className="slide">
       <p className="kicker">Итог финала</p>
       <h2>{() => (top()[0] ? `Победитель — ${top()[0].entry.name}` : 'Финал завершён')}</h2>
       {/* порядок на сцене — 2, 1, 3: первый в середине и выше всех */}
