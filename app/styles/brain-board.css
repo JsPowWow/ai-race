@@ -45,3 +45,5 @@
 .brain-fold[open] > summary::before { rotate: 90deg; }
 .brain-fold > summary h2 { margin: 0; }
 .brain-fold[open] > summary { margin-block-end: 8px; }
+/* кнопка вида табло (#17): название вида словом — короче, чем объяснять значком */
+.brain-board .zoom .skin { font: 600 12px/1 var(--font); }

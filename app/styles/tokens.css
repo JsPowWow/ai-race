@@ -144,5 +144,41 @@
   --font: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
+/* Виды «Табло мозга» (#17): та же схема, другая шкала жара. Выбирает кнопка на табло (app/brain-board/skin.ts).
+   «Огонь» — токены выше; здесь только то, что меняется */
+:root[data-brain-skin="ice"] {
+  --bb-bg: light-dark(#f5f8fd, #0a0d12);
+  --bb-edge: light-dark(#dfe6f0, #1c2330);
+  --bb-fire-0: light-dark(#dceaff, #0b1d3a);
+  --bb-fire-1: light-dark(#9cc3ff, #1b4fc0);
+  --bb-fire-2: light-dark(#3d84f0, #2f8cff);
+  --bb-fire-3: light-dark(#1b56c8, #7fd0ff);
+  --bb-fire-4: light-dark(#0b2a78, #e8f8ff);
+  --bb-node: light-dark(#eef2f8, #121722);
+  --bb-ring: light-dark(#c6d1e0, #2c3648);
+  --bb-ink-dark: light-dark(#0a1a33, #04101f);
+  --bb-ink-light: light-dark(#f5f8fd, #e6eefb);
+  --bb-muted: light-dark(#56637a, #8592a8);
+  --bb-frame: light-dark(rgb(31 95 224 / 0.3), rgb(122 165 255 / 0.28));
+  --bb-title: light-dark(#1b4fc0, #a9c4ff);
+  --bb-sub: light-dark(#2f6ee0, #6f9cff);
+}
+:root[data-brain-skin="phosphor"] {
+  --bb-bg: light-dark(#f4faf5, #070b08);
+  --bb-edge: light-dark(#dbe9de, #17231a);
+  --bb-fire-0: light-dark(#d9f3df, #08240f);
+  --bb-fire-1: light-dark(#8fdca2, #0f6b2a);
+  --bb-fire-2: light-dark(#2fa851, #22b04a);
+  --bb-fire-3: light-dark(#167a35, #6cf08a);
+  --bb-fire-4: light-dark(#0a3d1a, #e4ffe8);
+  --bb-node: light-dark(#edf5ef, #0f1611);
+  --bb-ring: light-dark(#c3d9c8, #26382a);
+  --bb-ink-dark: light-dark(#082010, #03140a);
+  --bb-ink-light: light-dark(#f4faf5, #e2f5e6);
+  --bb-muted: light-dark(#557060, #7f9a86);
+  --bb-frame: light-dark(rgb(20 106 57 / 0.3), rgb(61 220 132 / 0.25));
+  --bb-title: light-dark(#146a39, #8ef0aa);
+  --bb-sub: light-dark(#1f8a46, #3ddc84);
+}
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
