@@ -7,7 +7,7 @@ import { size } from '@reely/dommy-kit';
 import { Camera, fitCanvas, clear, drawTrack, cssColor, UI_FONT } from '../../engine/draw/render.ts';
 import { drawTraffic, drawCar, drawPack } from '../../engine/draw/car-draw.ts';
 import { withTraffic, trafficAt } from '../../engine/world/traffic.ts';
-import { Car, maxTicksFor } from '../../engine/world/car.ts';
+import { Car, maxTicksFor, SOFT_BUMPS } from '../../engine/world/car.ts';
 import { lapOf } from '../../engine/world/track.ts';
 import { parseCarFile } from '../../engine/course/car-file.ts';
 import { cloneBrain, type Brain } from '../../engine/net/brain.ts';
@@ -72,7 +72,7 @@ let holdUntil = 0;
 let frames = 0;
 
 function start(): void {
-  cars = racers.map((r) => new Car(track, r));
+  cars = racers.map((r) => new Car(track, { ...r, bumps: SOFT_BUMPS })); // как в настоящем финале: удар — не конец заезда
   tick = 0;
   leaderTicks = 0;
   holdUntil = 0;

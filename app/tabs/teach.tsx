@@ -6,15 +6,15 @@ import { mount, signal, effect } from '@reely/dommy';
 import { isPlainObject } from '@reely/basics';
 import { size, listen } from '@reely/dommy-kit';
 import { DRIVE_TRACKS, type Track } from '../../engine/world/track.ts';
-import { Car, CAR, carReport, kmh } from '../../engine/world/car.ts';
+import { Car, CAR, carReport, kmh, SOFT_BUMPS } from '../../engine/world/car.ts';
 import type { CarStatus } from '../../engine/world/car.ts';
-import { sampleOf, worthLearning } from '../../engine/learn/imitation.ts';
+import { sampleOf, worthLearning, DROP_BEFORE_CRASH } from '../../engine/learn/imitation.ts';
 import type { Sample } from '../../engine/learn/imitation.ts';
 import { cssColor } from '../../engine/draw/render.ts';
 import { state, thinkFn, on, emit } from '../state.ts';
 import { runs, addRun, type RunStatus } from '../runs.ts';
 import { steerWith, applyKeys, buzz } from '../manual-drive.ts';
-import { drawRide, trafficOn, setHud, lapText, showBanner } from '../stage.ts';
+import { drawRide, trafficOn, setHud, lapText, showBanner, bumpBanner } from '../stage.ts';
 import { field, isTyping, phone } from '../ui.ts';
 import { stored } from '../storage.ts';
 import { secs, pct, plural } from '../format.ts';
@@ -155,9 +155,11 @@ function drive(): void {
     }
   } else if (!waiting) {
     const byBrain = mode.peek() === 'brain';
+    const bumps = car.bumps;
     car.step(track, Infinity, traffic);
     stepGhost(ghost, track, traffic, car); // с тем же трафиком, что видела твоя машина на этом тике
-    if (!byBrain) record();
+    if (car.bumps > bumps) bumped(byBrain);
+    else if (!byBrain) record();
     lapSplit();
     traffic = trafficOn(track, car.ticks);
   }
@@ -177,7 +179,8 @@ function drive(): void {
     !cockpitOn() && !phone.value && field('скорость', `${kmh(car.done ? 0 : car.speed)} км/ч`),
     lapText(track, car.bestS),
     !phone.value && field('пройдено', pct(carReport(car, track).progressPct)),
-    field('время', secs(car.ticks)),
+    field('время', secs(car.ticks + car.penaltyTicks)),
+    car.bumps > 0 && field('удары', `${car.bumps}`),
     ghostGap(ghost),
     car.ticks < easedTill && car.ticks - easeFrom < 120 && '<b class="word">газ отпущен</b> — руль до упора',
   ]);
@@ -204,7 +207,7 @@ function resetCar(): void {
   if (recording && car && !car.done) finishRun({ interrupted: true });
   track = lessonTrack();
   const byBrain = mode.peek() === 'brain' && state.champion;
-  car = new Car(track, { ...(byBrain ? { brain: state.champion, think: thinkFn() } : {}), sensors: state.config.sensors });
+  car = new Car(track, { ...(byBrain ? { brain: state.champion, think: thinkFn() } : {}), sensors: state.config.sensors, bumps: SOFT_BUMPS });
   ghost = makeGhost(track, mode.peek() === 'brain');
   restartAt = 0;
   easedTill = 0;
@@ -225,6 +228,18 @@ function setMode(next: Mode): void {
 
 // ── запись: заезд начинается, когда машина тронулась, и заканчивается финишем или аварией ──
 
+/**
+ * Удар — не конец заезда: машина теряет скорость, к времени +2 с. Секунду перед ударом мозг не учит —
+ * как перед аварией: это и есть ошибка
+ */
+function bumped(byBrain: boolean): void {
+  if (!byBrain) {
+    recording?.splice(-DROP_BEFORE_CRASH);
+    buzz();
+  }
+  bumpBanner(car, SOFT_BUMPS);
+}
+
 function record(): void {
   const sample = sampleOf(car);
   if (!worthLearning(sample)) return; // стоишь и ничего не жмёшь — не учим
@@ -240,7 +255,7 @@ function finishRun({ interrupted = false } = {}): void {
   const best = Math.min(...runs.filter((r) => r.status === 'finished' && r.trackName === track.name && r.traffic === state.drive.traffic).map((r) => r.ticks));
   const saved = recording ? addRun(recording, {
     trackName: track.name, traffic: state.drive.traffic, status,
-    progressPct: carReport(car, track).progressPct, ticks: car.ticks,
+    progressPct: carReport(car, track).progressPct, ticks: car.finishTick ?? car.ticks, // время — со штрафом за удары
   }) : null;
   recording = null;
   if (saved && typeof saved !== 'string' && runs.filter((r) => r.status === 'finished').length >= 2) emit('did', 'runs'); // 2 чистых заезда — шаг 1 урока

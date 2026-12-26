@@ -1,7 +1,7 @@
 // «Гонка», сам заезд: все участники на одной секретной трассе, тик за тиком, после отсчёта «3 — 2 — 1».
 // Машины двигает кадровый цикл (tickRace); страница узнаёт итоги через сигналы: таблица, номинации, кнопка старта.
 import { effect, signal, untracked } from '@reely/dommy';
-import { Car, maxTicksFor } from '../../engine/world/car.ts';
+import { Car, maxTicksFor, SOFT_BUMPS } from '../../engine/world/car.ts';
 import { withTraffic } from '../../engine/world/traffic.ts';
 import type { TrafficLevel } from '../../engine/world/traffic.ts';
 import { lapOf, type Track } from '../../engine/world/track.ts';
@@ -10,7 +10,7 @@ import { reportGoal } from '../goals.ts';
 import { seedTrack } from '../tracks.ts';
 import { num, secs } from '../format.ts';
 import { startCountdown, stopCountdown, updateCountdown } from '../countdown.ts';
-import { trafficOn, showBanner } from '../stage.ts';
+import { trafficOn, showBanner, bumpBanner } from '../stage.ts';
 import { entrants } from './race-entrants.tsx';
 import type { Entrant } from './race-entrants.tsx';
 import { standings, resultText, nominations, winStreak, beatBots, yourRace, driverRace, botLesson } from './race-results.ts';
@@ -63,7 +63,7 @@ export function prepare(): void {
   const track = withTraffic(seedTrack(state.race.seed || DEFAULT_SEED), state.race.traffic as TrafficLevel);
   race.track = track;
   // у тебя за рулём мозга нет (think — null): машина едет от пульта, его наполняет applyKeys()
-  race.cars = entrants.peek().filter((e) => e.think || e.source === 'driver').map((entrant) => ({ entrant, car: new Car(track, entrant) }));
+  race.cars = entrants.peek().filter((e) => e.think || e.source === 'driver').map((entrant) => ({ entrant, car: new Car(track, { ...entrant, bumps: SOFT_BUMPS }) }));
   Object.assign(race, { tick: 0, maxTicks: maxTicksFor(track), running: false, finished: false, leaderAt: [track.startS] });
   stopCountdown();
   started.value = false;
@@ -119,6 +119,7 @@ function advance(): void {
     if (handsOn && me.car.distance === 0) me.car.lastImprove = me.car.ticks;
     let driving = 0;
     let lead = race.leaderAt[race.tick] ?? track.startS;
+    const myBumps = me?.car.bumps ?? 0;
     for (const { car } of race.cars) {
       car.step(track, race.maxTicks, traffic);
       if (!car.done) driving++;
@@ -127,6 +128,10 @@ function advance(): void {
     race.tick++;
     race.leaderAt[race.tick] = lead;
     if (handsOn && me.car.done) driverDone(me);
+    else if (handsOn && me.car.bumps > myBumps) {
+      buzz();
+      bumpBanner(me.car, SOFT_BUMPS);
+    }
     if (!driving) return finish();
   }
 }

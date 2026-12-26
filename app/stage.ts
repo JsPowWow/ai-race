@@ -9,6 +9,7 @@ import { drawDash, type DashColors, type DashPlace } from '../engine/draw/cockpi
 import { setSceneryMotion } from '../engine/draw/scenery-draw.ts';
 import { trafficAt, type TrafficSpot } from '../engine/world/traffic.ts';
 import { lapOf, type Track } from '../engine/world/track.ts';
+import { BUMP_PENALTY, type Car } from '../engine/world/car.ts';
 import type { Point } from '../engine/world/turtle.ts';
 import { clamp } from '../engine/core/utils.ts';
 import { calm, phone, field } from './ui.ts';
@@ -230,6 +231,12 @@ export function showBanner(text: string, ms = 1800, head = '', kind: '' | 'finis
   banner.hidden = false;
   clearTimeout(bannerTimer);
   if (ms) bannerTimer = setTimeout(hideBanner, ms);
+}
+/** Удар без аварии: сколько стоил и сколько ещё выдержит заезд (limit — Driver.bumps) */
+export function bumpBanner(car: Pick<Car, 'knocks' | 'bumpedInto'>, limit: number): void {
+  const left = limit - 1 - car.knocks;
+  const into = car.bumpedInto === 'car' ? 'в машину' : 'о бордюр';
+  showBanner(`${into} · +${BUMP_PENALTY / 60} с · ${left > 0 ? `машина выдержит ещё ${left}` : 'следующий — авария'}`, 1600, 'Удар!');
 }
 export function hideBanner(): void {
   banner.hidden = true;

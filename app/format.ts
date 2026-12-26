@@ -18,6 +18,9 @@ export function bytes(n: number): string {
   return `${i ? num(n) : n} ${units[i]}`;
 }
 
+/** Сколько ударов без аварии: «1 удар», «2 удара» (мягкий заезд, Driver.bumps) */
+export const bumpsText = (n: number): string => `${n} ${plural(n, 'удар', 'удара', 'ударов')}`;
+
 /** Форма слова для числа n: plural(n, 'заезд', 'заезда', 'заездов'). Правила — русские, из Intl (@reely/strings) */
 export const plural = (n: number, one: string, few: string, many: string): string =>
   pluralOf(n, { one, few, many, other: few }, 'ru');

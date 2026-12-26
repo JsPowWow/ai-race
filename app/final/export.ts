@@ -1,6 +1,6 @@
 // Итоги финала в файлы: RESULTS.md (опубликовать в репозитории), CSV (таблица для своих подсчётов), JSON (всё подряд).
 import { STAGES, stageLabel, stageSeed, stageTime } from '../../engine/world/rally.ts';
-import { num, secs } from '../format.ts';
+import { num, secs, bumpsText } from '../format.ts';
 import type { StageResult } from '../../engine/world/rally.ts';
 import type { Calc } from './calc.ts';
 
@@ -17,6 +17,10 @@ export function resultText(result: StageResult | null | undefined): string {
     default: return 'ошибка в коде';
   }
 }
+
+/** Для таблицы итогов: время и сколько было ударов без аварии — «82,37 с · 2 удара» */
+const withBumps = (result: StageResult | null | undefined): string =>
+  result?.status === 'finished' && result.bumps ? `${resultText(result)} · ${bumpsText(result.bumps)}` : resultText(result);
 
 const BOM = String.fromCharCode(0xfeff);
 /** Для CSV — с точкой: таблицы читают её как число */
@@ -60,7 +64,7 @@ export function toMarkdown(calc: Calc): string {
     '',
     `| ${head.join(' | ')} |`,
     `| ${head.map(() => '---').join(' | ')} |`,
-    ...rowsOf(calc).map((r) => `| ${r.place} | @${cell(r.author)} | ${cell(r.name)} | ${r.stages.map(resultText).join(' | ')} | ${ruNum(r.total)} | ${r.superfinal ? resultText(r.superfinal) : ''} |`),
+    ...rowsOf(calc).map((r) => `| ${r.place} | @${cell(r.author)} | ${cell(r.name)} | ${r.stages.map(withBumps).join(' | ')} | ${ruNum(r.total)} | ${r.superfinal ? withBumps(r.superfinal) : ''} |`),
   ];
   const dq = disqualified(calc);
   if (dq.length) lines.push('', '## Сняты', '', ...dq.map((e) => `- @${cell(e.author)} — ${cell(e.dq ?? '')}`));
@@ -88,7 +92,7 @@ export function toJson(calc: Calc): string {
     awards: calc.awards.map((a) => ({ title: a.title, github: a.entry?.author ?? null, text: a.text })),
     standings: rowsOf(calc).map(({ stages, superfinal, ...r }) => ({
       ...r,
-      stages: stages.map((x) => (x ? { status: x.status, ticks: x.ticks, progress: +x.progress.toFixed(4), result: resultText(x) } : null)),
+      stages: stages.map((x) => (x ? { status: x.status, ticks: x.ticks, bumps: x.bumps, progress: +x.progress.toFixed(4), result: resultText(x) } : null)),
       superfinal: superfinal && resultText(superfinal),
     })),
     disqualified: disqualified(calc).map((e) => ({ github: e.author, reason: e.dq })),

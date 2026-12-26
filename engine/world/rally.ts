@@ -3,7 +3,7 @@
 // Машины участников друг друга не видят (мешают только бордюры и трафик), поэтому каждый заезд
 // считается отдельно — хоть 500 участников, хоть 1000. Считаем заранее, а на стриме показываем запись.
 // Всё детерминировано: одна секретная фраза + один файл = один и тот же результат на любом компьютере.
-import { Car, maxTicksFor, kmh, type CarStatus, type Driver } from './car.ts';
+import { Car, maxTicksFor, kmh, SOFT_BUMPS, type CarStatus, type Driver } from './car.ts';
 import { generateTrack, type Track } from './track.ts';
 import { withTraffic, trafficAt, type TrafficSpot } from './traffic.ts';
 import { clamp } from '../core/utils.ts';
@@ -19,7 +19,7 @@ export const FINAL_TRAFFIC = 'all';
  */
 export type StageResult = {
   status: CarStatus | 'error' | 'hung'; ticks: number; finishTick: number | null; progress: number; limit: number;
-  crashedInto: 'car' | 'wall' | null; crashSpeed: number; wiggle: number; topSpeed: number;
+  crashedInto: 'car' | 'wall' | null; crashSpeed: number; wiggle: number; topSpeed: number; bumps: number;
   message: string | null; traj: Float32Array;
 };
 /** Участник: у него может быть больше полей, зачёту нужны эти. dq — почему снят */
@@ -54,9 +54,10 @@ export function trafficSnapshot(track: Track, tick: number): TrafficSpot[] | nul
 /**
  * Проехать трассу и записать заезд.
  * Ошибка в think() не роняет расчёт: машина останавливается со статусом 'error'.
+ * Заезд мягкий (SOFT_BUMPS): удар стоит скорости и секунд, авария — только последний
  */
 export function driveRecorded(track: Track, driver: Driver): StageResult {
-  const car = new Car(track, driver);
+  const car = new Car(track, { bumps: SOFT_BUMPS, ...driver });
   const limit = maxTicksFor(track);
   const length = track.finishS - track.startS;
   const progress = (): number => clamp((car.bestS - track.startS) / length, 0, 1);
@@ -83,6 +84,7 @@ export function driveRecorded(track: Track, driver: Driver): StageResult {
     crashSpeed: car.crashSpeed,
     wiggle: car.wiggle,
     topSpeed: car.topSpeed,
+    bumps: car.bumps,
     message,
     traj: new Float32Array(samples),
   };
@@ -94,7 +96,7 @@ export function driveRecorded(track: Track, driver: Driver): StageResult {
  */
 export function hardStages(tracks: Track[], drivers: Driver[]): number[] {
   const finishes = (track: Track, driver: Driver): boolean => {
-    const car = new Car(track, driver);
+    const car = new Car(track, { bumps: SOFT_BUMPS, ...driver });
     const limit = maxTicksFor(track);
     while (!car.done) car.step(track, limit, trafficSnapshot(track, car.ticks));
     return car.status === 'finished';
@@ -105,7 +107,7 @@ export function hardStages(tracks: Track[], drivers: Driver[]): number[] {
 /** Запись, которую нельзя было посчитать (код завис или не собрался) */
 export const failedResult = (status: StageResult['status'], message: string, limit = 0): StageResult => ({
   status, ticks: 0, finishTick: null, progress: 0, limit, crashedInto: null,
-  crashSpeed: 0, wiggle: 0, topSpeed: 0, message, traj: new Float32Array(0),
+  crashSpeed: 0, wiggle: 0, topSpeed: 0, bumps: 0, message, traj: new Float32Array(0),
 });
 
 /**
@@ -219,6 +221,10 @@ export function nominations<E extends Entry>(entries: E[], results: StageResults
     }
     if (smooth) awards.push({ title: 'Самый плавный ход', entry: smooth.e, text: 'меньше всех дёргал руль на всех этапах' });
     awards.push({ title: 'Железные', entry: null, text: `доехали все ${STAGES} этапа: ${iron.length} из ${alive.length}` });
+    // аккуратнее всех: лучший по зачёту из тех, кто ни разу не задел ни бордюр, ни машину; у победителя своя номинация
+    const clean = new Set(iron.filter((e) => Array.from({ length: STAGES }, (_, s) => resultOf(s, e)).every((r) => !r.bumps)));
+    const neat = finalRows.find((row) => row !== winner && clean.has(row.entry));
+    if (neat) awards.push({ title: 'Ни царапины', entry: neat.entry, text: `все ${STAGES} этапа без единого удара` });
   }
 
   let almost: { e: E; r: StageResult; s: number } | null = null;

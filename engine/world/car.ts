@@ -16,8 +16,21 @@ export type Think = (inputs: number[], brain: Brain) => number[];
 export type Controls = { gas: number; brake: number; left: number; right: number };
 /** driving — едет; дальше — почему остановилась */
 export type CarStatus = 'driving' | 'crashed' | 'stalled' | 'timeout' | 'finished';
-/** Кто ведёт машину: мозг с вариантом «думания» или никто — тогда руками (controls) */
-export type Driver = { brain?: Brain | null; think?: Think | null; sensors?: Sensors };
+/**
+ * Кто ведёт машину: мозг с вариантом «думания» или никто — тогда руками (controls).
+ * bumps — сколько ударов о бордюр или машину выдержит заезд: 1 — первое же касание авария (рой, контрольный заезд),
+ * SOFT_BUMPS — мягко: удар стоит скорости и BUMP_PENALTY тиков, авария — только последний («Я учу», экзамен, гонка, финал)
+ */
+export type Driver = { brain?: Brain | null; think?: Think | null; sensors?: Sensors; bumps?: number };
+
+/** Мягкий заезд: два удара едешь дальше, третий — авария */
+export const SOFT_BUMPS = 3;
+/** Удар стоит 2 секунды к времени заезда: одна только потеря скорости тонет в разбросе от трафика и медленных зон */
+export const BUMP_PENALTY = 120;
+/** Касания подряд (трёшься о бордюр) — один удар: новый считается, если полсекунды касания не было */
+const BUMP_GAP = 30;
+/** Что остаётся от скорости после удара: о бордюр и о машину */
+const BUMP_KEEP = { wall: 0.3, car: 0.2 };
 /** Точка в виде пары [x, y] — углы корпуса */
 type Corner = [number, number];
 
@@ -131,9 +144,14 @@ export class Car {
   air: number;
   /** Попутные, что обгоняют нас насквозь (номера трафика): пока не разъедемся, касание с ними — не авария */
   passing: Set<number>;
+  /**
+   * Удары: сколько выдержит заезд (Driver.bumps), сколько пережито (за них штраф), сколько подряд с начала
+   * или с возврата на дорогу (последний — авария), на каком тике было последнее касание и обо что был последний удар
+   */
+  bumpLimit: number; bumps: number; knocks: number; lastTouch: number; bumpedInto: 'car' | 'wall' | null;
 
   /** Без brain машиной управляют руками (controls) */
-  constructor(track: Track, { brain = null, think = null, sensors = DEFAULT_SENSORS }: Driver = {}) {
+  constructor(track: Track, { brain = null, think = null, sensors = DEFAULT_SENSORS, bumps = 1 }: Driver = {}) {
     const start = pointAt(track, track.startS);
     this.x = start.x;
     this.y = start.y;
@@ -175,6 +193,11 @@ export class Car {
     this.hill = 0;
     this.air = 0;
     this.passing = new Set();
+    this.bumpLimit = bumps;
+    this.bumps = 0;
+    this.knocks = 0;
+    this.lastTouch = -Infinity;
+    this.bumpedInto = null;
   }
 
   get done(): boolean {
@@ -209,15 +232,26 @@ export class Car {
       this.hill = slopeAt(track, this.s) * Math.cos(this.angle - pointAt(track, this.s).angle);
       this.air = airAt(track, this.s, this.speed);
     }
+    const before = { x: this.x, y: this.y, angle: this.angle };
     this.move();
 
     const hitWall = this.hitsWall(track);
     const hitCar = !hitWall && this.hitsTraffic(traffic);
     if (hitWall || hitCar) {
-      this.status = 'crashed';
-      this.crashedInto = hitCar ? 'car' : 'wall';
-      this.crashSpeed = Math.abs(this.speed);
-      return;
+      const into = hitCar ? 'car' : 'wall';
+      const fresh = this.ticks - this.lastTouch > BUMP_GAP; // трёшься о бордюр — это всё тот же удар
+      this.lastTouch = this.ticks;
+      if (fresh && ++this.knocks >= this.bumpLimit) {
+        this.status = 'crashed';
+        this.crashedInto = into;
+        this.crashSpeed = Math.abs(this.speed);
+        return;
+      }
+      if (fresh) {
+        this.bumps++;
+        this.bumpedInto = into;
+      }
+      this.bump(track, into, before, traffic);
     }
 
     const p = projectProgress(track, this.x, this.y, this.segIdx, this.road, this.s);
@@ -242,7 +276,7 @@ export class Car {
     if (this.s >= track.finishS) {
       this.bestS = Math.max(this.bestS, track.finishS);
       this.status = 'finished';
-      this.finishTick = this.ticks;
+      this.finishTick = this.ticks + this.penaltyTicks; // время заезда — со штрафом за удары
     } else if (this.ticks - this.lastImprove > CAR.stallTicks) {
       this.status = 'stalled';
     } else if (this.ticks >= maxTicks) {
@@ -278,11 +312,35 @@ export class Car {
         Object.assign(this.controls, { gas: 0, brake: 0, left: 0, right: 0 });
         Object.assign(this, { road: 0, segIdx: p.idx, bestAlong: this.s, lastImprove: this.ticks, zone: null, slow: false, before: null });
         this.passing.clear();
+        this.knocks = 0; // снова на дороге — снова выдерживает удары; штраф за прежние остаётся
         return true;
       }
     }
     Object.assign(this, was);
     return false;
+  }
+
+  /** Штраф за удары, тиков: он ложится на время заезда (finishTick), а не на физику */
+  get penaltyTicks(): number {
+    return this.bumps * BUMP_PENALTY;
+  }
+
+  /**
+   * Удар без аварии. О бордюр — машина остаётся там, где была тиком раньше, нос чуть доворачивает вдоль дороги;
+   * о машину — машины, которых коснулись, проезжают сквозь нас, пока не разъедемся (иначе со встречной — удар
+   * каждый тик). Трафик не меняется: он по-прежнему функция номера тика
+   */
+  private bump(track: Track, into: 'car' | 'wall', before: { x: number; y: number; angle: number }, traffic: TrafficSpot[] | null): void {
+    this.speed *= BUMP_KEEP[into];
+    if (into === 'car') {
+      const c = this.corners().flat();
+      for (const o of traffic ?? []) if (overlaps(c, o.poly)) this.passing.add(o.id);
+      return;
+    }
+    const road = pointAt(track, this.s).angle;
+    const turn = Math.atan2(Math.sin(road - before.angle), Math.cos(road - before.angle));
+    Object.assign(this, { x: before.x, y: before.y, angle: before.angle + turn * 0.5 });
+    if (this.hitsWall(track)) this.angle = before.angle; // с новым углом всё равно в бордюре — остаёмся как были
   }
 
   move(): void {

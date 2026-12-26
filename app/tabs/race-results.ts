@@ -3,7 +3,7 @@
 import { carReport, kmh } from '../../engine/world/car.ts';
 import type { Car, CarReport } from '../../engine/world/car.ts';
 import type { Track } from '../../engine/world/track.ts';
-import { secs, pct, num } from '../format.ts';
+import { secs, pct, num, bumpsText } from '../format.ts';
 
 /** Машина в заезде и тот, кто её привёз */
 export type Racer<Who extends { name: string } = { name: string }> = { entrant: Who; car: Car };
@@ -30,7 +30,7 @@ export function standings<R extends Racer>(racers: readonly R[]): R[] {
 /** Что писать в таблице: время финиша, сколько проехал или почему сошёл */
 export function resultText(car: Car, track: Track): string {
   const done = pct(carReport(car, track).progressPct);
-  if (car.status === 'finished') return secs(car.finishTick ?? car.ticks);
+  if (car.status === 'finished') return car.bumps ? `${secs(car.finishTick ?? car.ticks)} · ${bumpsText(car.bumps)}` : secs(car.finishTick ?? car.ticks);
   if (car.status === 'driving') return done;
   const why = car.status === 'crashed' ? (car.crashedInto === 'car' ? 'авария' : 'бордюр') : 'сошёл';
   return `${why} · ${done}`;

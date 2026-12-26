@@ -1,7 +1,7 @@
 // Правила финала: время этапа, штраф за сход, места с ничьими.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stageTime, standings, finalStandings, nominations, STAGES, stageTrack, hardStages } from '../../engine/world/rally.ts';
+import { stageTime, standings, finalStandings, nominations, STAGES, stageTrack, hardStages, driveRecorded } from '../../engine/world/rally.ts';
 
 const finished = (seconds) => ({ status: 'finished', finishTick: seconds * 60, limit: 60 * 60, progress: 1 });
 const crashed = (progress) => ({ status: 'crashed', finishTick: null, limit: 60 * 60, progress });
@@ -60,4 +60,23 @@ test('страховка ведущего: этап, где не доехал н
   const standing = { brain: {}, think: () => [0, 1, 0, 0, 0, 0, 0], sensors: { count: 5, spread: 90, length: 160 } };
   assert.deepEqual(hardStages(tracks, [standing]), [0, 1], 'кто стоит на месте, не доедет никуда');
   assert.deepEqual(hardStages(tracks, []), [0, 1]);
+});
+
+test('в финале удар — не конец этапа: результат знает удары, авария — только третий', () => {
+  const track = stageTrack('удары · этап 1');
+  /** Руль вправо 20 тиков из каждых 60, остальное — влево: машина раз за разом бьётся о бордюр и отъезжает */
+  let tick = 0;
+  const think = () => (tick++ % 60 < 20 ? [1, 0, 0, 1] : [0.5, 0, 1, 0]);
+  const r = driveRecorded(track, { brain: { layers: [] }, think });
+  assert.deepEqual([r.status, r.bumps], ['crashed', 2]);
+});
+
+test('«Ни царапины» — лучшему из тех, кто проехал все этапы без единого удара (кроме победителя)', () => {
+  const entries = ['a', 'b', 'c'].map((id) => ({ id, name: id }));
+  const run = (seconds, bumps) => ({ ...finished(seconds), bumps });
+  const stage = { a: run(30, 1), b: run(35, 0), c: run(40, 0) };
+  const results = Array.from({ length: STAGES }, () => new Map(entries.map((e) => [e.id, stage[e.id]])));
+  const rows = standings(entries, results, STAGES);
+  const clean = nominations(entries, results, rows).find((a) => a.title === 'Ни царапины');
+  assert.equal(clean?.entry.id, 'b');
 });

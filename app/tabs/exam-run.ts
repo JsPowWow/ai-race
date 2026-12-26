@@ -1,7 +1,7 @@
 // «Экзамен», сам расчёт: чемпион проезжает знакомые трассы и незнакомые (по seed) — сразу до конца, без показа.
 import { TRAINING_TRACKS, getTrainingTrack } from '../../engine/world/track.ts';
 import type { Track } from '../../engine/world/track.ts';
-import { Car, carReport, maxTicksFor } from '../../engine/world/car.ts';
+import { Car, carReport, maxTicksFor, SOFT_BUMPS } from '../../engine/world/car.ts';
 import type { CarStatus } from '../../engine/world/car.ts';
 import { withTraffic } from '../../engine/world/traffic.ts';
 import { state, thinkFn } from '../state.ts';
@@ -14,7 +14,7 @@ export const UNKNOWN_COUNT = UNKNOWN_SEEDS.length;
 /** Итог на одной трассе. into — во что врезался (у аварий) */
 export type ExamResult = {
   title: string; track: Track; known: boolean;
-  status: CarStatus; into: 'car' | 'wall' | null; pct: number; ticks: number;
+  status: CarStatus; into: 'car' | 'wall' | null; pct: number; ticks: number; bumps: number;
 };
 
 /** Как на гонке: всегда с попутными и встречными машинами */
@@ -25,7 +25,7 @@ const examTracks = () => [
 
 /** Машина с текущим мозгом (его формой, сенсорами и вариантом think) */
 export const championCar = (track: Track): Car =>
-  new Car(track, { brain: state.champion, think: thinkFn(), sensors: state.config.sensors });
+  new Car(track, { brain: state.champion, think: thinkFn(), sensors: state.config.sensors, bumps: SOFT_BUMPS });
 
 /** Проехать все трассы экзамена. Мозг должен быть обучен */
 export function runExam(): ExamResult[] {
@@ -36,7 +36,7 @@ export function runExam(): ExamResult[] {
     while (!car.done) car.step(track, maxTicks);
     return {
       title: known ? track.name : `Незнакомая ${++unknown}`,
-      track, known, status: car.status, into: car.crashedInto, pct: carReport(car, track).progressPct, ticks: car.ticks,
+      track, known, status: car.status, into: car.crashedInto, pct: carReport(car, track).progressPct, ticks: car.ticks, bumps: car.bumps,
     };
   });
 }

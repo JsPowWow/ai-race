@@ -3,7 +3,7 @@ import { signal, For, Show } from '@reely/dommy';
 import { state, on, emit } from '../state.ts';
 import { reportGoal } from '../goals.ts';
 import { showBanner } from '../stage.ts';
-import { secs, pct } from '../format.ts';
+import { secs, pct, bumpsText } from '../format.ts';
 import { runExam, verdict, KNOWN_COUNT, UNKNOWN_COUNT } from './exam-run.ts';
 import type { ExamResult } from './exam-run.ts';
 
@@ -52,7 +52,7 @@ reportExam();
 
 /** Итог словами и его цвет */
 function statusOf(result: ExamResult): { text: string; className: string } {
-  if (result.status === 'finished') return { text: 'доехал', className: 'st-ok' };
+  if (result.status === 'finished') return { text: result.bumps ? `доехал · ${bumpsText(result.bumps)}` : 'доехал', className: 'st-ok' };
   if (result.status === 'crashed') return { text: `${result.into === 'car' ? 'авария' : 'бордюр'} на ${pct(result.pct)}`, className: 'st-bad' };
   return { text: `заглох на ${pct(result.pct)}`, className: 'st-meh' };
 }

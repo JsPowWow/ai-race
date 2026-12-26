@@ -1,7 +1,7 @@
 // Призрак на «Я учу» (#10): рядом с машиной едет полупрозрачная вторая — сразу видно, догнал ли мозг тебя.
 // Рулишь ты — рядом едет твой мозг. Едет мозг — рядом твой лучший заезд по этой трассе: запись нажатий,
 // повторяем её тик в тик (мир детерминирован — машина проедет ровно там же). Призрак ни с кем не сталкивается.
-import { Car, maxTicksFor, type Think } from '../../engine/world/car.ts';
+import { Car, maxTicksFor, SOFT_BUMPS, type Think } from '../../engine/world/car.ts';
 import type { Track } from '../../engine/world/track.ts';
 import type { TrafficSpot } from '../../engine/world/traffic.ts';
 import { unpackSample } from '../../engine/learn/imitation.ts';
@@ -31,12 +31,12 @@ export function makeGhost(track: Track, byBrain: boolean): Ghost | null {
     const run = bestRun(track.name, state.drive.traffic);
     if (!run) return null;
     // мозг-заглушка: машина зовёт think, только если мозг есть; сами нажатия — из записи
-    const car = new Car(track, { brain: { layers: [] }, think: replay(run.packed), sensors });
+    const car = new Car(track, { brain: { layers: [] }, think: replay(run.packed), sensors, bumps: SOFT_BUMPS });
     return { car, label: 'ты', color: () => state.profile.color, traffic: false, trail: { ghost: [], car: [] } };
   }
   if (!state.champion) return null;
   // мозг едет по-настоящему, с теми же машинами на дороге, — как поехал бы вместо тебя
-  const car = new Car(track, { brain: state.champion, think: thinkFn(), sensors });
+  const car = new Car(track, { brain: state.champion, think: thinkFn(), sensors, bumps: SOFT_BUMPS });
   return { car, label: 'мозг', color: () => cssColor('--brain'), traffic: true, trail: { ghost: [], car: [] } };
 }
 
