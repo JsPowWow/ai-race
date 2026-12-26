@@ -197,6 +197,7 @@ function lapSplit(): void {
   const best = mine ? bestLaps.peek()[track.id] : undefined;
   const record = mine && (best === undefined || time < best);
   if (record) bestLaps.update((all) => ({ ...all, [track.id]: time }));
+  if (mine) emit('did', 'teach:lap'); // значок «Первый круг»
   if (car.done || done >= track.laps) return; // последний круг — это финиш, у него свой праздник
   const delta = best === undefined || record ? '' : ` · лучший ${secs(best)}`;
   showBanner(`${secs(time)}${record && best !== undefined ? ' — лучший круг!' : delta}`, 2200, `Круг ${done}`);
@@ -262,6 +263,7 @@ function finishRun({ interrupted = false } = {}): void {
   if (interrupted) return;
   if (car.status === 'crashed' && mode.peek() === 'me') buzz();
   const finished = car.status === 'finished';
+  if (finished && !car.bumps && mode.peek() === 'me') emit('did', 'teach:clean'); // значок «Ни царапины»
   const time = secs(car.finishTick ?? car.ticks);
   const record = finished && mode.peek() === 'me' && Number.isFinite(best) && (car.finishTick ?? car.ticks) < best;
   const head = !finished ? RESULT_TEXT[car.status] ?? ''

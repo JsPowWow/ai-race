@@ -10,7 +10,7 @@ import { cloneBrain, type Brain } from '../engine/net/brain.ts';
 import { controlRun, verdict, controlText, controlPower, legPower, type ControlLeg, type ControlResult, type Mark } from '../engine/course/control.ts';
 import { getTrainingTrack, type Track } from '../engine/world/track.ts';
 import { withTraffic, type TrafficLevel } from '../engine/world/traffic.ts';
-import { state, thinkFn, on, type Shape } from './state.ts';
+import { state, thinkFn, on, emit, type Shape } from './state.ts';
 import { setBrain } from './library.ts';
 import { listen } from '@reely/dommy-kit';
 import { stored, load, save, compactJson, asSaved } from './storage.ts';
@@ -146,6 +146,7 @@ export function propose(proposed: Variant, label: string): Attempt | null {
     ? { ...(attempt.power > prev.power ? attempt : prev), id: prev.id, label: attempt.label, from: prev.from ?? prev.label, count: prev.count + 1 }
     : attempt;
   feeds.update((all) => ({ ...all, [source]: [...(repeat ? all[source].slice(0, -1) : all[source]), row].slice(-FEED_SIZE) }));
+  if (row.mark === 'better') emit('did', 'brain:better'); // значок «Мозг подрос»
   if (row.mark === 'first' || (row.mark === 'better' && autoTake.peek())) return takeVariant(variant, row);
   if (row.mark === 'better') {
     // «Взять» ждёт самый сильный вариант: рой может принести «лучше твоего», но слабее прежнего предложения

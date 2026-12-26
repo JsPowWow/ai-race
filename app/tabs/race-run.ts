@@ -171,7 +171,9 @@ function finish(): void {
   awards.value = [...(hands ? [{ ...hands, you: true }] : []), ...(you ? [{ ...you, you: true }] : []), ...nominations(race.cars, race.track), ...(lesson ? [lesson] : [])];
   const [winner] = standings(race.cars);
   const won = winner?.car.status === 'finished';
-  showBanner(!won ? 'Никто не доехал' : winner.entrant.source === 'driver' ? 'Ты победил!' : `Победил ${winner.entrant.name}!`, 3000);
+  showBanner(!won ? 'Никто не доехал' : winner.entrant.source === 'driver' ? 'Победа за тобой!' : `Победил ${winner.entrant.name}!`, 3000);
+  if (won && winner.entrant.source === 'mine') emit('did', 'race:won'); // значок «Быстрее ботов»
+  if (won && winner.entrant.source === 'driver') emit('did', 'race:hands'); // значок «Сам быстрее всех»
   // шаг урока «Гонка» засчитан, когда доехала гонка с твоей машиной (свой мозг или гибрид), а не одни боты:
   // следующий шаг — «разбери, почему победил», а разбирать до финиша нечего
   if (entrants.peek().some((e) => e.source === 'mine' || e.source === 'cross')) emit('did', 'race:start');

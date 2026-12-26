@@ -25,6 +25,7 @@ import { introTab } from './tabs/intro.tsx';
 import { teachTab } from './tabs/teach.tsx';
 import { profileTab } from './tabs/profile.tsx';
 import { listen } from '@reely/dommy-kit';
+import { startBadges } from './components/badges.tsx';
 
 /** Вкладка: enter() — её открыли, frame() — нарисовать кадр (зовётся, пока она открыта) */
 export type Tab = { enter(): void; frame(frameNo: number): void };
@@ -196,6 +197,7 @@ function migrateOldData(): void {
   persist();
 }
 
+startBadges(); // значки ловят шаги игры с самого начала
 const { failed: failedEdits, frozen } = restoreEdits(); // если код игрока здесь зависнет,
 runAllTests();                                          // при следующей загрузке правки отключатся
 endCodeStartup();

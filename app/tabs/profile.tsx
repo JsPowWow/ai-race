@@ -14,6 +14,7 @@ import { liveBrain } from '../brain-board/live.ts';
 import { element } from '../dom.ts';
 import { Garage } from './profile-garage.tsx';
 import { Look } from './profile-look.tsx';
+import { BadgeShelf } from '../components/badges.tsx';
 import { paintShowroom } from './profile-showroom.tsx';
 import { Build, draft, shown, champion } from './profile-build.tsx';
 
@@ -23,7 +24,12 @@ mount(element('#profilePanel'), () => (
     <Build />
   </>
 ));
-mount(element('#profileLook'), Look);
+mount(element('#profileLook'), () => (
+  <>
+    <Look />
+    <BadgeShelf />
+  </>
+));
 
 const track = withTraffic(getTrainingTrack('warmup'), 'all');
 

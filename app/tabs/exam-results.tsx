@@ -19,6 +19,8 @@ export function check(): void {
   results.value = list;
   selected.value = Math.max(0, list.findIndex((r) => r.status !== 'finished'));
   emit('did', 'exam');
+  const { kind } = verdict(list);
+  if (kind === 'all' || kind === 'overfit') emit('did', `exam:${kind}`); // значки «Экзамен без сходов» и «Поймал переобучение»
   reportExam();
 }
 

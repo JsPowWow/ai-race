@@ -301,3 +301,21 @@ details .btn { margin-block-start: 6px; }
   .check { min-block-size: 40px; }
   .check input, .entrants input[type="checkbox"] { width: 22px; height: 22px; }
 }
+
+/* Значки (#14): плашка «Новый значок» внизу экрана — тёмная, как табло над трассой */
+.badge-toast { position: fixed; inset-inline: 0; inset-block-end: 20px; z-index: 20; display: flex; justify-content: center; pointer-events: none; }
+.badge-toast-card {
+  display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px; border-radius: 999px;
+  background: var(--hud-bg); color: var(--hud-ink); box-shadow: var(--shadow-lift);
+  animation: badge-in 0.35s ease-out;
+}
+.badge-toast-card small { display: block; color: var(--hud-muted); font-size: 12px; }
+.badge-toast-card b { font-size: 15px; }
+.badge-toast-card .badge-medal { background: var(--you); color: var(--on-you); }
+@keyframes badge-in { from { transform: translateY(16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .badge-toast-card { animation: none; } }
+
+.badge-medal {
+  display: inline-grid; place-items: center; flex: none; inline-size: 32px; block-size: 32px; border-radius: 50%;
+  background: var(--surface-2); color: var(--muted); font-size: 17px; line-height: 1;
+}
