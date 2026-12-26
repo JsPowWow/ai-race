@@ -5,7 +5,7 @@
 //   race-flaps.tsx    — табло-флапы рядом с трассой
 import { mount, Show, effect } from '@reely/dommy';
 import { TRAFFIC_LEVELS, type TrafficLevel } from '../../engine/world/traffic.ts';
-import { state, persist } from '../state.ts';
+import { state } from '../state.ts';
 import { drawScene, drawRide, paintCar, paintSensors, trafficOn, setHud, lapText, raysShown } from '../stage.ts';
 import { field, bold, isTyping, phone } from '../ui.ts';
 import { stored } from '../storage.ts';
@@ -18,7 +18,9 @@ import { SoundSwitch, hearRide } from '../components/sound-switch.tsx';
 import { Entrants, entrants, addMine, addDriver } from './race-entrants.tsx';
 import { Board, Awards } from './race-board.tsx';
 import './race-flaps.tsx';
-import { race, prepare, start, tickRace, speed, started, driver, steerHere } from './race-run.ts';
+import { race, prepare, start, tickRace, speed, started, driver, steerHere, trackChoice, chooseTrack } from './race-run.ts';
+import { ChallengeFriend } from './race-challenge.tsx';
+import { SEED_MAX } from '../../engine/course/challenge.ts';
 import { aimStick } from '../joystick.ts';
 import { TILT } from '../../engine/core/tilt.ts';
 import { standings, type Racer } from './race-results.ts';
@@ -46,23 +48,23 @@ function FinalLink(): Node {
 /** Seed и трафик помним между визитами; поменяли — все на старт заново */
 function SecretTrack(): Node {
   const change = (key: 'seed' | 'traffic', value: string) => {
-    if (key === 'traffic') state.race.traffic = value as TrafficLevel; // одно из TRAFFIC_LEVELS
-    else state.race.seed = value.trim();
-    persist();
-    prepare();
+    const now = trackChoice.peek();
+    if (key === 'traffic') chooseTrack(now.seed, value as TrafficLevel); // одно из TRAFFIC_LEVELS
+    else chooseTrack(value, now.traffic);
   };
   return (
     <section className="block">
       <h2>Трасса по seed</h2>
       <div className="field">
         <label htmlFor="rSeed">Seed</label>
-        <input type="text" id="rSeed" maxLength={80} value={state.race.seed} onChange={(e) => change('seed', e.currentTarget.value)} />
+        <input type="text" id="rSeed" maxLength={SEED_MAX} value={() => trackChoice.value.seed} onChange={(e) => change('seed', e.currentTarget.value)} />
       </div>
       <div className="field wide">
         <label htmlFor="rTraffic">Машины</label>
-        <Select id="rTraffic" items={TRAFFIC_LEVELS} value={() => state.race.traffic} pick={(id) => change('traffic', id)} />
+        <Select id="rTraffic" items={TRAFFIC_LEVELS} value={() => trackChoice.value.traffic} pick={(id) => change('traffic', id)} />
       </div>
       <p className="hint">Одна и та же фраза — одна и та же трасса на любом компьютере: впиши её, и все поедут по одной дороге. На финале фразу держат в секрете до старта. Время считается в тиках (60 тиков = 1 секунда), поэтому мощность компьютера на результат не влияет.</p>
+      <ChallengeFriend />
     </section>
   );
 }

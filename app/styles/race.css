@@ -44,3 +44,8 @@
 
 /* телефон: табло-флапы над трассой показывают то же самое — вторая таблица внизу только удлиняет страницу */
 @media (max-width: 700px) { .race-board { display: none; } }
+
+/* вызов другу ссылкой — под фразой трассы: ссылка про эту трассу */
+.challenge { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-block-start: 4px; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+.challenge .hint { margin: 0; }
+.challenge-link { inline-size: 100%; font: 12px/1.4 var(--mono); }

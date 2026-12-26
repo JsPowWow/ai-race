@@ -15,8 +15,8 @@ import { eachJsonFile, parseJson } from '../files.ts';
 import { messageOf } from '@reely/basics';
 
 /** Откуда участник */
-export type Source = 'bot' | 'mine' | 'driver' | 'file' | 'cross';
-const SOURCE_LABEL: Record<Source, string> = { bot: 'бот', mine: 'мой', driver: 'ты', file: 'файл', cross: 'гибрид' };
+export type Source = 'bot' | 'mine' | 'driver' | 'file' | 'cross' | 'friend';
+const SOURCE_LABEL: Record<Source, string> = { bot: 'бот', mine: 'мой', driver: 'ты', file: 'файл', cross: 'гибрид', friend: 'вызов' };
 
 /**
  * Участник гонки: проверенный файл машины (file — он же, как пришёл) и чем он думает.
@@ -100,6 +100,20 @@ export function addDriver(): void {
     sizes: [], brain: { layers: [] }, thinkId: '', code: null, file: {}, think: null, id: ++lastId, source: 'driver',
   };
   entrants.value = [...now, driver];
+}
+
+/**
+ * Вызов по ссылке: дуэль — машина друга, ты за рулём и твой мозг (если он есть). Боты уходят — не мешают.
+ * Файл из ссылки уже проверен и своего кода в нём нет (engine/course/challenge.ts). Бросает Error
+ */
+export function meetChallenger(file: object): Entrant {
+  entrants.value = [];
+  const error = add(file, 'friend');
+  if (error) throw new Error(error);
+  addDriver();
+  const mine = toCarFile();
+  if (mine) add(mine, 'mine');
+  return untracked(entrants)[0] as Entrant;
 }
 
 function remove(id: number): void {

@@ -5,7 +5,7 @@ import { Car, maxTicksFor, SOFT_BUMPS } from '../../engine/world/car.ts';
 import { withTraffic } from '../../engine/world/traffic.ts';
 import type { TrafficLevel } from '../../engine/world/traffic.ts';
 import { lapOf, type Track } from '../../engine/world/track.ts';
-import { state, emit, on } from '../state.ts';
+import { state, emit, on, persist } from '../state.ts';
 import { reportGoal } from '../goals.ts';
 import { seedTrack } from '../tracks.ts';
 import { num, secs } from '../format.ts';
@@ -42,6 +42,16 @@ export const race = {
   running: false,
   finished: false,
 };
+
+/** Трасса гонки: фраза и машины на дороге. Помним между визитами; поменяли — все на старт заново */
+export const trackChoice = signal<{ seed: string; traffic: TrafficLevel }>({ seed: state.race.seed, traffic: state.race.traffic });
+
+export function chooseTrack(seed: string, traffic: TrafficLevel): void {
+  state.race = { seed: seed.trim(), traffic };
+  trackChoice.value = { ...state.race };
+  persist();
+  prepare();
+}
 
 /** Сколько тиков за кадр: ×1, ×2, ×4, ×8 */
 export const speed = signal(1);

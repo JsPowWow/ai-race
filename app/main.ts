@@ -20,6 +20,7 @@ import { trainTab, updateTraining, isTraining } from './tabs/train.tsx';
 import { codeTab, runAllTests } from './tabs/code.tsx';
 import { examTab } from './tabs/exam.tsx';
 import { raceTab } from './tabs/race.tsx';
+import { acceptChallenge, CHALLENGE_HASH } from './tabs/race-challenge.tsx';
 import { introTab } from './tabs/intro.tsx';
 import { teachTab } from './tabs/teach.tsx';
 import { profileTab } from './tabs/profile.tsx';
@@ -82,9 +83,18 @@ listen(element('[data-home]'), 'click', (e) => {
   openTab('intro');
 });
 listen(window, 'hashchange', () => {
+  if (openChallenge()) return;
   const id = tabId(location.hash.slice(1));
   if (id && id !== state.tab) openTab(id);
 });
+
+/** Адрес — ссылка вызова (#challenge=…): на «Гонку», дуэль с машиной из ссылки. false — это не она */
+function openChallenge(): boolean {
+  const hash = location.hash.slice(1);
+  if (!hash.startsWith(CHALLENGE_HASH)) return false;
+  void openTab('race').then(() => acceptChallenge(hash.slice(CHALLENGE_HASH.length))); // openTab сам сменит адрес на #race
+  return true;
+}
 // Кнопки «открыть вкладку» внутри панелей и титульной: data-open, data-go, data-start
 listen(document, 'click', (e) => {
   const button = e.target instanceof Element ? e.target.closest<HTMLElement>('.panel [data-open], #introPage [data-start], #introPage [data-go]') : null;
@@ -196,7 +206,7 @@ startGarage().catch((e: unknown) => {
 }).finally(() => {
   migrateOldData();
   renderChampion();
-  openTab(tabId(location.hash.slice(1)) ?? tabId(load<string>('lastTab', 'intro')) ?? 'intro'); // впервые — титульная, потом — где остановился
+  if (!openChallenge()) openTab(tabId(location.hash.slice(1)) ?? tabId(load<string>('lastTab', 'intro')) ?? 'intro'); // впервые — титульная, потом — где остановился
 });
 if (frozen) showBanner('Прошлый раз код завис — твои правки отключены, вернули исходные файлы', 6000);
 else if (failedEdits.length) showBanner(`Сохранённые правки не применились: ${failedEdits[0]}`, 4000);
