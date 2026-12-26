@@ -7,7 +7,7 @@ import { withOwner } from '@reely/signals';
 import { FILES, live, evalAvailable, getSource, originalSource, applySource, compileModule, resetSource, isEdited, errorLine, beginCodeStartup, endCodeStartup } from '../student-code.ts';
 import { runTests } from '../tests.ts';
 import type { TestResult, TestStatus } from '../tests.ts';
-import { emit, state } from '../state.ts';
+import { emit, on, state } from '../state.ts';
 import { reportGoal } from '../goals.ts';
 import { element } from '../dom.ts';
 import { closeEdit, indentEdit, newlineEdit } from '../indent.ts';
@@ -133,6 +133,14 @@ function openFile(meta: FileMeta): void {
   message.value = draft !== undefined && draft !== getSource(meta.id) ? 'Правки ещё не применены' : isEdited(meta.id) ? 'Файл изменён' : '';
   syncGutter();
 }
+
+// «Править fitness.js» с другой вкладки (рецепт роя): открыть этот файл и показать редактор
+on('file', (id) => {
+  const meta = FILES.find((f) => f.id === id);
+  if (!meta) return;
+  if (meta !== file.value) openFile(meta);
+  requestAnimationFrame(() => element('#editor').scrollIntoView({ block: 'start' }));
+});
 
 // Tab — отступ (выделено несколько строк — сдвигаются все); Esc, потом Tab — уйти из редактора к кнопкам.
 // Enter — новая строка с тем же отступом.

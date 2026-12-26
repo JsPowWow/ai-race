@@ -99,3 +99,5 @@
 .fold-group > summary h2 { margin: 0; }
 .fold-group > .block { padding: 0; border: 0; background: none; box-shadow: none; }
 .fold-group[open] > .block + .block { border-block-start: 1px solid var(--line); padding-block-start: 12px; }
+/* «Править fitness.js» — к своему коду на вкладке «Код» */
+.code-jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }

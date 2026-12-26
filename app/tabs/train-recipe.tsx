@@ -1,7 +1,7 @@
 // «Рецепт роя»: на виду — за что хвалим (фитнес) и сила мутации; в «Тонкой настройке» — как меняем детей,
 // как думает мозг, сколько родителей и машин.
 // Новый рецепт действует со следующего поколения: рой перечитывает его в начале каждого (train-swarm.ts).
-import { signal } from '@reely/dommy';
+import { signal, Show } from '@reely/dommy';
 import { isBoolean } from '@reely/basics';
 import { stored } from '../storage.ts';
 import { num } from '../format.ts';
@@ -37,6 +37,15 @@ function Check({ id, title, hint, checked, disabled, toggle }: CheckProps): Node
   );
 }
 
+/** «Мой вариант» и «Мой код» — из файлов игрока: кнопка сразу открывает файл на вкладке «Код» (data-file ловит app/main.ts) */
+function CodeJump({ files }: { files: string[] }): Node {
+  return (
+    <p className="code-jump">
+      {files.map((id) => <button type="button" className="btn small" data-open="code" data-file={id}>Править {id}.js</button>)}
+    </p>
+  );
+}
+
 /** Галочки фитнеса. Порядок частей не важен: поправки всегда идут в порядке FITNESS_PARTS */
 function setPart(id: string, on: boolean): void {
   setTrain('parts', Object.keys(FITNESS_PARTS).filter((part) => (part === id ? on : train().parts.includes(part))));
@@ -55,6 +64,7 @@ function FitnessParts(): Node {
           checked={own} toggle={(on) => setTrain('ownFitness', on)} />
       </div>
       <p className="hint parts-hint" id="tPartsHint" aria={{ ariaLive: 'polite' }}>{() => { const t = told.value; return t ? `${t.on() ? 'Включено' : 'Выключено'}. ${t.hint}` : DEFAULT_HINT; }}</p>
+      <Show when={own}><CodeJump files={['fitness']} /></Show>
     </fieldset>
   );
 }
@@ -125,6 +135,7 @@ export function Recipe(): Node {
             <Select id="tMutation" items={MUTATION_CHOICES} value={() => mutationId(train().mutation)} pick={(id) => setTrain('mutation', id)} />
           </div>
           <p className="hint" id="tMutationHint">{() => mutationHint(mutationId(train().mutation))}</p>
+          <Show when={() => mutationId(train().mutation) === OWN_MUTATION}><CodeJump files={['mutate', 'crossover']} /></Show>
           <div className="field wide">
             <label htmlFor="tThink">Как думает мозг</label>
             <Select id="tThink" items={thinkChoices} value={shownThink} pick={setThink} />

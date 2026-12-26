@@ -3,7 +3,7 @@ import './dev.ts';
 import { isString, messageOf } from '@reely/basics';
 import { readPalette } from '../engine/draw/render.ts';
 import { checkBrain, type Brain } from '../engine/net/brain.ts';
-import { state, on, persist, sizesOf, brainTitle, type TabId } from './state.ts';
+import { state, on, emit, persist, sizesOf, brainTitle, type TabId } from './state.ts';
 import { restoreEdits, endCodeStartup } from './student-code.ts';
 import { renderLesson } from './lesson.tsx';
 import { beginFrame, showBanner, hideBanner } from './stage.ts';
@@ -95,13 +95,14 @@ function openChallenge(): boolean {
   void openTab('race').then(() => acceptChallenge(hash.slice(CHALLENGE_HASH.length))); // openTab сам сменит адрес на #race
   return true;
 }
-// Кнопки «открыть вкладку» внутри панелей и титульной: data-open, data-go, data-start
+// Кнопки «открыть вкладку» внутри панелей и титульной: data-open (+ data-file — какой файл кода), data-go, data-start
 listen(document, 'click', (e) => {
   const button = e.target instanceof Element ? e.target.closest<HTMLElement>('.panel [data-open], #introPage [data-start], #introPage [data-go]') : null;
   if (!button) return;
   const id = tabId(button.dataset.open ?? button.dataset.go ?? 'teach');
   if (!id) return;
-  openTab(id);
+  const { file } = button.dataset; // «Править fitness.js» в рецепте роя: вкладка «Код» сразу с этим файлом
+  void openTab(id).then(() => file && emit('file', file));
   if (!button.dataset.open) window.scrollTo(0, 0);
 });
 // Файл, брошенный мимо «Гонки» и финала, браузер открыл бы вместо сайта — и всё несохранённое пропало бы.

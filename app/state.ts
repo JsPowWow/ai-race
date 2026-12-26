@@ -159,6 +159,8 @@ type Events = {
   generation: undefined;
   /** Применён код игрока: id файла */
   code: string;
+  /** Открыть файл на вкладке «Код»: id файла (кнопки data-file, их ловит app/main.ts) */
+  file: string;
   /** Поменялись сенсоры, слои или вариант мозга */
   config: undefined;
   /** Поменялась «История» мозга */
