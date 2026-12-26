@@ -8,6 +8,7 @@ import { isString } from '@reely/basics';
 import { on } from '../state.ts';
 import { element } from '../dom.ts';
 import { stored } from '../storage.ts';
+import { phone } from '../ui.ts';
 import { BADGES, earn } from '../badges.ts';
 import type { Badge } from '../badges.ts';
 
@@ -38,12 +39,15 @@ export function startBadges(): void {
   ));
 }
 
-/** Полка значков: полученные — яркие, остальные — бледные, с подсказкой, за что их дают */
+/**
+ * Полка значков: полученные — яркие, остальные — бледные, с подсказкой, за что их дают.
+ * Сворачивается: на телефоне стоит над гаражом и без этого уталкивала его на два экрана вниз — там свёрнута сразу.
+ */
 export function BadgeShelf(): Node {
   const has = (id: string) => earned.value.includes(id);
   return (
-    <section className="block badges" aria-labelledby="badgesTitle">
-      <h2 id="badgesTitle">Значки <small className="badges-count">{() => `${earned.value.length} из ${BADGES.length}`}</small></h2>
+    <details className="block brain-fold badges" open={!phone.peek()}>
+      <summary><h2>Значки <small className="badges-count">{() => `${earned.value.length} из ${BADGES.length}`}</small></h2></summary>
       <ul className="badge-list">
         {BADGES.map((b) => (
           <li className="badge-item" data-earned={() => String(has(b.id))}>
@@ -54,6 +58,6 @@ export function BadgeShelf(): Node {
         ))}
       </ul>
       <p className="hint">Значки живут только в этом браузере — это не рейтинг, а заметки на память.</p>
-    </section>
+    </details>
   );
 }

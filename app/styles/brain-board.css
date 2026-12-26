@@ -8,11 +8,13 @@
 .brain-fold .brain-board-bar > span { display: none; }
 .brain-fold .brain-board-bar { justify-content: flex-end; }
 
-/* на широком экране зум — внутри табло, в правом нижнем углу: табло целиком влезает в экран вместе со стендом */
+/* на широком экране зум — внутри табло, в правом нижнем углу: табло целиком влезает в экран вместе со стендом.
+   Кнопки — столбиком: в строку они закрывали петлю заметок, которая спускается от «Заметок» справа */
 @media (min-width: 901px) {
   .brain-board { position: relative; }
   .brain-board-bar { position: absolute; z-index: 2; inset-block-end: 10px; inset-inline-end: 10px; }
   .brain-board-bar > span { display: none; }
+  .brain-board .zoom { flex-direction: column; }
 }
 
 /* экран утоплен в корпус: внутренняя тень поверх холста */
