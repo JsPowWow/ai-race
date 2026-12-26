@@ -5,6 +5,7 @@ import type { ReelyNode } from '@reely/dommy';
 import { readFileList } from './entries.ts';
 import { FileButton } from '../components/file-button.tsx';
 import type { FinalEntry } from './entries.ts';
+import { num } from '../format.ts';
 import {
   pool, allowed, racers, keyNote, newKeysNote,
   loadFiles, chooseKey, makeNewKeys, toggleAllowed,
@@ -74,7 +75,7 @@ function Findings(): Node {
         {() => (
           <Notes title={() => `Похожие мозги: пар ${p().similar.length}`} items={() => p().similar.slice(0, 100)} by={(pair) => `${pair.a.id}~${pair.b.id}`}
             hint="Веса почти совпадают (сходство выше 97%): похоже, один файл скопировали и чуть-чуть поправили. Независимо обученные сети так не совпадают.">
-            {(pair) => () => `${pair().a.author} ~ ${pair().b.author} — ${Math.floor(pair().similarity * 1000) / 10}%`}
+            {(pair) => () => `${pair().a.author} ~ ${pair().b.author} — ${num(Math.floor(pair().similarity * 1000) / 10, 1)}%`}
           </Notes>
         )}
       </Show>

@@ -1,5 +1,6 @@
 // Финал, шаг 1: работы участников. Файлы из папки, секретный ключ финала, чужие файлы, которые ведущий допустил,
 // и аватары, которые он спрятал перед стримом. Всё — только в памяти вкладки.
+import { emit } from '../state.ts';
 import { computed, signal } from '@reely/dommy';
 import { generateCourseKeys, importPrivateKey } from '../../engine/course/seal.ts';
 import type { CourseKey } from '../../engine/course/seal.ts';
@@ -40,6 +41,9 @@ async function rebuild(): Promise<void> {
   if (mine !== loading) return;
   const works = buildEntries(opened.files);
   pool.value = { ...works, problems: [...opened.problems, ...works.problems], sealed: opened.sealed, opened: opened.opened, locked: opened.locked };
+  // шаги карточки финала: работы собраны в папку — и все открылись (запечатанных нет или ключ к ним подошёл)
+  if (works.entries.length) emit('did', 'final:folder');
+  if (works.entries.length && opened.opened === opened.sealed) emit('did', 'final:open');
 }
 
 /** Новые файлы работ (папка, несколько .json или перетащили на трассу) */

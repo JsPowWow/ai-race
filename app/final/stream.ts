@@ -1,11 +1,12 @@
 // Финал, шаг 3: шоу. Показываем посчитанную запись этапа: отсчёт, машины на трассе, HUD, баннер в конце.
 // Тик меняется каждый кадр, поэтому он — обычная переменная; таблице раз в BOARD_EVERY кадров
 // отдаём порядок машин (boardOrder), а не перестраиваем её на каждый кадр.
+import { emit } from '../state.ts';
 import { batch, computed, effect, signal, untracked } from '@reely/dommy';
 import { isSuperfinal, stageLabel, trafficSnapshot } from '../../engine/world/rally.ts';
 import { getTrainingTrack } from '../../engine/world/track.ts';
 import { startCountdown, stopCountdown, updateCountdown } from '../countdown.ts';
-import { drawScene, setHud, lapText, showBanner } from '../stage.ts';
+import { drawScene, setHud, lapText, showBanner, hideBanner } from '../stage.ts';
 import { field, bold } from '../ui.ts';
 import { secs } from '../format.ts';
 import { StageReplay, countStatuses, drawStage, drawProgressStrip, stripSpace } from './show.ts';
@@ -17,10 +18,10 @@ import type { FinalEntry } from './entries.ts';
 import { flipRows } from '../components/flip-rows.ts';
 import { openPodium, podiumOpen } from './podium.tsx';
 
-// Обновлять таблицу раз в столько кадров — два раза в секунду. Чаще нельзя: строка переезжает 250 мс,
-// а флапы долистывают имя за ~0,5 с — при частых перестановках строки вечно в пути и наезжают друг на друга,
-// а на табло вместо имён мелькают «~ЖАВ~Я» и «·%»
-const BOARD_EVERY = 30;
+// Обновлять таблицу раз в столько кадров — раз в секунду. Чаще нельзя: строка переезжает 250 мс,
+// а флапы долистывают имя за ~0,4 с — при частых перестановках строки вечно в пути и наезжают друг на друга,
+// а на табло вместо имён мелькают «~ЖАВ~Я» и «·%» (при двух обновлениях в секунду плитки листались почти всё время)
+const BOARD_EVERY = 60;
 
 /** Строки таблицы финала (board.tsx) переезжают плавно: порядок меняем только через boardRows.run */
 export const boardRows = flipRows();
@@ -120,6 +121,7 @@ export function play(): void {
       break;
     case 'ready':
       podiumOpen.value = false; // поехали снова — пьедестал не загораживает трассу
+      hideBanner(); // «Этап 3: быстрее всех…» к старту следующего этапа уже не новость
       tick = 0;
       phase.value = 'counting';
       boardOrder.value = now.order(0);
@@ -141,6 +143,7 @@ function stageEnded(done: Calc, now: StageReplay): void {
   }));
   if (isSuperfinal(i)) {
     openPodium(); // пьедестал и номинации поверх трассы — app/final/podium.tsx
+    emit('did', 'final:superfinal');
   } else {
     const leader = order[0]?.row.entry;
     showBanner(leader ? `${stageLabel(i)}: быстрее всех ${leader.name}` : `${stageLabel(i)} завершён`, 4000);

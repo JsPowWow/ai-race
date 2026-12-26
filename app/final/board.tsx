@@ -1,6 +1,7 @@
 // Панель финала: таблица (участники → живой порядок этапа → общий зачёт) и итоги с номинациями.
 // Участников сотни, поэтому строки — For с ключом «ник»: при обновлении строка остаётся той же,
 // меняются только её текст и место в списке, а не вся таблица.
+import { emit } from '../state.ts';
 import { For, Show, computed, signal, untracked } from '@reely/dommy';
 import { STAGES, isSuperfinal, stageLabel } from '../../engine/world/rally.ts';
 import { saveFile } from '../download.ts';
@@ -35,6 +36,8 @@ const racerLine = (entry: FinalEntry, place: number | null = null, value = '', m
 
 /** Секунды коротко: 54.321 → «54,3» */
 const shortSecs = (s: number, digits = 1) => (Number.isFinite(s) ? num(s, digits) : '—');
+/** Сумма этапов на плитки — не длиннее 6 знаков: «335,41», но «1204,3» */
+const tileSum = (s: number) => shortSecs(s, s >= 1000 ? 1 : 2);
 
 /** Результат заезда на плитки: время финиша или почему сошёл — не длиннее 6 знаков */
 const SHORT_STATUS: Record<string, string> = { crashed: 'АВАРИЯ', stalled: 'ЗАГЛОХ', timeout: 'ВРЕМЯ', hung: 'ЗАВИС', error: 'ОШИБКА' };
@@ -91,9 +94,14 @@ function standingsView(done: Calc, now: StageReplay): BoardView {
   if (isSuperfinal(i) && seen) {
     const superResult = (row: Calc['final'][number]) => done.results[STAGES].get(row.entry.id);
     // у первой десятки — время суперфинала, а сумма этапов под ником: она решает при равном времени
-    const value = (row: Calc['final'][number]) => (row.superTime !== undefined ? resultText(superResult(row)) : `сумма ${num(row.total)} с`);
-    const note = (row: Calc['final'][number]) => (row.superTime !== undefined ? `сумма ${num(row.total)} с` : undefined);
-    const short = (row: Calc['final'][number]) => (row.superTime !== undefined ? shortResult(superResult(row)) : shortSecs(row.total));
+    const value = (row: Calc['final'][number]) => (row.superTime !== undefined ? resultText(superResult(row)) : `сумма ${num(row.total, 2)} с`);
+    const note = (row: Calc['final'][number]) => (row.superTime !== undefined ? `сумма ${num(row.total, 2)} с` : undefined);
+    // на плитках у не доехавших из десятки — сколько проехали: «ЗАГЛОХ» у всех подряд не объяснит залу места
+    const short = (row: Calc['final'][number]) => {
+      if (row.superTime === undefined) return tileSum(row.total);
+      const r = superResult(row);
+      return r && r.status !== 'finished' && r.progress > 0 ? `${Math.floor(r.progress * 100)}%` : shortResult(r);
+    };
     return {
       title: 'Итог финала', flapTitle: 'Итог финала',
       counts: `Первая десятка — по времени суперфинала (поровну — по сумме этапов), дальше — по сумме этапов. ${done.final.length} участников.`,
@@ -112,7 +120,8 @@ function standingsView(done: Calc, now: StageReplay): BoardView {
     counts: counts(rows.length),
     lines: rows.map((r) => {
       const was = before?.get(r.entry.id);
-      return racerLine(r.entry, r.place, `${shortSecs(r.total)} с`, was === undefined ? 0 : was - r.place, shortSecs(r.total));
+      // сумма — с сотыми: иначе соседи на разных местах выглядят одинаково («335,4 с» у 2-го и 9-го)
+      return racerLine(r.entry, r.place, `${shortSecs(r.total, 2)} с`, was === undefined ? 0 : was - r.place, tileSum(r.total));
     }),
   };
 }
@@ -197,6 +206,7 @@ async function save(note: { value: string }, filename: string, make: (done: Calc
   try {
     await saveFile(filename, make(done), type);
     note.value = `Сохранено: ${filename}`;
+    if (filename === 'RESULTS.md') emit('did', 'final:results'); // последний шаг карточки финала
   } catch (e) {
     const declined = typeof e === 'object' && e !== null && 'code' in e && e.code === 'declined';
     note.value = declined ? 'Скачивание отменено.' : `Не получилось сохранить: ${messageOf(e)}`;

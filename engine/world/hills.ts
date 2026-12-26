@@ -12,6 +12,14 @@ export type Hill = [at: number, length: number, height: number];
 export const BANK = { slope: 2, foot: 16, kerb: 10 };
 /** Как сильно уклон тянет машину: на самом крутом (1 к 3) — почти как газ, поэтому в горку на газу скорость тает */
 export const HILL_PULL = 0.25;
+/**
+ * Низкая передача: медленно в горку мотор тянет сильнее, и подъём отнимает только эту долю (на полной скорости — весь).
+ * Так на самой крутой горке (уклон ≈ 0,3) машина на газу хоть ползком, да въедет, а не заглохнет посреди подъёма
+ */
+export const LOW_GEAR = 0.4;
+/** Насколько горка тянет машину назад (в горку — больше нуля) на скорости speed: hill — уклон по ходу машины */
+export const climbPull = (hill: number, speed: number, maxSpeed: number): number =>
+  hill > 0 ? HILL_PULL * hill * (LOW_GEAR + (1 - LOW_GEAR) * clamp(speed / maxSpeed, 0, 1)) : HILL_PULL * hill;
 /** Разогнаться с горки можно быстрее максимума — на столько раз; газ сверх максимума не тянет */
 export const OVERSPEED = 1.25;
 /**

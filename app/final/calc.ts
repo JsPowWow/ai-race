@@ -1,6 +1,7 @@
 // Финал, шаг 2: расчёт. Все заезды считаются заранее, в Web Worker (pool.ts), — на стриме потом только запись.
 // Одна секретная фраза + одни и те же файлы = один и тот же итог на любом компьютере.
-import { plural } from '../format.ts';
+import { emit } from '../state.ts';
+import { num, plural } from '../format.ts';
 import { effect, signal, untracked } from '@reely/dommy';
 import {
   STAGES, stageLabel, stageSeed, stageTrack, hardStages, standings, superfinalists, finalStandings, nominations,
@@ -90,13 +91,28 @@ export async function compute(): Promise<void> {
     if (run.signal.aborted) return;
 
     const final = finalStandings(after[STAGES - 1], results[STAGES]);
-    const seconds = ((performance.now() - started) / 1000).toFixed(1);
+    const seconds = num((performance.now() - started) / 1000, 1);
     const hard = hardStages(tracks, bots()).map(stageLabel);
     const pageOnly = computeMode() === 'page' ? ' Браузер не дал создать Web Worker — участники со своим кодом не посчитаны.' : '';
-    const warning = hard.length ? ` Осторожно, трудно: ${hard.join(', ')} — не доехал ни один бот. Может, взять другую фразу?` : '';
-    computeNote.value = `Готово за ${seconds} с: ${entries.length} ${plural(entries.length, 'участник', 'участника', 'участников')}, ${jobs.length + finalists.length} ${plural(jobs.length + finalists.length, 'заезд', 'заезда', 'заездов')}.${pageOnly}${warning}`;
+    // трудно — если не доехал ни один бот или доехали совсем немногие из самих участников (до 10%)
+    const racers = entries.filter((e) => !e.dq);
+    const few = results.flatMap((stageResults, i) => {
+      const who = i < STAGES ? racers : racers.filter((e) => stageResults.has(e.id));
+      const done = who.filter((e) => stageResults.get(e.id)?.status === 'finished').length;
+      return who.length && done <= who.length / 10 && !hard.includes(stageLabel(i)) ? [`${stageLabel(i)} — доехали ${done} из ${who.length}`] : [];
+    });
+    const warning = (hard.length ? ` Осторожно, трудно: ${hard.join(', ')} — не доехал ни один бот.` : '')
+      + (few.length ? ` Мало кто доехал: ${few.join(', ')}.` : '')
+      + (hard.length || few.length ? ' Может, взять другую фразу?' : '');
+    // снятые (код завис) в зачёт не идут: говорим, сколько едет, — то же число, что у таблицы этапа
+    const out = entries.filter((e) => e.dq).length;
+    const racing = entries.length - out;
+    const outNote = out ? ` (${out} ${plural(out, 'снят', 'сняты', 'сняты')}: код завис)` : '';
+    computeNote.value = `Готово за ${seconds} с: едут ${racing} ${plural(racing, 'участник', 'участника', 'участников')}${outNote}, ${jobs.length + finalists.length} ${plural(jobs.length + finalists.length, 'заезд', 'заезда', 'заездов')}.${pageOnly}${warning}`;
     calc.value = { secret: phrase, entries, tracks, results, after, final, awards: nominations(entries, results, final) };
-    showBanner(hard.length ? `${hard.join(', ')}: не доехал ни один бот. Может, взять другую фразу?` : 'Финал посчитан. Можно начинать шоу!', hard.length ? 5000 : 2500);
+    emit('did', 'final:computed');
+    // предупреждение — только ведущему, в строке под кнопкой (computeNote): плашку поверх трассы увидит и зал
+    showBanner(warning ? 'Финал посчитан — прочитай предупреждение под кнопкой' : 'Финал посчитан. Можно начинать шоу!', 2500);
   } finally {
     if (computing.peek() === run) {
       computing.value = null;

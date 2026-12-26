@@ -83,6 +83,25 @@ test('с горки на газу можно чуть превысить мак�
   assert.ok(top <= CAR.maxSpeed * 1.25 + 1e-9, 'не быстрее предела');
 });
 
+test('с места на газу машина въезжает на самую крутую горку — ползком, но не глохнет', () => {
+  for (const track of [hills, getTrainingTrack('serpentine'), generateTrack('митап декабрь · этап 1')]) {
+    const { climb } = survey(track);
+    const start = climb.s - 60;
+    const car = new Car(track);
+    const p = pointAt(track, start);
+    Object.assign(car, { x: p.x, y: p.y, angle: p.angle, s: start, bestS: start, bestAlong: start, segIdx: p.idx, speed: 0 });
+    car.controls.gas = 1;
+    let slowest = Infinity;
+    for (let i = 0; i < 400 && !car.done && car.s < climb.s + 60; i++) {
+      car.angle = pointAt(track, car.s).angle; // держим ровно по дороге
+      car.step(track);
+      if (i > 30) slowest = Math.min(slowest, car.speed);
+    }
+    assert.ok(car.s >= climb.s + 60, `${track.id}: застрял на уклоне ${climb.k.toFixed(2)}`);
+    assert.ok(slowest > 0.5, `${track.id}: в горку ${slowest.toFixed(2)} — почти стоит`);
+  }
+});
+
 test('на ровном газ упирается в максимум, как и раньше', () => {
   const car = new Car(flat);
   car.controls.gas = 1;

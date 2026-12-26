@@ -8,6 +8,8 @@ import { state } from '../state.ts';
 import { isTyping } from '../ui.ts';
 import { num } from '../format.ts';
 import { calc } from './calc.ts';
+import { resultText } from './export.ts';
+import { STAGES } from '../../engine/world/rally.ts';
 import type { Calc } from './calc.ts';
 
 /** Сколько висит слайд: ведущий успевает прочитать номинацию вслух */
@@ -50,14 +52,22 @@ listen(window, 'keydown', (e) => {
   if (!podiumOpen.peek() || state.tab !== 'final' || isTyping(e.target)) return;
   if (e.key === 'ArrowRight') go(1);
   else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === 'Escape') podiumOpen.value = false;
   else return;
   e.preventDefault();
 });
 
-const time = (row: Row) => (row.superTime !== undefined ? `${num(row.superTime, 2)} с` : `сумма ${num(row.total)} с`);
+/** Результат суперфинала: доехал — время; нет — что случилось (штраф в секундах зрителям ничего не скажет) */
+function time(row: Row): string {
+  if (row.superTime === undefined) return `сумма ${num(row.total, 2)} с`;
+  const r = calc.value?.results[STAGES].get(row.entry.id);
+  return r && r.status !== 'finished' ? resultText(r) : `${num(row.superTime, 2)} с`;
+}
+/** У кого-то из тройки такой же результат суперфинала — места решила сумма этапов: показываем и её */
+const tied = (row: Row, top: Row[]) => top.some((o) => o !== row && o.superTime !== undefined && time(o) === time(row));
 
 /** Ступень пьедестала: высота — по месту, цвет — золото, серебро, бронза */
-function Step({ row, place }: { row: Row | undefined; place: number }): Node {
+function Step({ row, place, top }: { row: Row | undefined; place: number; top: Row[] }): Node {
   return (
     <li className={`step p${place}`}>
       <Show when={() => row}>
@@ -67,6 +77,9 @@ function Step({ row, place }: { row: Row | undefined; place: number }): Node {
             <b className="name">{() => r().entry.name}</b>
             <span className="who">{() => `@${r().entry.author}`}</span>
             <span className="time">{() => time(r())}</span>
+            <Show when={() => tied(r(), top)}>
+              <span className="tie">{() => `поровну — решила сумма этапов: ${num(r().total)} с`}</span>
+            </Show>
           </>
         )}
       </Show>
@@ -82,9 +95,9 @@ function PodiumSlide({ top }: { top: () => Row[] }): Node {
       <h2>{() => (top()[0] ? `Победитель — ${top()[0].entry.name}` : 'Финал завершён')}</h2>
       {/* порядок на сцене — 2, 1, 3: первый в середине и выше всех */}
       <ol className="steps">
-        <Step row={top()[1]} place={2} />
-        <Step row={top()[0]} place={1} />
-        <Step row={top()[2]} place={3} />
+        <Step row={top()[1]} place={2} top={top()} />
+        <Step row={top()[0]} place={1} top={top()} />
+        <Step row={top()[2]} place={3} top={top()} />
       </ol>
     </div>
   );

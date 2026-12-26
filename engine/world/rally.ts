@@ -182,7 +182,14 @@ export function nominations<E extends Entry>(entries: E[], results: StageResults
   const secs = (ticks: number): string => `${comma(ticks / TICKS_PER_SECOND)} с`;
 
   const winner = finalRows[0];
-  if (winner) awards.push({ title: 'Победитель', entry: winner.entry, text: winner.superTime !== undefined ? `суперфинал за ${comma(winner.superTime)} с` : 'лучшая сумма этапов' });
+  if (winner) {
+    // в суперфинале никто не доехал — у победителя штраф, а не время: пишем, сколько он проехал
+    const sr = results[SUPERFINAL]?.get(winner.entry.id);
+    const text = winner.superTime === undefined ? 'лучшая сумма этапов'
+      : sr?.status === 'finished' ? `суперфинал за ${comma(winner.superTime)} с`
+        : `в суперфинале не доехал никто, дальше всех — ${Math.floor((sr?.progress ?? 0) * 100)}% трассы`;
+    awards.push({ title: 'Победитель', entry: winner.entry, text });
+  }
 
   for (let s = 0; s < STAGES; s++) {
     let best: { e: E; tick: number } | null = null;
@@ -216,6 +223,7 @@ export function nominations<E extends Entry>(entries: E[], results: StageResults
 
   let almost: { e: E; r: StageResult; s: number } | null = null;
   for (const e of alive) {
+    if (e === winner?.entry) continue; // у победителя уже есть номинация — «чуть-чуть» отдаём другому
     for (let s = 0; s < STAGES; s++) {
       const r = resultOf(s, e);
       if (r.status !== 'finished' && r.progress >= 0.9 && (!almost || r.progress > almost.r.progress)) almost = { e, r, s };

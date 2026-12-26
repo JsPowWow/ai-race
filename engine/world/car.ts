@@ -3,7 +3,7 @@ import { hasSome } from '@reely/basics';
 import { clamp, lerp, segmentT } from '../core/utils.ts';
 import { castSegment, projectProgress, pointAt, signAt, zoneAt, freeSide, SLOW_SPEED, type Track, type Side } from './track.ts';
 import { trafficAt, type TrafficSpot } from './traffic.ts';
-import { slopeAt, airAt, HILL_PULL, OVERSPEED, AIR } from './hills.ts';
+import { slopeAt, airAt, climbPull, OVERSPEED, AIR } from './hills.ts';
 import { BUTTONS, NOTES, type Brain } from '../net/brain.ts';
 
 /** Сенсоры: сколько лучей вперёд, угол веера (°), дальность (px); по желанию — лучи назад */
@@ -288,7 +288,7 @@ export class Car {
   move(): void {
     const c = this.controls;
     const was = this.speed;
-    const pull = -HILL_PULL * this.hill; // с горки толкает вперёд, в горку — назад
+    const pull = -climbPull(this.hill, this.speed, CAR.maxSpeed); // с горки толкает вперёд, в горку — назад (медленно — слабее)
     this.speed += CAR.accel * safe(c.gas) + pull;
     this.speed -= CAR.brake * safe(c.brake);
     // газ разгоняет до maxSpeed; с горки может нести и быстрее, а внизу лишнее съедает трение — без рывка

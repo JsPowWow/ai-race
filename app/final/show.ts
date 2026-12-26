@@ -125,12 +125,17 @@ export function drawStage(order: Placed[], { foundId = null }: StageLook = {}): 
   paintScreen((ctx: CanvasRenderingContext2D, _W: number, _H: number, dpr: number) => {
     const placed: Box[] = []; // подписи не должны налезать друг на друга: следующую поднимаем выше
     const band = freeBand();
+    // машины стоят кучей (старт, затор) — одна подпись на кучу: «1. Летти · 2. Молния», а не стопка табличек
+    const groups: { x: number; y: number; text: string; strong: boolean }[] = [];
     for (const { car, row, place } of fancy) {
       const found = row.entry.id === foundId;
       if (place >= LABELS && !found) continue;
       const p = toScreen(car.x, car.y);
-      drawLabel(ctx, { x: p.x, car: p.y, text: `${place + 1}. ${row.entry.name}`, dpr, strong: found }, placed, band);
+      const text = `${place + 1}. ${row.entry.name}`;
+      const near = groups.find((g) => Math.hypot(g.x - p.x, g.y - p.y) < 24 * dpr);
+      if (near) { near.text += ` · ${text}`; near.strong ||= found; } else groups.push({ x: p.x, y: p.y, text, strong: found });
     }
+    for (const g of groups) drawLabel(ctx, { x: g.x, car: g.y, text: g.text, dpr, strong: g.strong }, placed, band);
   });
 }
 
