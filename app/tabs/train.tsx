@@ -22,7 +22,6 @@ import { listen } from '@reely/dommy-kit';
 import { Tries } from '../components/tries.tsx';
 import { controlNames } from '../variants.ts';
 
-export { isRunning as isTraining, updateTraining } from './train-swarm.ts';
 
 mount(element('.toolbar[data-for="train"]'), () => <TrainToolbar />);
 mount(element('#swarmNow'), () => <SwarmNow />);

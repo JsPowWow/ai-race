@@ -16,7 +16,8 @@ import { element } from './dom.ts';
 import { initTheme } from './theme.ts';
 import { lookChanged } from './look.ts';
 import { yourControl } from './variants.ts';
-import { trainTab, updateTraining, isTraining } from './tabs/train.tsx';
+import { trainTab } from './tabs/train.tsx';
+import { updateTraining, isRunning as isTraining } from './tabs/train-swarm.ts'; // рой учится в фоне, на любой вкладке
 import { codeTab, runAllTests } from './tabs/code.tsx';
 import { examTab } from './tabs/exam.tsx';
 import { raceTab } from './tabs/race.tsx';
@@ -27,10 +28,10 @@ import { profileTab } from './tabs/profile.tsx';
 import { listen } from '@reely/dommy-kit';
 import { startBadges } from './components/badges.tsx';
 
-/** Вкладка: enter() — её открыли, frame() — нарисовать кадр (зовётся, пока она открыта) */
-export type Tab = { enter(): void; frame(frameNo: number): void };
+/** Вкладка: enter() — её открыли, frame() — нарисовать кадр (зовётся, пока она открыта), leave() — с неё ушли */
+export type Tab = { enter(): void; frame(frameNo: number): void; leave?(): void };
 /** Финал: его код (Worker, печать, экспорт) нужен только ведущим — грузим, когда вкладку открыли */
-type FinalModule = { finalTab: Tab; leaveFinal(): void };
+type FinalModule = { finalTab: Tab };
 
 const TABS: Record<Exclude<TabId, 'final'>, Tab> = { intro: introTab, profile: profileTab, teach: teachTab, train: trainTab, code: codeTab, exam: examTab, race: raceTab };
 let finalModule: FinalModule | null = null;
@@ -64,7 +65,7 @@ async function openTab(id: TabId): Promise<void> {
   hideBanner();
   stopCountdown(); // ушли с гонки во время «3 — 2 — 1» — цифры не должны висеть над другой трассой
   steerWith(null); // рулить руками можно только там, где вкладка это разрешит
-  if (id !== 'final') finalModule?.leaveFinal();
+  if (current !== tab) current?.leave?.();
   current = tab;
   tab.enter();
   try {

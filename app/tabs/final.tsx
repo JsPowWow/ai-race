@@ -40,9 +40,8 @@ export const finalTab = {
     // панель и пульт обновляются сами (сигналы), а трассу рисует frame
   },
   frame,
+  /** Уходим с вкладки — выходим из трансляции */
+  leave() {
+    setBroadcast(false);
+  },
 };
-
-/** Уходим с вкладки — выходим из трансляции */
-export function leaveFinal(): void {
-  setBroadcast(false);
-}
