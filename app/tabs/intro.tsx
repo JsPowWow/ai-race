@@ -85,20 +85,24 @@ function drawBrain(): void {
 const round = (x: number) => Math.round(x * 100) / 100;
 const short = (list: number[], n = 3) => `[${list.slice(0, n).map(round).join(', ')}, …]`;
 
-/** Начало файла бота, как его видно в редакторе: всё, кроме тысяч весов */
+/** Начало файла бота, как его видно в редакторе: всё, кроме тысяч весов. Строки — не длиннее ~42 знаков: так фрагмент
+ *  целиком влезает в телефон и не прячет конец строки за прокруткой */
 function preview(file: BotFile): string {
   const [first] = file.brain.layers;
   return [
     '{',
     `  "format": "${file.format}",`,
     `  "name": "${file.name}",`,
-    `  "sensors": { "count": ${file.sensors.count}, "spread": ${file.sensors.spread}, "length": ${file.sensors.length} },`,
+    '  "sensors": {',
+    `    "count": ${file.sensors.count}, "spread": ${file.sensors.spread},`,
+    `    "length": ${file.sensors.length}`,
+    '  },',
     `  "think": "${file.think}",`,
     `  "layers": [${file.layers.join(', ')}],`,
     '  "brain": { "layers": [',
     '    {',
-    `      "weights": [${short(first.weights[0])}, ${short(first.weights[1])}, …],`,
-    `      "biases": ${short(first.biases)}`,
+    `      "weights": [${short(first.weights[0], 2)}, …],`,
+    `      "biases": ${short(first.biases, 2)}`,
     '    },',
     '    …',
     '  ] }',
