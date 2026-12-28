@@ -3,6 +3,7 @@ tools/*.png
 tools/preview.html
 tools/shot*.mjs
 demo-entries/
+promo-out/
 entries/
 *private-key*.json
 *.private-key.json
