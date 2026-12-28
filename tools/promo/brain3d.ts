@@ -32,13 +32,28 @@ function layout(sizes: number[]): P3[][] {
 
 /** Камера: смотрит на точку aim, с расстояния dist, повёрнута вокруг вертикали на yaw и чуть сверху (pitch) */
 export type NetCam = { dist: number; yaw: number; pitch: number; aim: P3; focal: number };
+/**
+ * Живая сеть: time — часы сцены (с), flow — сколько импульсов бежит постоянно (0 — только волны от сердца),
+ * speed — с какой скоростью они бегут, dust — пылинки в пространстве вокруг сети (видно, что камера летит),
+ * lines — яркость самих связей (меньше — виднее импульсы), spark — размер импульса
+ */
+export type NetLife = { time: number; flow: number; speed?: number; dust?: number; lines?: number; spark?: number };
+
+/** Пылинки: одни и те же при каждом запуске */
+const DUST: P3[] = (() => {
+  let s = 0x9e3779b9;
+  const r = () => { s = (s ^ (s << 13)) >>> 0; s = (s ^ (s >>> 17)) >>> 0; s = (s ^ (s << 5)) >>> 0; return s / 4294967296; };
+  return Array.from({ length: 420 }, () => ({ x: (r() - 0.5) * 3600, y: (r() - 0.5) * 2000, z: (r() - 0.5) * 2600 }));
+})();
+/** Свой ритм у каждой связи — импульсы не идут строем */
+const phase = (k: number, i: number, j: number) => { const v = Math.sin(k * 127.1 + i * 311.7 + j * 74.7) * 43758.5453; return v - Math.floor(v); };
 
 /**
  * Нарисовать сеть. waves — сколько секунд прошло с недавних ударов сердца (каждый пускает волну),
  * alpha — общая прозрачность (вход и выход сцены)
  */
 export function drawNet(ctx: CanvasRenderingContext2D, W: number, H: number, brain: Brain, inputs: readonly number[],
-  cam: NetCam, waves: readonly number[], font: string, alpha = 1): void {
+  cam: NetCam, waves: readonly number[], font: string, alpha = 1, life: NetLife = { time: 0, flow: 0 }): void {
   const sizes = brainSizes(brain), acts = activations(brain, inputs), pos = layout(sizes);
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const project = (p: P3): P2 | null => {
@@ -70,7 +85,7 @@ export function drawNet(ctx: CanvasRenderingContext2D, W: number, H: number, bra
         if (!q) continue;
         const flow = Math.min(1, Math.abs(w[i][j] * a[i]));
         const base = 0.03 + 0.1 * Math.min(1, Math.abs(w[i][j]));
-        const op = base + (0.22 + 0.7 * flash) * flow + 0.06 * flash;
+        const op = (base + (0.22 + 0.7 * flash) * flow + 0.06 * flash) * (life.lines ?? 1);
         if (op < 0.035) continue;
         ctx.strokeStyle = w[i][j] >= 0 ? `rgb(255 196 60 / ${op.toFixed(3)})` : `rgb(70 200 255 / ${op.toFixed(3)})`;
         ctx.lineWidth = (0.8 + 2.6 * flow) * Math.sqrt((p.s + q.s) / 2);
@@ -99,12 +114,54 @@ export function drawNet(ctx: CanvasRenderingContext2D, W: number, H: number, bra
       }
     }
   }
+  // постоянный поток: по каждой связи, где идёт сигнал, бегут импульсы — чем сильнее сигнал, тем чаще и ярче
+  if (life.flow > 0) {
+    const speed = life.speed ?? 1.6;
+    for (let k = 0; k < brain.layers.length; k++) {
+      const w = brain.layers[k].weights, a = acts[k];
+      for (let i = 0; i < w.length; i++) {
+        const p = scr[k][i];
+        if (!p) continue;
+        for (let j = 0; j < w[i].length; j++) {
+          const q = scr[k + 1][j], flow = Math.min(1, Math.abs(w[i][j] * a[i]));
+          if (!q || flow < 0.06) continue;
+          const warm = w[i][j] >= 0, n = flow > 0.5 ? 2 : 1;
+          for (let m = 0; m < n; m++) {
+            const u = (life.time * speed * (0.55 + flow) + phase(k, i, j) + m / n) % 1;
+            const tail = 0.16 + 0.1 * flow, u0 = Math.max(0, u - tail);
+            const hx = p.x + (q.x - p.x) * u, hy = p.y + (q.y - p.y) * u, tx = p.x + (q.x - p.x) * u0, ty = p.y + (q.y - p.y) * u0;
+            const s2 = Math.sqrt(p.s + (q.s - p.s) * u) * (life.spark ?? 1), op = Math.min(1, (0.35 + 0.65 * flow) * life.flow);
+            const g = ctx.createLinearGradient(tx, ty, hx, hy);
+            g.addColorStop(0, 'rgb(0 0 0 / 0)');
+            g.addColorStop(1, warm ? `rgb(255 225 150 / ${op})` : `rgb(170 235 255 / ${op})`);
+            ctx.strokeStyle = g; ctx.lineWidth = (2 + 4 * flow) * s2;
+            ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+            const r = (4 + 7 * flow) * s2;
+            const h = ctx.createRadialGradient(hx, hy, 0, hx, hy, r * 2.5);
+            h.addColorStop(0, `rgb(255 255 255 / ${op})`); h.addColorStop(0.35, warm ? `rgb(255 170 40 / ${0.5 * op})` : `rgb(60 190 255 / ${0.5 * op})`); h.addColorStop(1, 'rgb(0 0 0 / 0)');
+            ctx.fillStyle = h; ctx.fillRect(hx - r * 2.5, hy - r * 2.5, r * 5, r * 5);
+          }
+        }
+      }
+    }
+  }
+  // пылинки: ближние крупнее и быстрее уплывают — так видно глубину и полёт камеры
+  if (life.dust) {
+    for (const d of DUST) {
+      const p = project(d);
+      if (!p || p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue;
+      const r = Math.min(6, 2.2 * p.s), op = Math.min(0.5, 0.9 * p.s) * life.dust;
+      ctx.fillStyle = `rgb(200 220 255 / ${op.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   // нейроны: чем сильнее сигнал, тем ярче ядро; в миг волны — вспышка
   const nodes: { p: P2; v: number; k: number; i: number }[] = [];
   scr.forEach((layer, k) => layer.forEach((p, i) => { if (p) nodes.push({ p, v: acts[k][i], k, i }); }));
   nodes.sort((m, n) => n.p.depth - m.p.depth);
   for (const { p, v, k } of nodes) {
-    const glow = Math.min(1, Math.abs(v)) * 0.7 + flashOf(k) * 0.6, r = 16 * p.s;
+    const beat = life.flow ? 0.25 * life.flow * Math.max(0, Math.sin(life.time * (9 + k * 2.3) + p.x * 0.01)) : 0;
+    const glow = Math.min(1, Math.abs(v)) * 0.7 + flashOf(k) * 0.6 + beat, r = 16 * p.s;
     const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.2);
     const hot = v >= 0;
     g.addColorStop(0, `rgb(255 255 255 / ${Math.min(1, 0.25 + glow)})`);

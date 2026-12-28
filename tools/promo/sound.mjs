@@ -1,4 +1,5 @@
 // Звук трейлера — синтез с нуля, без сэмплов: по cues.json (что и когда звучит) и по мотору героя в кабине.
+// Зал — свёртка с импульсом, как в студии; в конце — шина: компрессор и мягкий ограничитель.
 //   node tools/promo/sound.mjs <папка с cues.json> → promo.wav рядом
 // Всё из seed: один и тот же звук при каждом запуске. Тон мотора — тот же счёт, что в игре (engine/sound/motor.ts).
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -80,15 +81,17 @@ const kit = {
       return bp(noise(), 300 + 4000 * k * k) * Math.sin(Math.PI * k) ** 2;
     }, { gain: 0.6 * gain, pan: (t) => -0.8 + 1.6 * (t / dur), send: 0.25 });
   },
-  /** удар на склейке: низ, щелчок и металлический звон */
+  /** удар на склейке: низ с падающим тоном, треск, глухое тело и низкий гонг — с длинным хвостом в зале */
   hit(at, { gain = 1 }) {
-    const lp = biquad('lp');
-    put(at, 2, (i, t) => {
-      const sub = Math.sin(TAU * (55 * t - 20 * t * t)) * env(t, 0.002, 0.35);
-      const thump = lp(noise(), 2500) * env(t, 0.001, 0.05);
-      const ring = (Math.sin(TAU * 412 * t) + 0.6 * Math.sin(TAU * 1093 * t) + 0.4 * Math.sin(TAU * 2213 * t)) * env(t, 0.001, 0.5) * 0.18;
-      return sub + thump * 0.6 + ring;
-    }, { gain: 0.8 * gain, send: 0.35 });
+    const body = biquad('lp'), crack = biquad('hp');
+    put(at, 3, (i, t) => {
+      const sub = Math.tanh(1.5 * Math.sin(TAU * (34 * t + 40 * (1 - Math.exp(-t * 9)) / 9))) * env(t, 0.002, 0.45);
+      const thud = body(noise(), 2800 * Math.exp(-t * 25) + 220) * env(t, 0.001, 0.09);
+      const snap = crack(noise(), 2200) * env(t, 0.001, 0.018);
+      let gong = 0;
+      for (const [f, a] of [[176, 1], [431, 0.6], [863, 0.35], [1291, 0.25], [2207, 0.15]]) gong += Math.sin(TAU * f * t) * a;
+      return sub + thud * 0.9 + snap * 0.6 + gong * env(t, 0.002, 1.1) * 0.1;
+    }, { gain: 0.85 * gain, send: 0.42 });
   },
   /** глубокий «бум» */
   boom(at, { gain = 1 }) {
@@ -105,8 +108,9 @@ const kit = {
       put(at, 4, (i, t) => {
         let v = 0;
         for (const m of [38, 50, 57, 62]) v += saw(hz(m) * det * t) + saw(hz(m) * det * 1.003 * t);
-        const cut = 180 + 2600 * Math.exp(-t * 1.4) * Math.min(1, t / 0.08);
-        return Math.tanh(f(v * 0.35, cut) * 2.2) * env(t, 0.03, 1.4);
+        const cut = 160 + 2400 * Math.exp(-t * 1.2) * Math.min(1, t / 0.14);
+        const sub = Math.sin(TAU * hz(26) * t) * 0.9;
+        return Math.tanh(f(v * 0.35, cut) * 2.4 + sub) * env(t, 0.04, 1.6) * (1 + 0.04 * Math.sin(TAU * 5.5 * t));
       }, { gain: 0.45 * gain, pan: side, send: 0.45 });
     }
   },
@@ -124,16 +128,23 @@ const kit = {
     const hp = biquad('hp');
     put(at, dur, (i, t) => hp(noise(), 2500) * Math.exp((t - dur) / (dur * 0.25)), { gain: 0.5 * gain, send: 0.5 });
   },
-  /** пульс восьмыми под роем и финалом */
+  /** струнное остинато шестнадцатыми под роем и финалом: ре минор → си-бемоль → фа → до, отрывисто, как смычком */
   pulse(at, { dur, gain = 1 }) {
-    const lp = biquad('lp', 2);
-    const step = 0.25;
-    put(at, dur, (i, t) => {
-      const ph = (t % step) / step;
-      const n = Math.floor(t / step) % 8;
-      const note = [38, 38, 50, 38, 41, 38, 50, 36][n];
-      return lp(saw(hz(note) * t) + saw(hz(note) * 1.005 * t), 300 + 900 * Math.exp(-ph * 5)) * Math.exp(-ph * 3) * 0.5 * Math.min(1, t / 0.5);
-    }, { gain: 0.35 * gain, send: 0.2 });
+    const step = 0.125, chords = [[50, 57, 62], [46, 53, 58], [53, 60, 65], [48, 55, 60]];
+    const figure = [0, 0, 2, 0, 1, 0, 2, 1];
+    for (let s = 0; s * step < dur - 0.01; s++) {
+      const bar = Math.floor(s / 16) % chords.length, m = chords[bar][figure[s % 8]], accent = s % 4 === 0 ? 1 : 0.7;
+      const fade = Math.min(1, (s * step) / 1.5);
+      for (const [o, side, g] of [[0, -0.45, 1], [-12, 0.45, 0.8]]) {
+        const lp = biquad('lp', 1.1), f = hz(m + o);
+        put(at + s * step, 0.2, (i, t) => lp(saw(f * t) + saw(f * 1.006 * t) + saw(f * 0.994 * t), 2600 * Math.exp(-t * 14) + 500) * env(t, 0.004, 0.07), { gain: 0.13 * gain * g * accent * fade, pan: side, send: 0.3 });
+      }
+    }
+    // низ: длинная нота на каждый такт
+    for (let b = 0; b * 2 < dur - 0.01; b++) {
+      const lp = biquad('lp'), f = hz(chords[b % chords.length][0] - 24);
+      put(at + b * 2, 2.1, (i, t) => lp(saw(f * t) + saw(f * 1.004 * t), 220) * Math.min(1, t / 0.05) * Math.min(1, (2.1 - t) / 0.2), { gain: 0.32 * gain * Math.min(1, (b * 2) / 1.5 + 0.3), send: 0.15 });
+    }
   },
   /** машина роя врезалась */
   crunch(at, { gain = 1 }) {
@@ -183,7 +194,7 @@ const kit = {
     for (let s = 0; s < steps; s++) {
       const t0 = at + s * beat / 4, p = s % 16, bar = Math.floor(s / 16);
       if (kick[p]) put(t0, 0.5, (i, t) => Math.tanh(2 * Math.sin(TAU * (48 * t + 90 * (1 - Math.exp(-t * 30)) / 30))) * env(t, 0.001, 0.18), { gain: 0.85, send: 0.05 });
-      if (snare[p]) { const bp = biquad('bp', 0.8); put(t0, 0.4, (i, t) => (bp(noise(), 1800) * 1.4 + Math.sin(TAU * 190 * t) * 0.5) * env(t, 0.001, 0.09), { gain: 0.6, send: 0.35 }); }
+      if (snare[p]) { const bp = biquad('bp', 0.8); put(t0, 0.4, (i, t) => (bp(noise(), 1800) * 1.4 + Math.sin(TAU * (190 - 40 * t) * t) * 0.7) * env(t, 0.001, 0.11), { gain: 0.65, send: 0.45 }); }
       const hp = biquad('hp');
       put(t0, 0.08, (i, t) => hp(noise(), 8000) * env(t, 0.001, p % 2 ? 0.012 : 0.03), { gain: p % 4 === 2 ? 0.26 : 0.14, pan: 0.35, send: 0.1 });
       // в конце каждого второго такта — дробь томов
@@ -242,14 +253,63 @@ const kit = {
       put(at + d, 0.04, (i, t) => Math.sin(TAU * f * t) * Math.exp(-t / 0.008), { gain: 0.08 * gain, pan: -0.8 + 1.6 * (k / 8), send: 0.45 });
     }
   },
-  /** удар сердца: «тук-тук» — низкий толчок с падающим тоном и мягкий щелчок; второй удар тише */
+  /**
+   * удар сердца: «тук-ТУК». Низ с падающим тоном (его чувствуешь), глухой стук 160 Гц и щелчок (их слышно даже
+   * в динамике ноутбука), всё через перегруз — появляются обертоны. Второй удар тише и ниже
+   */
   heart(at, { gain = 1 }) {
-    for (const [d, g] of [[0, 1], [0.26, 0.62]]) {
-      const lp = biquad('lp');
-      put(at + d, 0.5, (i, t) => {
-        const f = 38 + 52 * Math.exp(-t * 22);
-        return (Math.sin(TAU * f * t) * 1.2 + lp(noise(), 120) * 0.6) * env(t, 0.004, 0.11);
-      }, { gain: 0.9 * gain * g, send: 0.18 });
+    for (const [d, g, f0] of [[0, 1, 50], [0.27, 0.74, 44]]) {
+      const knock = biquad('bp', 1.4), click = biquad('lp', 0.7);
+      put(at + d, 0.9, (i, t) => {
+        const sub = Math.sin(TAU * (f0 * t + 90 * (1 - Math.exp(-t * 32)) / 32)) * env(t, 0.003, 0.2);
+        const body = knock(noise(), 160) * env(t, 0.001, 0.05) * 1.8;
+        const tap = click(noise(), 1800) * Math.exp(-t / 0.004) * 0.7;
+        return Math.tanh((sub * 1.5 + body + tap) * 1.8);
+      }, { gain: 1.25 * gain * g, send: 0.22 });
+    }
+  },
+  /** низ проваливается: синус с 90 до 26 Гц — пол уходит из-под ног */
+  subdrop(at, { gain = 1, dur = 1.4 }) {
+    put(at, dur, (i, t) => {
+      const k = t / dur;
+      return Math.tanh(1.8 * Math.sin(TAU * (90 * t - 64 * dur * (k * k) / 2))) * Math.min(1, t / 0.01) * (1 - k) ** 1.5;
+    }, { gain: 0.9 * gain, send: 0.1 });
+  },
+  /** вдох перед ударом: тарелка и аккорд задом наперёд, обрываются ровно на at */
+  swell(at, { dur = 1.2, gain = 1 }) {
+    const hp = biquad('hp'), lp = biquad('lp');
+    put(at - dur, dur, (i, t) => {
+      const k = t / dur, rise = Math.exp((k - 1) * 4.5);
+      let tone = 0;
+      for (const m of [50, 57, 62, 65]) tone += Math.sin(TAU * hz(m) * t);
+      return (hp(noise(), 1800 + 5000 * k) * 0.8 + lp(tone * 0.25, 300 + 3000 * k)) * rise;
+    }, { gain: 0.55 * gain, send: 0.55 });
+  },
+  /** тёмная нота рояля в низу: молоточек, гудящие струны с неровными обертонами, долгий хвост */
+  piano(at, { gain = 1, pitch = 26 }) {
+    for (const [m, g] of [[pitch, 1], [pitch + 12, 0.55], [pitch + 19, 0.18]]) {
+      const f0 = hz(m), parts = Array.from({ length: 10 }, (_, n) => ({ f: (n + 1) * f0 * Math.sqrt(1 + 0.0004 * (n + 1) ** 2), a: 1 / (n + 1) ** 1.1, d: 2.8 / (1 + n * 0.45) }));
+      put(at, 4.5, (i, t) => {
+        let v = 0;
+        for (const p of parts) v += Math.sin(TAU * p.f * t) * p.a * Math.exp(-t / p.d);
+        return v * Math.min(1, t / 0.004) * 0.35;
+      }, { gain: 0.75 * gain * g, send: 0.5 });
+    }
+    const lp = biquad('lp');
+    put(at, 0.05, (i, t) => lp(noise(), 900) * Math.exp(-t / 0.01), { gain: 0.3 * gain, send: 0.3 });
+  },
+  /** струны дрожат тремоло: тесное созвучие (полутон — тревога), растёт к концу */
+  tension(at, { dur = 6, gain = 1 }) {
+    for (const [side, det] of [[-0.6, 0.997], [0.6, 1.003]]) {
+      const lp = biquad('lp', 0.9), phs = [38, 45, 50, 51, 57].map(() => rnd());
+      put(at, dur + 0.3, (i, t) => {
+        const k = Math.min(1, t / dur);
+        let v = 0;
+        [38, 45, 50, 51, 57].forEach((m, n) => { v += saw(hz(m) * det * (1 + 0.002 * Math.sin(t * 5 + n)) * t + phs[n]); });
+        const trem = 0.55 + 0.45 * Math.abs(Math.sin(TAU * (9 + 3 * k) * t + side));
+        const out = t > dur ? Math.max(0, 1 - (t - dur) / 0.3) : 1;
+        return lp(v * 0.2, 250 + 2600 * k * k) * trem * (0.08 + 0.92 * k ** 2.2) * Math.min(1, t / 0.8) * out;
+      }, { gain: 0.42 * gain, pan: side, send: 0.45 });
     }
   },
   /** кинескоп включается: глухой удар, писк строчной развёртки, треск разряда */
@@ -290,6 +350,8 @@ const kit = {
   /** финальный аккорд под логотип */
   stinger(at, { gain = 1 }) {
     kit.braam(at, { gain: 1.1 * gain });
+    kit.hit(at, { gain: 0.9 * gain });
+    kit.piano(at, { pitch: 26, gain: 1.1 * gain });
     const lp = biquad('lp');
     put(at, 6.5, (i, t) => {
       let v = 0;
@@ -333,44 +395,87 @@ for (const c of cues) {
   }
 }
 
-// ── зал: реверберация Шрёдера (гребёнки + фазовращатели), у каналов разные задержки ──
-function reverb(input, spread) {
-  const out = new Float32Array(LEN);
-  const combs = [1557, 1617, 1491, 1422, 1277, 1356].map((d) => ({ buf: new Float32Array(d + spread), i: 0, store: 0 }));
-  const alls = [225, 556, 441].map((d) => ({ buf: new Float32Array(d + spread), i: 0 }));
-  for (let k = 0; k < LEN; k++) {
-    const x = input[k];
-    let s = 0;
-    for (const c of combs) {
-      const y = c.buf[c.i];
-      c.store = y * 0.75 + c.store * 0.25; // глушим верха в хвосте
-      c.buf[c.i] = x + c.store * 0.86;
-      c.i = (c.i + 1) % c.buf.length;
-      s += y;
+// ── зал: свёртка с импульсом. Импульс — как у настоящего зала: пауза, ранние отражения от стен,
+//    потом густой хвост, который глохнет и темнеет (верха гаснут быстрее) ──
+function impulse(seconds, salt) {
+  const n = Math.floor(seconds * RATE), ir = new Float64Array(n), pre = Math.floor(0.02 * RATE);
+  let s = salt;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 * 2 - 1; };
+  for (let k = 0; k < 14; k++) ir[pre + Math.floor((0.004 + r() * r() * 0.07 + 0.03) * RATE)] += r() * 0.5;
+  let lp = 0;
+  for (let i = pre; i < n; i++) {
+    const t = (i - pre) / RATE, cut = 9000 * Math.exp(-t * 1.1) + 1200, a = 1 - Math.exp(-TAU * cut / RATE);
+    lp += a * (r() - lp);
+    ir[i] += lp * Math.exp(-6.9 * t / 2.9) * Math.min(1, t / 0.05);
+  }
+  let e = 0;
+  for (const v of ir) e += v * v;
+  const g = 1 / Math.sqrt(e);
+  return ir.map((v) => v * g);
+}
+/** Быстрое преобразование Фурье на месте (основание 2) */
+function fft(re, im, inverse) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (TAU / len) * (inverse ? 1 : -1), wr = Math.cos(ang), wi = Math.sin(ang), half = len >> 1;
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let j = 0; j < half; j++) {
+        const a = i + j, b = a + half;
+        const vr = re[b] * cr - im[b] * ci, vi = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - vr; im[b] = im[a] - vi; re[a] += vr; im[a] += vi;
+        const nc = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nc;
+      }
     }
-    s *= 0.15;
-    for (const a of alls) {
-      const y = a.buf[a.i];
-      a.buf[a.i] = s + y * 0.5;
-      a.i = (a.i + 1) % a.buf.length;
-      s = y - s * 0.5;
-    }
-    out[k] = s;
+  }
+  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+}
+/** Свёртка кусками (перекрытие со сложением): весь звук через импульс зала */
+function convolve(input, ir) {
+  const B = 1 << 18, N = B * 2, out = new Float32Array(LEN);
+  const hr = new Float64Array(N), hi = new Float64Array(N);
+  hr.set(ir.subarray(0, Math.min(ir.length, B)));
+  fft(hr, hi, false);
+  const xr = new Float64Array(N), xi = new Float64Array(N);
+  for (let at = 0; at < LEN; at += B) {
+    xr.fill(0); xi.fill(0);
+    for (let i = 0; i < B && at + i < LEN; i++) xr[i] = input[at + i];
+    fft(xr, xi, false);
+    for (let i = 0; i < N; i++) { const r = xr[i] * hr[i] - xi[i] * hi[i]; xi[i] = xr[i] * hi[i] + xi[i] * hr[i]; xr[i] = r; }
+    fft(xr, xi, true);
+    for (let i = 0; i < N && at + i < LEN; i++) out[at + i] += xr[i];
   }
   return out;
 }
-const hall = [reverb(wet[0], 0), reverb(wet[1], 23)];
+const hall = [convolve(wet[0], impulse(3.2, 11)), convolve(wet[1], impulse(3.2, 97))];
 
-// ── сведение: сухое + зал, мягкий ограничитель, нормировка ──
+// ── сведение: сухое + зал → шина: компрессор «склеивает» звук, мягкий ограничитель срезает пики ──
 const mix = [new Float32Array(LEN), new Float32Array(LEN)];
-let peak = 0;
-for (let ch = 0; ch < 2; ch++) {
+for (let ch = 0; ch < 2; ch++) for (let k = 0; k < LEN; k++) mix[ch][k] = dry[ch][k] + hall[ch][k] * 0.9;
+{
+  let level = 0, gainDb = 0;
+  const att = Math.exp(-1 / (0.01 * RATE)), rel = Math.exp(-1 / (0.18 * RATE)), threshold = -14, ratio = 3;
+  let ref = 0;
+  for (let k = 0; k < LEN; k++) ref = Math.max(ref, Math.abs(mix[0][k]), Math.abs(mix[1][k]));
   for (let k = 0; k < LEN; k++) {
-    const v = Math.tanh((dry[ch][k] + hall[ch][k] * 1.2) * 0.9);
-    mix[ch][k] = v;
-    peak = Math.max(peak, Math.abs(v));
+    const x = Math.max(Math.abs(mix[0][k]), Math.abs(mix[1][k])) / ref;
+    level = x > level ? att * level + (1 - att) * x : rel * level + (1 - rel) * x;
+    const db = 20 * Math.log10(level + 1e-9), over = Math.max(0, db - threshold);
+    gainDb = -over * (1 - 1 / ratio);
+    const g = 10 ** (gainDb / 20);
+    mix[0][k] *= g; mix[1][k] *= g;
   }
 }
+let peak = 0;
+for (let ch = 0; ch < 2; ch++) for (let k = 0; k < LEN; k++) peak = Math.max(peak, Math.abs(mix[ch][k]));
+for (let ch = 0; ch < 2; ch++) for (let k = 0; k < LEN; k++) { mix[ch][k] = Math.tanh(mix[ch][k] / peak * 1.6) / Math.tanh(1.6); }
+peak = 1;
 const norm = 0.89 / peak; // −1 дБ
 const fadeOut = Math.floor(0.5 * RATE);
 const pcm = Buffer.alloc(LEN * 4);
@@ -384,4 +489,5 @@ head.write('fmt ', 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); h
 head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(16, 34);
 head.write('data', 36); head.writeUInt32LE(pcm.length, 40);
 writeFileSync(join(dir, 'promo.wav'), Buffer.concat([head, pcm]));
-console.log('звук готов:', join(dir, 'promo.wav'), `пик до нормировки ${peak.toFixed(2)}`);
+const rms = (a) => Math.sqrt(a.reduce((m, v) => m + v * v, 0) / a.length);
+console.log('звук готов:', join(dir, 'promo.wav'), `зал к сухому: ${(20 * Math.log10(rms(hall[0]) * 0.9 / rms(dry[0]))).toFixed(1)} дБ`);

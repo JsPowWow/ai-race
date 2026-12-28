@@ -1,4 +1,4 @@
-// Трейлер AI Race: 87 секунд, 1920×1080, 30 кадров в секунду — из настоящего движка игры.
+// Трейлер AI Race: 97 секунд, 1920×1080, 30 кадров в секунду — из настоящего движка игры.
 // Кадры рисуются строго по порядку: promo.frame(n) двигает заезды и рисует кадр n. Всё из seed —
 // один и тот же трейлер при каждом запуске. Звук синтезирует tools/promo/sound.mjs по promo.cues и promo.engine.
 // Запуск — node tools/promo/render.mjs (поднимает Vite, Chromium рисует, ffmpeg склеивает).
@@ -19,6 +19,7 @@ import { useWorld, drawWeather, type WorldName } from './worlds.ts';
 import { drawPresents, presentsClicks, PRESENTS } from './presents.ts';
 import { skyUnder } from './sky.ts';
 import { drawNet, neuronAt, type NetCam } from './brain3d.ts';
+import { drawFlares, vehiclesOf, streaks, whip } from './cinema.ts';
 
 export const FPS = 30;
 export const W = 1920, H = 1080;
@@ -27,8 +28,8 @@ const BEAT = 60 / BPM;
 
 // ── время ──
 const T = {
-  intro: 0, open: PRESENTS.end, vision: 11, brain: 17, gen1: 21, gen60: 26, title: 30.5,
-  montage: 33, final: 71, logo: 80, end: 87,
+  intro: 0, open: PRESENTS.end, vision: 11, brain: 17, gen1: 21, gen12: 27, gen60: 31, title: 37,
+  montage: 39.5, final: 81.5, logo: 90.5, end: 97.5,
 };
 export const DURATION = T.end;
 
@@ -219,10 +220,27 @@ class Ride {
   }
 }
 
+/**
+ * Камера-стабилизатор: машина стоит в кадре на одной высоте, а качается мир. В игре камера на горке
+ * меняет наклон рывком — на вершине машина прыгала по кадру, и смаз рисовал её дважды
+ */
+const carScreenY = new WeakMap<object, number>();
+function steady(chase: Chase, car: Car, ground: Ground | null): View {
+  const flat = viewOf({ ...chase, bob: 0 }, layer, ground);
+  const at = project(flat, car.x, car.y, 12);
+  if (!at || !ground) return viewOf(chase, layer, ground);
+  const want = carScreenY.get(chase) ?? at.y;
+  const y = lerp(want, H * 0.8, 0.04); // медленно возвращается на своё место, без рывков
+  carScreenY.set(chase, y);
+  return viewOf({ ...chase, pitch: chase.pitch + (y - at.y) / flat.focal }, layer, ground);
+}
+/** Сколько света от фар в этом мире: ночью — во всю силу, днём — чуть-чуть */
+let lights = 1;
+
 /** Вид из машины: камера на пружине, как в игре */
 class Cockpit {
   chase = new Chase();
-  ride: Ride; color: string; body: BodyKind;
+  ride: Ride; color: string; body: BodyKind; view: View | null = null;
   constructor(ride: Ride, color: string, body: BodyKind) { this.ride = ride; this.color = color; this.body = body; }
   warm(ticks: number, before: number): void {
     // подъехать к нужному месту без рисунка; последние кадры — с камерой, чтобы она успела встать за машиной
@@ -235,11 +253,11 @@ class Cockpit {
     const ground = groundOf(track);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    const view = viewOf(this.chase, layer, ground);
-    drawCockpit(ctx, track, view, {
-      me: { car, color: this.color, body: this.body }, traffic: trafficAt(track, track.traffic, tick), tick, dpr: 1.4, rays: true,
-    });
+    const view = (this.view = steady(this.chase, car, ground));
+    const traffic = trafficAt(track, track.traffic, tick);
+    drawCockpit(ctx, track, view, { me: { car, color: this.color, body: this.body }, traffic, tick, dpr: 1.4, rays: true });
     skyUnder(ctx, view, skyOf, W);
+    drawFlares(ctx, view, vehiclesOf([car], traffic), lights);
   }
 }
 
@@ -312,6 +330,15 @@ const OPEN_BEATS = HEART.filter((b) => b < T.vision);
 const OPEN_GO = OPEN_BEATS[5] - T.open; // на шестом ударе машина трогается
 HEART.forEach((b) => cue(b, 'heart', { gain: b < T.vision ? 0.75 + 0.25 * (b - T.open) / (T.vision - T.open) : 0.6 }));
 cue(T.open + OPEN_GO, 'whoosh', { gain: 0.5 });
+// вокруг сердца — как в трейлерах: струны дрожат и растут, на каждую надпись — тёмная нота рояля,
+// перед надписью — вдох задом наперёд, машина трогается — низ проваливается
+cue(T.open + 0.3, 'tension', { dur: T.vision - T.open - 0.6 });
+[1, 3, 5].forEach((k, i) => cue(OPEN_BEATS[k], 'piano', { pitch: [26, 24, 26][i], gain: [0.8, 0.9, 1.2][i] }));
+cue(OPEN_BEATS[3], 'swell', { dur: 1.0, gain: 0.6 });
+cue(OPEN_BEATS[5], 'swell', { dur: 1.3, gain: 0.85 });
+cue(T.open + OPEN_GO, 'subdrop', { gain: 0.8 });
+cue(T.vision, 'swell', { dur: 1.4, gain: 0.9 });
+cue(T.vision + 0.75, 'subdrop', { gain: 0.7, dur: 1.2 });
 
 function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   r = Math.min(r, w / 2, h / 2);
@@ -405,14 +432,18 @@ function swarmShot(from: number, to: number, amount: number, rate: number, speed
 }
 // хаос: первые секунды — рапидом и крупно, видно, как машины летят в бордюр и крутятся
 // хаос — в снегопад, эволюция — рекой по закатной пустыне
-swarmShot(T.gen1, T.gen60, 2.0, 1, (t) => (t < 0.3 ? 2 : t < 3.0 ? 0.7 : lerp(0.7, 2.4, ease((t - 3.0) / 0.6))), (k) => lerp(2.1, 1.4, ease((k - 0.55) / 0.4)), 0, 64);
+swarmShot(T.gen1, T.gen12, 2.0, 1, (t) => (t < 0.3 ? 2 : t < 3.8 ? 0.7 : lerp(0.7, 2.4, ease((t - 3.8) / 0.8))), (k) => lerp(2.1, 1.4, ease((k - 0.6) / 0.35)), 0, 64);
 inWorld('winter');
-swarmShot(T.gen60, T.title, 0.12, 0.5, 5, [1.8, 1.05], 4, 120);
+// отбор: половина уже держит дорогу, остальные ещё вылетают — ночью, под фарами
+swarmShot(T.gen12, T.gen60, 0.55, 0.8, 3, [1.6, 1.2], 2, 90);
+inWorld('night');
+swarmShot(T.gen60, T.title, 0.12, 0.5, 5, [1.9, 1.05], 4, 120);
 inWorld('desert');
 cue(T.gen1 - 1.6, 'riser', { dur: 1.6 });
 cue(T.gen1, 'braam', { gain: 1 });
 cue(T.gen1, 'boom', { gain: 1 });
-cue(T.gen60, 'hit', { gain: 0.9 });
+cue(T.gen12, 'hit', { gain: 0.8 }); cue(T.gen12 - 0.18, 'whoosh', { gain: 0.6 });
+cue(T.gen60, 'hit', { gain: 0.9 }); cue(T.gen60 - 0.18, 'whoosh', { gain: 0.6 });
 cue(T.gen1, 'pulse', { dur: T.title - T.gen1 });
 cue(T.title - 1.6, 'riser', { dur: 1.6 });
 
@@ -626,6 +657,7 @@ function topShot(from: number, to: number, track: Track, startTick: number, zoom
 }
 
 const M = T.montage, BAR = 4 * BEAT, SHOT = 2 * BAR; // такт — 2 с, сцена монтажа — 4 с
+const A = M + SHOT; // первая сцена монтажа — мозг на полном ходу, за ней — трассы
 
 // ── тишина: Бабушка на минивэне, солнечный день, никуда не торопится ──
 const lane = getTrainingTrack('snake');
@@ -718,28 +750,71 @@ function flyoutShot(from: number, to: number): void {
         traffic: trafficAt(raceTrack, raceTrack.traffic, tick), tick, dpr: 1.4, rays: t < FLY.swing + 0.6,
       });
       skyUnder(ctx, view, skyOf, W);
+      drawFlares(ctx, view, vehiclesOf([car, ...pack.map((r) => r.car)], trafficAt(raceTrack, raceTrack.traffic, tick)), lights);
     },
   });
   cue(from + FLY.swing, 'whoosh', { gain: 0.8, dur: 1.4 });
   cue(from + FLY.front - 0.1, 'hit', { gain: 0.7 });
 }
 
+// ── мозг на полном ходу: камера летит сквозь сеть от сенсоров к кнопкам, по связям бегут импульсы ──
+// «ВИДИТ» — над входами, «ДУМАЕТ» — внутри, «ЖМЁТ» — у кнопок; машина в это время режет серпантин
+function brainRush(from: number, to: number): void {
+  const len = to - from, L = HERO.brain.layers.length;
+  const x0 = neuronAt(HERO.brain, 0, 0).x, x1 = neuronAt(HERO.brain, L, 0).x;
+  const beats: number[] = [];
+  for (let b = from; b < to - 0.01; b += BEAT) beats.push(b);
+  shots.push({
+    from, to, hud: true, world: 'neon',
+    enter() {
+      cock = new Cockpit(new Ride(serpentine, HERO), HERO.color, HERO.body);
+      cock.warm(900, 50);
+      engineOn = false; slowmo = 0;
+    },
+    draw(t) {
+      cock.ride.step(2); cock.follow();
+      cock.draw();
+      cctx.drawImage(layer, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#03030a'; ctx.fillRect(0, 0, W, H);
+      ctx.filter = 'blur(10px) brightness(0.45) saturate(1.5)';
+      ctx.drawImage(chaseLayer, 0, 0);
+      ctx.filter = 'none';
+      const u = t / len, fly = ease(u);
+      const cam: NetCam = {
+        dist: 1080 - 340 * Math.sin(Math.PI * u),
+        yaw: lerp(0.9, -0.8, fly),
+        pitch: 0.2 + 0.12 * Math.sin(Math.PI * 2 * u),
+        aim: { x: lerp(x0 + 60, x1 + 160, fly), y: 0, z: 0 },
+        focal: 1200,
+      };
+      const waves = beats.map((b) => from + t - b).filter((w) => w >= 0 && w < 1.2);
+      drawNet(ctx, W, H, HERO.brain, cock.ride.car.lastInputs ?? [], cam, waves, MONO_FONT, Math.min(1, t / 0.12), { time: from + t, flow: 1, speed: 2.4, dust: 1, lines: 0.5, spark: 1.5 });
+    },
+  });
+  beats.forEach((b, i) => { if (i % 2 === 0) cue(b, 'synapse', { gain: 0.7 }); });
+  cue(from, 'hit', { gain: 1 });
+  cue(from, 'braam', { gain: 1 });
+  cue(to - 0.5, 'reverse', { dur: 0.5, gain: 0.7 });
+}
+brainRush(M, A);
+
 const crestTick = findTick(hills, HERO, (c) => c.air > 0.9);
 // горки без замедления: подъём, вершина, нырок вниз — за гребнем дорога пропадает, на рапиде кадр будто замирал
-cockpitShot(M, M + SHOT, hills, crestTick - 110, { look: { color: '#ff6a00', body: 'pickup' } });
+cockpitShot(A, A + SHOT, hills, crestTick - 110, { look: { color: '#ff6a00', body: 'pickup' } });
 inWorld('autumn');
 // встречка: близнец уходит влево на 480-м тике и через ~34 тика бьётся в лоб (подобрано перебором); удар — на ~1,8 с
 const TWIN = { ...reckless(HERO, 480, 14, -1), color: '#ff3b30' };
-wipeoutShot(M + SHOT, M + 2 * SHOT, highway, 404, 1.7, TWIN, 34);
+wipeoutShot(A + SHOT, A + 2 * SHOT, highway, 404, 1.7, TWIN, 34);
 inWorld('neon');
 const forkTick = findTick(maze, HERO, (c) => c.zone !== null);
-topShot(M + 2 * SHOT, M + 3 * SHOT, maze, Math.max(0, forkTick - 170), 1.25, [], 2, { color: '#19e3c4', body: 'sport' });
+topShot(A + 2 * SHOT, A + 3 * SHOT, maze, Math.max(0, forkTick - 170), 1.25, [], 2, { color: '#19e3c4', body: 'sport' });
 inWorld('desert');
 // без тормозов: на 320-м тике газ в пол, руль замер — через ~38 тиков бордюр (подобрано перебором); удар — на ~1,9 с
-cockpitShot(M + 3 * SHOT, M + 4 * SHOT, serpentine, 244, { driver: reckless(HERO, 320, 0, 0), bumps: 1, look: { color: '#2f7bff', body: 'hatch' } });
+cockpitShot(A + 3 * SHOT, A + 4 * SHOT, serpentine, 244, { driver: reckless(HERO, 320, 0, 0), bumps: 1, look: { color: '#2f7bff', body: 'hatch' } });
 inWorld('winter');
 // посреди рёва — тишина: солнечный день, Бабушка едет не спеша (два такта), потом скрежет пластинки — и обратно
-const CALM = M + 4 * SHOT, CALM_END = CALM + 2 * BAR;
+const CALM = A + 4 * SHOT, CALM_END = CALM + 2 * BAR;
 calmShot(CALM, CALM_END);
 flyoutShot(CALM_END, CALM_END + 5 * BAR);
 inWorld('neon');
@@ -756,7 +831,7 @@ inWorld('autumn');
 
 cue(M, 'drums', { dur: CALM - M });
 cue(CALM_END, 'drums', { dur: T.final - CALM_END - 0.5 });
-for (const at of [M, M + SHOT, M + 2 * SHOT, M + 3 * SHOT, FAST]) { cue(at, 'hit', { gain: at === M ? 1 : 0.75 }); cue(at - 0.18, 'whoosh', { gain: 0.6 }); }
+for (const at of [A, A + SHOT, A + 2 * SHOT, A + 3 * SHOT, FAST]) { cue(at, 'hit', { gain: at === A ? 1 : 0.75 }); cue(at - 0.18, 'whoosh', { gain: 0.6 }); }
 for (let k = 1; k < 4; k++) { cue(FAST + k * BAR, 'hit', { gain: 0.6 }); cue(FAST + k * BAR - 0.18, 'whoosh', { gain: 0.45 }); }
 cue(CALM + 0.12, 'calm', { dur: CALM_END - CALM - 0.12 });
 cue(CALM_END - 0.42, 'scratch', { gain: 1 });
@@ -902,7 +977,7 @@ function visionShot(from: number, to: number): void {
   /** Рамки, прицел, терминал, сенсоры и окно «анализ цели» */
   function hud(t: number): void {
     const ink = 'rgb(255 236 228)', dim = 'rgb(255 170 150 / 0.8)';
-    const car = cock.ride.car, view = viewOf(cock.chase, layer, groundOf(highway));
+    const car = cock.ride.car, view = cock.view ?? viewOf(cock.chase, layer, groundOf(highway));
     const all = near(), seen: Target[] = [];
     // рамки-прицелы на машинах потока
     ctx.lineWidth = 3; ctx.font = `700 24px ${MONO_FONT}`; ctx.textBaseline = 'alphabetic';
@@ -1076,7 +1151,7 @@ function brainShot(from: number, to: number): void {
         focal: 1250,
       };
       const waves = beats.map((b) => from + t - b).filter((w) => w >= 0 && w < 1.2);
-      drawNet(ctx, W, H, HERO.brain, cock.ride.car.lastInputs ?? [], cam, waves, MONO_FONT, Math.min(1, t / 0.15));
+      drawNet(ctx, W, H, HERO.brain, cock.ride.car.lastInputs ?? [], cam, waves, MONO_FONT, Math.min(1, t / 0.15), { time: from + t, flow: 0.45 * ease((t - 0.6) / 1.2), speed: 1.2, dust: 0.6 * bloom });
     },
   });
   beats.forEach((b) => cue(b, 'synapse', { gain: 0.9 }));
@@ -1274,13 +1349,17 @@ const titles: Title[] = [
   { at: OPEN_BEATS[5], until: T.vision - 0.1, text: 'ОБУЧЕННАЯ ТОБОЙ', style: 'whisper', y: H * 0.74, color: '#ffd60a' },
   { at: T.brain + 0.75, until: T.brain + 2.0 - 0.05, text: '60 РЕШЕНИЙ', style: 'slam', y: H * 0.13 },
   { at: T.brain + 2.0, until: T.gen1 - 0.3, text: 'В СЕКУНДУ', style: 'slam', y: H * 0.13 },
-  { at: T.gen1 + 0.15, until: T.gen60 - 0.05, text: 'ХАОС', style: 'slam', y: H * 0.8 },
+  { at: T.gen1 + 0.15, until: T.gen12 - 0.05, text: 'ХАОС', style: 'slam', y: H * 0.8 },
+  { at: T.gen12 + 0.1, until: T.gen60 - 0.05, text: 'ОТБОР', style: 'slam', y: H * 0.8 },
   { at: T.gen60 + 0.1, until: T.title - 0.05, text: 'ЭВОЛЮЦИЯ', style: 'slam', y: H * 0.8 },
   { at: T.title, until: T.montage - 0.05, text: 'ОНИ УЧАТСЯ САМИ', style: 'mega' },
-  { at: M + 0.05, until: M + SHOT - 0.05, text: 'ГОРКИ', style: 'slam', y: H * 0.2 },
-  { at: M + SHOT, until: M + 2 * SHOT - 0.05, text: 'ВСТРЕЧКА', style: 'slam', y: H * 0.2 },
-  { at: M + 2 * SHOT, until: M + 3 * SHOT - 0.05, text: 'РАЗВИЛКИ', style: 'slam', y: H * 0.2 },
-  { at: M + 3 * SHOT, until: M + 4 * SHOT - 0.05, text: 'БЕЗ ТОРМОЗОВ', style: 'slam', y: H * 0.2 },
+  { at: M + 0.05, until: M + 1.3, text: 'ВИДИТ', style: 'slam', y: H * 0.86 },
+  { at: M + 1.35, until: M + 2.6, text: 'ДУМАЕТ', style: 'slam', y: H * 0.86 },
+  { at: M + 2.65, until: A - 0.05, text: 'ЖМЁТ', style: 'slam', y: H * 0.86, color: '#ffd60a' },
+  { at: A + 0.05, until: A + SHOT - 0.05, text: 'ГОРКИ', style: 'slam', y: H * 0.2 },
+  { at: A + SHOT, until: A + 2 * SHOT - 0.05, text: 'ВСТРЕЧКА', style: 'slam', y: H * 0.2 },
+  { at: A + 2 * SHOT, until: A + 3 * SHOT - 0.05, text: 'РАЗВИЛКИ', style: 'slam', y: H * 0.2 },
+  { at: A + 3 * SHOT, until: A + 4 * SHOT - 0.05, text: 'БЕЗ ТОРМОЗОВ', style: 'slam', y: H * 0.2 },
   { at: CALM + 0.5, until: CALM + 1.9, text: 'ТЕМ ВРЕМЕНЕМ', style: 'whisper', y: H * 0.8, color: '#2a2620', light: true },
   { at: CALM + 2.0, until: CALM_END - 0.45, text: 'БАБУШКА НЕ СПЕШИТ', style: 'whisper', y: H * 0.8, color: '#2a2620', light: true },
   { at: CALM_END + FLY.front + 0.4, until: FAST - 0.05, text: 'БОТЫ НЕ ЖДУТ', style: 'slam', y: H * 0.14 },
@@ -1332,11 +1411,12 @@ function drawTitles(time: number): void {
   }
 }
 
-/** Счётчик поколений роя: сверху слева, крупно — 001, потом сразу 060 */
+/** Счётчик поколений роя: сверху слева, крупно — 001, потом щёлкает к 012 и к 060 */
 function drawGeneration(time: number): void {
   if (time < T.gen1 || time >= T.title) return;
-  const late = time >= T.gen60, since = time - (late ? T.gen60 : T.gen1);
-  const shown = late ? Math.round(lerp(1, 60, easeOut(since / 0.35))) : 1;
+  const stage = time >= T.gen60 ? [T.gen60, 12, 60] : time >= T.gen12 ? [T.gen12, 1, 12] : [T.gen1, 1, 1];
+  const since = time - stage[0];
+  const shown = Math.round(lerp(stage[1], stage[2], easeOut(since / 0.35)));
   octx.save();
   octx.fillStyle = 'rgb(8 10 16 / 0.82)';
   roundRect(octx, 50, 46, 430, 170, 22); octx.fill();
@@ -1365,7 +1445,7 @@ const prev = Object.assign(document.createElement('canvas'), { width: W, height:
 const pctx = prev.getContext('2d')!;
 let prevReady = false;
 
-function lens(top: boolean, blur: number, glow = 0.55): void {
+function lens(top: boolean, blur: number, glow = 0.55, streak = 0): void {
   // 1. глубина резкости: сверху и снизу кадра — размыто, середина резкая
   if (top) {
     hctx.filter = 'blur(5px)';
@@ -1401,6 +1481,8 @@ function lens(top: boolean, blur: number, glow = 0.55): void {
   ctx.drawImage(glowB, 0, 0, W, H);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
+  // 4. анаморфные полосы от фар и искр
+  streaks(ctx, glowA, W, H, streak);
 }
 
 /** Цвет «как в кино» — у каждого мира свой: ночью бирюза с оранжевым, в неоне — циан с розовым */
@@ -1427,7 +1509,10 @@ const grains = Array.from({ length: 6 }, () => {
   return g;
 });
 
-const cutTimes = [T.vision, T.gen1, T.gen60, T.title, T.final, T.logo, M, M + SHOT, M + 2 * SHOT, M + 3 * SHOT, CALM_END, FAST, FAST + BAR, FAST + 2 * BAR, FAST + 3 * BAR]; // в тишину режем без вспышки
+const cutTimes = [T.vision, T.gen1, T.gen12, T.gen60, T.title, T.final, T.logo, M, A, A + SHOT, A + 2 * SHOT, A + 3 * SHOT, CALM_END, FAST, FAST + BAR, FAST + 2 * BAR, FAST + 3 * BAR]; // в тишину режем без вспышки
+/** Склейки «вжик» — между сценами одного ряда: этапы роя, трассы монтажа, нарезка в конце */
+const whips = [T.gen12, T.gen60, A + SHOT, A + 2 * SHOT, A + 3 * SHOT, FAST + BAR, FAST + 2 * BAR, FAST + 3 * BAR];
+const WHIP = 0.14;
 const bigHits = [T.gen1, T.title, T.final, T.logo, M, CALM_END];
 let current: Shot | null = null;
 const shotStarted = new Set<Shot>();
@@ -1443,12 +1528,13 @@ function frame(n: number, encode = true): string {
   // обстановка: тихая сцена — солнечный день, остальное — ночь игры или свой мир
   skyOf = shot.world ?? (shot.calm ? 'day' : 'night');
   const world = useWorld(skyOf);
+  lights = world.theme === 'dark' ? 1 : 0.3;
   const local = time - shot.from;
   ctx.save();
   shot.draw(local, n);
   ctx.restore();
   // кадр-плашка (заставка, логотип) — без смаза: там текст
-  if (!shot.raw) lens(!!shot.top, shot.flat || shot.calm || shot.hud ? 0 : slowmo > 0.5 ? 0.45 : 0.28, shot.flat ? 0.55 : world.glow);
+  if (!shot.raw) lens(!!shot.top, shot.flat || shot.calm || shot.hud ? 0 : slowmo > 0.5 ? 0.45 : 0.28, shot.flat ? 0.55 : world.glow, shot.flat || shot.calm ? 0 : lights * 0.55);
   if (!shot.flat && !shot.hud) drawWeather(ctx, world, W, H, !!shot.top, slowmo > 0.5 ? 0.35 : 1);
   // звук мотора — только в кабине
   const car = engineOn && cock ? cock.ride.car : null;
@@ -1474,8 +1560,12 @@ function frame(n: number, encode = true): string {
   octx.save();
   octx.translate(W / 2 + sx, H / 2 + sy); octx.scale(1 + punch, 1 + punch); octx.rotate(roll); octx.translate(-W / 2, -H / 2);
   if (roll) octx.scale(1 + Math.abs(roll) * 1.2, 1 + Math.abs(roll) * 1.2); // повёрнутый кадр не открывает углы
+  // склейка «вжик»: вокруг смены сцены кадр смазан вбок
+  const near = whips.map((c, i) => ({ d: time - c, dir: i % 2 ? -1 : 1 })).find((w) => Math.abs(w.d) < WHIP);
+  const whipK = near ? 1 - Math.abs(near.d) / WHIP : 0;
+  if (whipK > 0.05) whip(octx, layer, whipK, near!.dir);
   // хроматическая «двоина» на ударе
-  if (chroma > 0.5) {
+  else if (chroma > 0.5) {
     octx.globalAlpha = 0.5;
     octx.drawImage(layer, -chroma, 0);
     octx.globalCompositeOperation = 'lighter';
@@ -1497,15 +1587,16 @@ function frame(n: number, encode = true): string {
   octx.fillStyle = v; octx.fillRect(0, 0, W, H);
   // вспышка на склейке
   if (flash > 0.01) { octx.fillStyle = `rgb(255 250 240 / ${flash})`; octx.fillRect(0, 0, W, H); }
-  else if (sinceCut < 0.08) { octx.fillStyle = `rgb(255 255 255 / ${0.25 * (1 - sinceCut / 0.08)})`; octx.fillRect(0, 0, W, H); }
+  else if (sinceCut < 0.08 && !whipK) { octx.fillStyle = `rgb(255 255 255 / ${0.25 * (1 - sinceCut / 0.08)})`; octx.fillRect(0, 0, W, H); }
   // зерно
   octx.save();
   octx.globalCompositeOperation = 'overlay'; octx.globalAlpha = 0.09;
   octx.drawImage(grains[n % grains.length], 0, 0, W, H);
   octx.restore();
   // кинорамка: полосы сверху и снизу в начале и на заставках
-  const bars = time < T.vision ? 1 : (time >= T.title && time < T.montage) || time >= T.logo ? 1 : 0;
-  if (bars) { octx.fillStyle = '#000'; octx.fillRect(0, 0, W, 70); octx.fillRect(0, H - 70, W, 70); }
+  // полосы не выскакивают, а наезжают и уходят — как шторки
+  const bars = Math.max(...[[-1, T.vision], [T.title, T.montage], [T.logo, T.end + 1]].map(([a, b]) => Math.min(ease((time - a) / 0.4), ease((b - time) / 0.3))));
+  if (bars > 0.01) { const h = 70 * bars; octx.fillStyle = '#000'; octx.fillRect(0, 0, W, h); octx.fillRect(0, H - h, W, h); }
   // начало из черноты
   if (time < 0.6) { octx.fillStyle = `rgb(0 0 0 / ${1 - time / 0.6})`; octx.fillRect(0, 0, W, H); }
   return encode ? out.toDataURL('image/jpeg', 0.92) : '';
