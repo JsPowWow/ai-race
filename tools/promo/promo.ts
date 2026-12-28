@@ -1,12 +1,12 @@
-// Трейлер AI Race: 72 секунды, 1920×1080, 30 кадров в секунду — из настоящего движка игры.
+// Трейлер AI Race: 87 секунд, 1920×1080, 30 кадров в секунду — из настоящего движка игры.
 // Кадры рисуются строго по порядку: promo.frame(n) двигает заезды и рисует кадр n. Всё из seed —
 // один и тот же трейлер при каждом запуске. Звук синтезирует tools/promo/sound.mjs по promo.cues и promo.engine.
 // Запуск — node tools/promo/render.mjs (поднимает Vite, Chromium рисует, ffmpeg склеивает).
 import { Camera, drawTrack, getPalette, UI_FONT, MONO_FONT } from '../../engine/draw/render.ts';
 import { drawCar, drawTraffic } from '../../engine/draw/car-draw.ts';
 import { drawCockpit } from '../../engine/draw/cockpit/scene.ts';
-import { Chase, viewOf, project, CHASE, type Ground } from '../../engine/draw/cockpit/camera.ts';
-import { Car, CAR, BODIES, maxTicksFor, SOFT_BUMPS, type BodyKind } from '../../engine/world/car.ts';
+import { Chase, viewOf, project, CHASE, type Ground, type View } from '../../engine/draw/cockpit/camera.ts';
+import { Car, BODIES, maxTicksFor, SOFT_BUMPS, type BodyKind } from '../../engine/world/car.ts';
 import { getTrainingTrack, generateTrack, lapOf, type Track } from '../../engine/world/track.ts';
 import { withTraffic, trafficAt, type TrafficSpot } from '../../engine/world/traffic.ts';
 import { groundAt } from '../../engine/world/hills.ts';
@@ -18,6 +18,7 @@ import { BOTS } from '../../app/generated/bots.js';
 import { useWorld, drawWeather, type WorldName } from './worlds.ts';
 import { drawPresents, presentsClicks, PRESENTS } from './presents.ts';
 import { skyUnder } from './sky.ts';
+import { drawNet, neuronAt, type NetCam } from './brain3d.ts';
 
 export const FPS = 30;
 export const W = 1920, H = 1080;
@@ -26,8 +27,8 @@ const BEAT = 60 / BPM;
 
 // ── время ──
 const T = {
-  intro: 0, open: PRESENTS.end, vision: 9, gen1: 15, gen60: 20, title: 24.5,
-  montage: 27, final: 57, logo: 65, end: 72,
+  intro: 0, open: PRESENTS.end, vision: 11, brain: 17, gen1: 21, gen60: 26, title: 30.5,
+  montage: 33, final: 71, logo: 80, end: 87,
 };
 export const DURATION = T.end;
 
@@ -279,31 +280,38 @@ shots.push({
     heroCam.x = heroRide.car.x; heroCam.y = heroRide.car.y;
   },
   draw(t) {
-    const go = t > 3.6; // до этого стоит, фары горят
-    if (go) heroRide.step(t > 4.6 ? 2 : 1);
+    const go = t > OPEN_GO; // до этого стоит, фары горят; трогается на «ОБУЧЕННАЯ ТОБОЙ»
+    if (go) heroRide.step(t > OPEN_GO + 1 ? 2 : 1);
     const car = heroRide.car;
     // камера медленно отъезжает и догоняет машину
-    const zoom = lerp(3.4, 1.9, ease((t - 2.8) / 4));
+    const zoom = lerp(3.4, 1.9, ease((t - OPEN_GO + 0.8) / 3.5));
     heroCam.x = lerp(heroCam.x, car.x + Math.cos(car.angle) * 90, 0.08);
     heroCam.y = lerp(heroCam.y, car.y + Math.sin(car.angle) * 90, 0.08);
     aim(heroCam.x, heroCam.y, zoom);
     drawTop(warmup, heroRide.tick, null);
-    drawCar(ctx, go ? car : { ...car, controls: { gas: 0, brake: 1, left: 0, right: 0 } }, { color: HERO.color, body: HERO.body, sensors: t > 3.5, number: 1 });
+    drawCar(ctx, go ? car : { ...car, controls: { gas: 0, brake: 1, left: 0, right: 0 } }, { color: HERO.color, body: HERO.body, sensors: t > OPEN_GO - 0.05, number: 1 });
     // темнота вокруг: виден только круг света
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const light = lerp(0.05, 1, ease((t - 2.2) / 2.2));
+    const light = lerp(0.05, 1, ease((t - OPEN_GO + 1.6) / 2.4));
     const g = ctx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, lerp(260, 1400, light));
     g.addColorStop(0, 'rgb(0 0 0 / 0)');
     g.addColorStop(1, `rgb(0 0 0 / ${lerp(0.97, 0.35, light)})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   },
 });
-cue(T.open, 'drone', { dur: T.gen1 - T.open });
-for (let b = 0; T.open + 0.25 + b * BEAT < T.vision - 0.1; b++) {
-  const at = T.open + 0.25 + b * BEAT;
-  cue(at, 'tick', { gain: 0.35 + 0.65 * (at - T.open) / (T.vision - T.open) });
-}
-cue(T.open + 3.6, 'whoosh', { gain: 0.5 });
+// сердце вместо музыки: редкие удары, каждая надпись приходит на удар, к зрению удары частят,
+// а под зрением бьются в темп будущей музыки — и перетекают в неё
+const HEART = (() => {
+  const beats: number[] = [];
+  let at = T.open + 0.4, gap = 1.0;
+  while (at < T.vision - 0.3) { beats.push(at); at += gap; gap = Math.max(0.62, gap - 0.055); }
+  for (let b = T.vision + 0.75; b < T.gen1 - 0.4; b += BEAT) beats.push(b); // и под мозгом — тем же темпом
+  return beats;
+})();
+const OPEN_BEATS = HEART.filter((b) => b < T.vision);
+const OPEN_GO = OPEN_BEATS[5] - T.open; // на шестом ударе машина трогается
+HEART.forEach((b) => cue(b, 'heart', { gain: b < T.vision ? 0.75 + 0.25 * (b - T.open) / (T.vision - T.open) : 0.6 }));
+cue(T.open + OPEN_GO, 'whoosh', { gain: 0.5 });
 
 function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   r = Math.min(r, w / 2, h / 2);
@@ -644,119 +652,76 @@ function calmShot(from: number, to: number): void {
   });
 }
 
-// ── зеркало: сначала едем за машиной, потом камера ныряет в левое зеркало — а там настигают соперники ──
-const MIRROR_IN = 1.8, MIRROR_FULL = 2.9; // когда начинается наезд и когда зеркало во весь экран, с от начала сцены
-const mirrorLayer = Object.assign(document.createElement('canvas'), { width: W, height: H });
-const mctx = mirrorLayer.getContext('2d')!;
+// ── пролёт: камера отъезжает от машины, облетает её слева и разворачивается — а сзади настигают соперники ──
 const chaseLayer = Object.assign(document.createElement('canvas'), { width: W, height: H });
 const cctx = chaseLayer.getContext('2d')!;
+const FLY = { swing: 1.6, front: 5.6 }; // когда камера трогается и когда она уже впереди машины, с от начала сцены
 const PACK = [
-  { color: '#ff3b30', body: 'sport', delay: 10 }, { color: '#2f80ff', body: 'sedan', delay: 22 }, { color: '#f2f2f2', body: 'hatch', delay: 36 },
-  { color: '#3ddc84', body: 'pickup', delay: 52 }, { color: '#ff8a00', body: 'minivan', delay: 70 },
+  { color: '#ff3b30', body: 'sport', delay: 40 }, { color: '#2f80ff', body: 'sedan', delay: 56 }, { color: '#f2f2f2', body: 'hatch', delay: 74 },
+  { color: '#3ddc84', body: 'pickup', delay: 94 }, { color: '#ff8a00', body: 'minivan', delay: 116 },
 ] as const;
-/** Где левое зеркало машины: чуть впереди середины, за бортом */
-function mirrorOf(car: Car): { x: number; y: number } {
-  const a = car.angle, f = CAR.length * 0.12, side = CAR.width / 2 + 9;
-  return { x: car.x + Math.cos(a) * f + Math.sin(a) * side, y: car.y + Math.sin(a) * f - Math.cos(a) * side };
+/**
+ * Камера пролёта в осях машины: phi — откуда смотрим (π — сзади, −π/2 — слева, 0 — спереди), r — как далеко,
+ * up — насколько выше обычного, fov — обзор; sx, sy — где на экране должна стоять машина
+ */
+type Rig = { phi: number; r: number; up: number; fov: number; sx: number; sy: number };
+function rigAt(t: number): Rig {
+  const k = ease((t - FLY.swing) / (FLY.front - FLY.swing)), arc = Math.sin(Math.PI * k); // arc — подъём в середине облёта
+  return {
+    phi: -Math.PI + Math.PI * k,
+    r: lerp(CHASE.back, 118, k) + 40 * arc,
+    up: 46 * arc + 14 * k,
+    fov: lerp(CHASE.fov, 78, k) - 8 * arc,
+    sx: lerp(W / 2, W * 0.36, k),
+    sy: lerp(H * 0.82, H * 0.74, k) - H * 0.12 * arc,
+  };
 }
-function mirrorPath(c: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number): void {
-  // форма зеркала: скруглённая, внешний верхний угол срезан — как у настоящего
-  const x = cx - w / 2, y = cy - h / 2, r = h * 0.32;
-  c.beginPath();
-  c.moveTo(x + r, y + h * 0.1);
-  c.lineTo(x + w - r * 1.4, y);
-  c.quadraticCurveTo(x + w, y, x + w, y + r);
-  c.lineTo(x + w, y + h - r);
-  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  c.lineTo(x + r, y + h);
-  c.quadraticCurveTo(x, y + h, x, y + h - r);
-  c.lineTo(x, y + r + h * 0.1);
-  c.quadraticCurveTo(x, y + h * 0.1, x + r, y + h * 0.1);
-  c.closePath();
+/** Поза камеры: стоит по rig вокруг машины и повёрнута так, чтобы машина попала в точку (sx, sy) кадра */
+function rigPose(car: Car, rig: Rig, ground: Ground | null): View {
+  const x = car.x + Math.cos(car.angle + rig.phi) * rig.r, y = car.y + Math.sin(car.angle + rig.phi) * rig.r;
+  const lift = (ground ? ground(x, y) : 0) + rig.up;
+  const focal = W / 2 / Math.tan((rig.fov * Math.PI) / 360);
+  const angle = Math.atan2(car.y - y, car.x - x) - Math.atan((rig.sx - W / 2) / focal);
+  const flat = viewOf({ x, y, angle, fov: rig.fov, lift }, chaseLayer, ground);
+  const at = project(flat, car.x, car.y, 12);
+  return at ? viewOf({ x, y, angle, fov: rig.fov, lift, pitch: (rig.sy - at.y) / focal }, chaseLayer, ground) : flat;
 }
-function mirrorShot(from: number, to: number): void {
-  let hero: Ride, pack: Ride[] = [], chase: Chase, acc = 0;
+function flyoutShot(from: number, to: number): void {
+  let hero: Ride, pack: Ride[] = [], acc = 0;
   const passed = new Set<number>();
   const START = 70;
   shots.push({
     from, to,
     enter() {
-      const lazy: Bot = { ...HERO, think: (i, b) => { const o = HERO.think(i, b).slice(); if (nowTick >= 200) o[0] *= 0.8; return o; } };
+      // герой чуть сбрасывает газ — стая подтягивается и обходит его, пока камера смотрит назад
+      const lazy: Bot = { ...HERO, think: (i, b) => { const o = HERO.think(i, b).slice(); if (nowTick >= 290) o[0] *= 0.78; return o; } };
       hero = new Ride(raceTrack, lazy);
       pack = PACK.map((p) => new Ride(raceTrack, TORETTO, SOFT_BUMPS, p.delay));
-      chase = new Chase();
-      for (let k = 0; k < START; k++) { hero.step(1); for (const r of pack) r.step(1); if (k > START - 50) chase.follow(hero.car, CHASE.smooth, false, groundOf(raceTrack)); }
+      for (let k = 0; k < START; k++) { hero.step(1); for (const r of pack) r.step(1); }
       engineOn = true; slowmo = 0; acc = 0; passed.clear();
       cock = { ride: hero } as Cockpit; // звук мотора берёт машину героя
     },
     draw(t) {
-      const pace = t < MIRROR_IN ? 2 : t < MIRROR_FULL ? 1.3 : 1.5;
+      // в облёте время чуть замедляется — как в кино, когда камера кружит вокруг героя
+      const pace = t < FLY.swing ? 2 : t < FLY.front ? 1.25 : 1.6;
       acc += pace;
       const n = Math.floor(acc); acc -= n;
-      for (let k = 0; k < n; k++) { hero.step(1); for (const r of pack) r.step(1); chase.follow(hero.car, CHASE.smooth, false, groundOf(raceTrack)); }
-      // кто обогнал — свист мимо
+      for (let k = 0; k < n; k++) { hero.step(1); for (const r of pack) r.step(1); }
       pack.forEach((r, i) => { if (!passed.has(i) && r.car.bestS > hero.car.bestS - 10) { passed.add(i); cue(from + t, 'passby', { gain: 0.8 }); } });
       const car = hero.car, ground = groundOf(raceTrack), tick = hero.tick;
-      const traffic = trafficAt(raceTrack, raceTrack.traffic, tick);
-      const others = pack.map((r, i) => ({ car: r.car, color: PACK[i].color, body: PACK[i].body as BodyKind }));
-      const me = { car, color: HERO.color, body: HERO.body };
-      const u = ease((t - MIRROR_IN) / (MIRROR_FULL - MIRROR_IN));
-      // вид из-за машины
-      const back = viewOf(chase, chaseLayer, ground);
-      cctx.clearRect(0, 0, W, H);
-      drawCockpit(cctx, raceTrack, back, { me, others, traffic, tick, dpr: 1.4, rays: t < MIRROR_IN });
-      skyUnder(cctx, back, skyOf, W);
-      // вид в зеркале: камера у зеркала смотрит назад и чуть наружу
-      const m = mirrorOf(car);
-      if (t > MIRROR_IN - 0.05) {
-        const lift = (ground ? ground(m.x, m.y) : 0) + 17 - CHASE.height;
-        const look = viewOf({ x: m.x, y: m.y, angle: car.angle + Math.PI + 0.2, fov: 62, lift }, mirrorLayer, ground);
-        look.horizon = H * 0.44;
-        mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, W, H);
-        drawCockpit(mctx, raceTrack, look, { me, others, traffic, tick, dpr: 1.4, rays: false });
-        skyUnder(mctx, look, skyOf, W);
-      }
+      const view = rigPose(car, rigAt(t), ground);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      if (u <= 0) { ctx.drawImage(chaseLayer, 0, 0); return; }
-      // наезд: кадр из-за машины растёт вокруг зеркала и уходит в расфокус, зеркало растёт к середине —
-      // но не во весь экран: рамка зеркала и машина вокруг остаются в кадре, видно, что это зеркало
-      const p = project(back, m.x, m.y, 17) ?? { x: W * 0.4, y: H * 0.7 };
-      const k = lerp(1, 3.4, ease(u));
-      ctx.save();
-      ctx.filter = `blur(${(9 * u).toFixed(1)}px) brightness(${(1 - 0.4 * u).toFixed(2)})`;
-      ctx.translate(p.x, p.y); ctx.scale(k, k); ctx.translate(-p.x, -p.y);
-      ctx.drawImage(chaseLayer, 0, 0);
-      ctx.restore();
-      const gw = lerp(110, W * 0.64, ease(u)), gh = gw * 0.56;
-      const cx = lerp(p.x, W / 2, ease(u)), cy = lerp(p.y - gh * 0.1, H / 2, ease(u));
-      // корпус зеркала
-      const rim = gw * 0.045;
-      ctx.save();
-      mirrorPath(ctx, cx, cy, gw + rim * 2, gh + rim * 2);
-      const body = ctx.createLinearGradient(cx, cy - gh / 2, cx, cy + gh / 2);
-      body.addColorStop(0, '#2a2d35'); body.addColorStop(1, '#0c0d10');
-      ctx.fillStyle = body; ctx.fill();
-      ctx.strokeStyle = 'rgb(255 255 255 / 0.18)'; ctx.lineWidth = Math.max(1, rim * 0.12); ctx.stroke();
-      // стекло: отражение перевёрнуто слева направо
-      mirrorPath(ctx, cx, cy, gw, gh);
-      ctx.clip();
-      ctx.translate(cx, cy); ctx.scale(-1, 1);
-      const cover = Math.max(gw / W, gh / H) * 1.02;
-      ctx.drawImage(mirrorLayer, (-W * cover) / 2, (-H * cover) / 2, W * cover, H * cover);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      // блик стекла и тёмный край
-      const sheen = ctx.createLinearGradient(cx - gw / 2, cy - gh / 2, cx + gw / 2, cy + gh / 2);
-      sheen.addColorStop(0, 'rgb(255 255 255 / 0.10)'); sheen.addColorStop(0.35, 'rgb(255 255 255 / 0)');
-      sheen.addColorStop(0.7, 'rgb(255 255 255 / 0)'); sheen.addColorStop(0.78, 'rgb(255 255 255 / 0.06)'); sheen.addColorStop(1, 'rgb(255 255 255 / 0)');
-      ctx.fillStyle = sheen; ctx.fillRect(0, 0, W, H);
-      const edge = ctx.createRadialGradient(cx, cy, gh * 0.3, cx, cy, gw * 0.62);
-      edge.addColorStop(0, 'rgb(0 0 0 / 0)'); edge.addColorStop(1, 'rgb(0 0 0 / 0.55)');
-      ctx.fillStyle = edge; ctx.fillRect(0, 0, W, H);
-      ctx.restore();
+      ctx.clearRect(0, 0, W, H);
+      drawCockpit(ctx, raceTrack, view, {
+        me: { car, color: HERO.color, body: HERO.body },
+        others: pack.map((r, i) => ({ car: r.car, color: PACK[i].color, body: PACK[i].body as BodyKind })),
+        traffic: trafficAt(raceTrack, raceTrack.traffic, tick), tick, dpr: 1.4, rays: t < FLY.swing + 0.6,
+      });
+      skyUnder(ctx, view, skyOf, W);
     },
   });
-  cue(from + MIRROR_IN, 'whoosh', { gain: 0.9 });
-  cue(from + MIRROR_FULL, 'hit', { gain: 0.8 });
+  cue(from + FLY.swing, 'whoosh', { gain: 0.8, dur: 1.4 });
+  cue(from + FLY.front - 0.1, 'hit', { gain: 0.7 });
 }
 
 const crestTick = findTick(hills, HERO, (c) => c.air > 0.9);
@@ -776,23 +741,23 @@ inWorld('winter');
 // посреди рёва — тишина: солнечный день, Бабушка едет не спеша (два такта), потом скрежет пластинки — и обратно
 const CALM = M + 4 * SHOT, CALM_END = CALM + 2 * BAR;
 calmShot(CALM, CALM_END);
-mirrorShot(CALM_END, CALM_END + 3 * BAR);
+flyoutShot(CALM_END, CALM_END + 5 * BAR);
 inWorld('neon');
-// быстрая нарезка: по секунде
-const FAST = CALM_END + 3 * BAR;
-cockpitShot(FAST, FAST + 1, hills, 1700, { look: { color: '#e8e8e8', body: 'sport' } });
+// нарезка в конце: по такту на кадр
+const FAST = CALM_END + 5 * BAR;
+cockpitShot(FAST, FAST + BAR, hills, 1700, { look: { color: '#e8e8e8', body: 'sport' } });
 inWorld('winter');
-topShot(FAST + 1, FAST + 2, highway, 2400, 1.8, [], 3, { color: '#ff2bd6', body: 'sport' });
+topShot(FAST + BAR, FAST + 2 * BAR, highway, 2400, 1.8, [], 3, { color: '#ff2bd6', body: 'sport' });
 inWorld('neon');
-cockpitShot(FAST + 2, FAST + 3, serpentine, 3100, { look: { color: '#c81e1e', body: 'minivan' } });
+cockpitShot(FAST + 2 * BAR, FAST + 3 * BAR, serpentine, 3100, { look: { color: '#c81e1e', body: 'minivan' } });
 inWorld('desert');
-topShot(FAST + 3, FAST + 2 * BAR, maze, 1200, 1.6, [], 3);
+topShot(FAST + 3 * BAR, FAST + 4 * BAR, maze, 1200, 1.6, [], 3);
 inWorld('autumn');
 
 cue(M, 'drums', { dur: CALM - M });
 cue(CALM_END, 'drums', { dur: T.final - CALM_END - 0.5 });
 for (const at of [M, M + SHOT, M + 2 * SHOT, M + 3 * SHOT, FAST]) { cue(at, 'hit', { gain: at === M ? 1 : 0.75 }); cue(at - 0.18, 'whoosh', { gain: 0.6 }); }
-for (let k = 1; k < 4; k++) cue(FAST + k, 'hit', { gain: 0.55 });
+for (let k = 1; k < 4; k++) { cue(FAST + k * BAR, 'hit', { gain: 0.6 }); cue(FAST + k * BAR - 0.18, 'whoosh', { gain: 0.45 }); }
 cue(CALM + 0.12, 'calm', { dur: CALM_END - CALM - 0.12 });
 cue(CALM_END - 0.42, 'scratch', { gain: 1 });
 cue(CALM_END, 'braam', { gain: 1.1 });
@@ -844,7 +809,7 @@ function visionShot(from: number, to: number): void {
     enter() {
       cock = new Cockpit(new Ride(highway, HERO), HERO.color, HERO.body);
       cock.warm(Math.max(60, aimTick - Math.round(SEE.aim * FPS)), 50);
-      engineOn = true; slowmo = 0; locked.clear(); target = null;
+      engineOn = false; slowmo = 0; locked.clear(); target = null; // мотор молчит: под зрением — только сердце
       const at = (k: number) => SEE.lines + k * 0.42;
       lines = [
         { at: at(0), text: () => '> ВОДИТЕЛЬ: НЕ ОБНАРУЖЕН' },
@@ -1075,7 +1040,49 @@ function visionShot(from: number, to: number): void {
   cue(from + SEE.boot, 'vision', { dur: len - SEE.boot });
   cue(to - SEE.off, 'crtoff', { gain: 1 });
 }
-visionShot(T.vision, T.gen1);
+visionShot(T.vision, T.brain);
+brainShot(T.brain, T.gen1);
+
+// ── мозг крупным планом: экран зрения схлопнулся в точку — точка распускается в сеть; на удар сердца по ней бежит волна ──
+function brainShot(from: number, to: number): void {
+  const len = to - from;
+  const beats = HEART.filter((b) => b >= from - 0.01 && b < to);
+  const gas = neuronAt(HERO.brain, HERO.brain.layers.length, 0); // в конце камера влетает в нейрон «газ»
+  shots.push({
+    from, to, hud: true,
+    enter() {
+      cock = new Cockpit(new Ride(highway, HERO), HERO.color, HERO.body);
+      cock.warm(aimTick + Math.round((T.brain - T.vision - SEE.aim) * FPS), 50);
+      engineOn = false; slowmo = 0;
+    },
+    draw(t) {
+      cock.ride.step(2); cock.follow();
+      cock.draw();
+      // машина — за сетью, в расфокусе и в тени: сеть на переднем плане
+      cctx.drawImage(layer, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#04040a'; ctx.fillRect(0, 0, W, H);
+      const show = ease((t - 0.25) / 0.8);
+      ctx.filter = `blur(14px) brightness(${(0.42 * show).toFixed(2)}) saturate(1.4)`;
+      ctx.drawImage(chaseLayer, 0, 0);
+      ctx.filter = 'none';
+      // камера: из точки — облёт сети — в конце нырок в нейрон «газ»
+      const bloom = easeOut(t / 0.9), dive = ease((t - (len - 0.7)) / 0.7);
+      const cam: NetCam = {
+        dist: lerp(lerp(26000, 1320, bloom), 160, dive ** 1.6),
+        yaw: lerp(-0.5, 0.36, ease(t / len)),
+        pitch: lerp(0.18, 0.06, ease(t / len)),
+        aim: { x: lerp(0, gas.x, dive), y: lerp(-75, gas.y, dive), z: lerp(0, gas.z, dive) }, // сеть чуть ниже середины: сверху — надпись
+        focal: 1250,
+      };
+      const waves = beats.map((b) => from + t - b).filter((w) => w >= 0 && w < 1.2);
+      drawNet(ctx, W, H, HERO.brain, cock.ride.car.lastInputs ?? [], cam, waves, MONO_FONT, Math.min(1, t / 0.15));
+    },
+  });
+  beats.forEach((b) => cue(b, 'synapse', { gain: 0.9 }));
+  cue(from + 0.05, 'whoosh', { gain: 0.7, dur: 0.9 });
+  cue(to - 0.7, 'reverse', { dur: 0.7, gain: 0.8 });
+}
 
 // 6. Финал: сорок машин, табло, полоса прогресса
 const FINAL_SEED = 'поток';
@@ -1262,9 +1269,11 @@ cue(T.logo + 1.7, 'ping', { gain: 0.6 });
 
 type Title = { at: number; until: number; text: string; style: 'whisper' | 'slam' | 'mega'; x?: number; y?: number; color?: string; light?: boolean };
 const titles: Title[] = [
-  { at: T.open + 0.7, until: T.open + 1.9, text: 'ЗА РУЛЁМ —', style: 'whisper', y: H * 0.74 },
-  { at: T.open + 1.95, until: T.open + 3.45, text: 'ТОЛЬКО НЕЙРОСЕТЬ', style: 'whisper', y: H * 0.74 },
-  { at: T.open + 3.55, until: T.vision - 0.1, text: 'ОБУЧЕННАЯ ТОБОЙ', style: 'whisper', y: H * 0.74, color: '#ffd60a' },
+  { at: OPEN_BEATS[1], until: OPEN_BEATS[3] - 0.08, text: 'ЗА РУЛЁМ —', style: 'whisper', y: H * 0.74 },
+  { at: OPEN_BEATS[3], until: OPEN_BEATS[5] - 0.08, text: 'ТОЛЬКО НЕЙРОСЕТЬ', style: 'whisper', y: H * 0.74 },
+  { at: OPEN_BEATS[5], until: T.vision - 0.1, text: 'ОБУЧЕННАЯ ТОБОЙ', style: 'whisper', y: H * 0.74, color: '#ffd60a' },
+  { at: T.brain + 0.75, until: T.brain + 2.0 - 0.05, text: '60 РЕШЕНИЙ', style: 'slam', y: H * 0.13 },
+  { at: T.brain + 2.0, until: T.gen1 - 0.3, text: 'В СЕКУНДУ', style: 'slam', y: H * 0.13 },
   { at: T.gen1 + 0.15, until: T.gen60 - 0.05, text: 'ХАОС', style: 'slam', y: H * 0.8 },
   { at: T.gen60 + 0.1, until: T.title - 0.05, text: 'ЭВОЛЮЦИЯ', style: 'slam', y: H * 0.8 },
   { at: T.title, until: T.montage - 0.05, text: 'ОНИ УЧАТСЯ САМИ', style: 'mega' },
@@ -1274,9 +1283,9 @@ const titles: Title[] = [
   { at: M + 3 * SHOT, until: M + 4 * SHOT - 0.05, text: 'БЕЗ ТОРМОЗОВ', style: 'slam', y: H * 0.2 },
   { at: CALM + 0.5, until: CALM + 1.9, text: 'ТЕМ ВРЕМЕНЕМ', style: 'whisper', y: H * 0.8, color: '#2a2620', light: true },
   { at: CALM + 2.0, until: CALM_END - 0.45, text: 'БАБУШКА НЕ СПЕШИТ', style: 'whisper', y: H * 0.8, color: '#2a2620', light: true },
-  { at: CALM_END + 4.7, until: FAST - 0.05, text: 'БОТЫ НЕ ЖДУТ', style: 'slam', y: H * 0.14 },
-  { at: FAST, until: FAST + 2, text: 'ТВОЙ КОД', style: 'slam', y: H * 0.2 },
-  { at: FAST + 2, until: T.final - 0.05, text: 'ТВОИ ПРАВИЛА', style: 'slam', color: '#ffd60a', y: H * 0.2 },
+  { at: CALM_END + FLY.front + 0.4, until: FAST - 0.05, text: 'БОТЫ НЕ ЖДУТ', style: 'slam', y: H * 0.14 },
+  { at: FAST + 0.1, until: FAST + 2 * BAR - 0.05, text: 'ТВОЙ КОД', style: 'slam', y: H * 0.2 },
+  { at: FAST + 2 * BAR + 0.1, until: T.final - 0.05, text: 'ТВОИ ПРАВИЛА', style: 'slam', color: '#ffd60a', y: H * 0.2 },
   { at: T.final + 0.2, until: T.final + 2.6, text: 'СОТНИ МАШИН', style: 'slam', x: (W - 600) / 2, y: H * 0.42 },
   { at: T.final + 2.7, until: T.final + 5.0, text: 'ОДНА ТРАССА', style: 'slam', x: (W - 600) / 2, y: H * 0.42 },
   { at: T.final + 5.2, until: T.logo - 0.1, text: 'КТО ПЕРВЫЙ?', style: 'mega', color: '#ffd60a', x: (W - 600) / 2, y: H * 0.42 },
@@ -1418,7 +1427,7 @@ const grains = Array.from({ length: 6 }, () => {
   return g;
 });
 
-const cutTimes = [T.vision, T.gen1, T.gen60, T.title, T.final, T.logo, M, M + SHOT, M + 2 * SHOT, M + 3 * SHOT, CALM_END, CALM_END + MIRROR_IN, FAST, FAST + 1, FAST + 2, FAST + 3]; // в тишину режем без вспышки
+const cutTimes = [T.vision, T.gen1, T.gen60, T.title, T.final, T.logo, M, M + SHOT, M + 2 * SHOT, M + 3 * SHOT, CALM_END, FAST, FAST + BAR, FAST + 2 * BAR, FAST + 3 * BAR]; // в тишину режем без вспышки
 const bigHits = [T.gen1, T.title, T.final, T.logo, M, CALM_END];
 let current: Shot | null = null;
 const shotStarted = new Set<Shot>();

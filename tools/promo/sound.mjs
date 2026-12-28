@@ -224,20 +224,39 @@ const kit = {
       return Math.tanh(bp(noise(), sweep) * 3) * Math.min(1, t / 0.01) * (t < 0.36 ? 1 : (0.42 - t) / 0.06);
     }, { gain: 0.7 * gain, send: 0.1 });
   },
-  /** зрение машины: гудит электроника, по кругу бежит развёртка */
+  /** зрение машины: глухой низкий фон под терминалом — без писка, чтобы не спорить с сердцем */
   vision(at, { dur }) {
-    const bp = biquad('bp', 6);
+    const lp = biquad('lp'), bp = biquad('bp', 3);
     put(at, dur, (i, t) => {
-      const hum = (Math.sin(TAU * 60 * t) + 0.5 * Math.sin(TAU * 120 * t) + 0.25 * Math.sin(TAU * 180 * t)) * 0.3;
-      const scan = bp(noise(), 1200 + 900 * Math.sin(TAU * 0.9 * t)) * 0.5;
-      return (hum + scan) * Math.min(1, t / 0.1) * Math.min(1, (dur - t) / 0.15);
-    }, { gain: 0.3, send: 0.15 });
+      const room = lp(noise(), 140) * 0.9;
+      const scan = bp(noise(), 500 + 250 * Math.sin(TAU * 0.6 * t)) * 0.12;
+      return (room + scan) * Math.min(1, t / 0.3) * Math.min(1, (dur - t) / 0.3);
+    }, { gain: 0.35, send: 0.15 });
+  },
+  /** волна по нейронам: искристый взлёт вверх и россыпь щелчков-синапсов */
+  synapse(at, { gain = 1 }) {
+    const bp = biquad('bp', 4);
+    put(at, 0.6, (i, t) => bp(noise(), 400 + 5200 * (t / 0.6) ** 1.5) * Math.sin(Math.PI * Math.min(1, t / 0.6)) ** 2, { gain: 0.32 * gain, pan: (t) => -0.7 + 1.4 * (t / 0.6), send: 0.4 });
+    for (let k = 0; k < 9; k++) {
+      const d = 0.05 + k * 0.055 + rnd() * 0.02, f = 2400 + rnd() * 3200;
+      put(at + d, 0.04, (i, t) => Math.sin(TAU * f * t) * Math.exp(-t / 0.008), { gain: 0.08 * gain, pan: -0.8 + 1.6 * (k / 8), send: 0.45 });
+    }
+  },
+  /** удар сердца: «тук-тук» — низкий толчок с падающим тоном и мягкий щелчок; второй удар тише */
+  heart(at, { gain = 1 }) {
+    for (const [d, g] of [[0, 1], [0.26, 0.62]]) {
+      const lp = biquad('lp');
+      put(at + d, 0.5, (i, t) => {
+        const f = 38 + 52 * Math.exp(-t * 22);
+        return (Math.sin(TAU * f * t) * 1.2 + lp(noise(), 120) * 0.6) * env(t, 0.004, 0.11);
+      }, { gain: 0.9 * gain * g, send: 0.18 });
+    }
   },
   /** кинескоп включается: глухой удар, писк строчной развёртки, треск разряда */
   boot(at, { gain = 1 }) {
     const lp = biquad('lp'), hp = biquad('hp');
     put(at, 0.5, (i, t) => lp(noise(), 180) * env(t, 0.003, 0.08) * 2.2 + Math.sin(TAU * 48 * t) * env(t, 0.005, 0.12), { gain: 0.6 * gain, send: 0.2 });
-    put(at, 1.0, (i, t) => Math.sin(TAU * (900 + 7000 * Math.min(1, t / 0.6)) * t) * 0.15 * Math.min(1, t / 0.05) * Math.min(1, (1 - t) / 0.2), { gain: 0.25 * gain, send: 0.3 });
+    put(at, 1.0, (i, t) => Math.sin(TAU * (220 + 900 * Math.min(1, t / 0.6)) * t) * 0.12 * Math.min(1, t / 0.05) * Math.min(1, (1 - t) / 0.2), { gain: 0.25 * gain, send: 0.3 });
     put(at + 0.72, 0.35, (i, t) => hp(noise(), 2500) * env(t, 0.002, 0.05), { gain: 0.5 * gain, send: 0.2 });
   },
   /** кинескоп гаснет: звук падает вниз и щелчок */
