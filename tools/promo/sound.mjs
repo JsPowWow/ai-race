@@ -233,6 +233,20 @@ const kit = {
       return (hum + scan) * Math.min(1, t / 0.1) * Math.min(1, (dur - t) / 0.15);
     }, { gain: 0.3, send: 0.15 });
   },
+  /** кинескоп включается: глухой удар, писк строчной развёртки, треск разряда */
+  boot(at, { gain = 1 }) {
+    const lp = biquad('lp'), hp = biquad('hp');
+    put(at, 0.5, (i, t) => lp(noise(), 180) * env(t, 0.003, 0.08) * 2.2 + Math.sin(TAU * 48 * t) * env(t, 0.005, 0.12), { gain: 0.6 * gain, send: 0.2 });
+    put(at, 1.0, (i, t) => Math.sin(TAU * (900 + 7000 * Math.min(1, t / 0.6)) * t) * 0.15 * Math.min(1, t / 0.05) * Math.min(1, (1 - t) / 0.2), { gain: 0.25 * gain, send: 0.3 });
+    put(at + 0.72, 0.35, (i, t) => hp(noise(), 2500) * env(t, 0.002, 0.05), { gain: 0.5 * gain, send: 0.2 });
+  },
+  /** кинескоп гаснет: звук падает вниз и щелчок */
+  crtoff(at, { gain = 1 }) {
+    put(at, 0.4, (i, t) => {
+      const f = 1800 * Math.exp(-t * 9) + 60;
+      return (Math.sin(TAU * f * t) * 0.6 + noise() * 0.2) * Math.min(1, (0.4 - t) / 0.1);
+    }, { gain: 0.35 * gain, send: 0.25 });
+  },
   /** терминал печатает строку: частые писки */
   type(at, { dur = 0.3 }) {
     for (let k = 0; k * (1 / 48) < dur; k++) {
