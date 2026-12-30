@@ -359,6 +359,17 @@ const kit = {
       return lp(v * 0.18, 2400 * Math.exp(-t * 0.6) + 300) * env(t, 0.01, 2.2) * Math.min(1, Math.max(0, (6.4 - t) / 1.5));
     }, { gain: 0.6 * gain, send: 0.55 });
   },
+  /** неон вспыхивает: треск разряда и гул трансформатора 100 Гц */
+  neon(at, { dur = 0.1, gain = 1 }) {
+    const bp = biquad('bp', 3), hp = biquad('hp');
+    put(at, dur + 0.15, (i, t) => {
+      const on = Math.min(1, t / 0.004) * Math.min(1, Math.max(0, (dur - t) / 0.08 + 1));
+      let hum = 0;
+      for (const [h, a] of [[100, 1], [200, 0.5], [300, 0.35], [500, 0.2]]) hum += a * Math.sin(TAU * h * t);
+      const zap = hp(noise(), 2500) * Math.exp(-t / 0.012) * 1.6;
+      return (bp(Math.tanh(hum * 2), 900) * 0.8 + zap + 0.06 * noise()) * on;
+    }, { gain: 0.3 * gain, pan: 0, send: 0.2 });
+  },
   /** звон под адресом сайта */
   ping(at, { gain = 1 }) {
     for (const [d, p] of [[0, 0], [0.25, -0.6], [0.5, 0.6]]) {

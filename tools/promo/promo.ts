@@ -1,4 +1,4 @@
-// Трейлер AI Race: 97 секунд, 1920×1080, 30 кадров в секунду — из настоящего движка игры.
+// Трейлер AI Race: 100 секунд, 1920×1080, 30 кадров в секунду — из настоящего движка игры.
 // Кадры рисуются строго по порядку: promo.frame(n) двигает заезды и рисует кадр n. Всё из seed —
 // один и тот же трейлер при каждом запуске. Звук синтезирует tools/promo/sound.mjs по promo.cues и promo.engine.
 // Запуск — node tools/promo/render.mjs (поднимает Vite, Chromium рисует, ffmpeg склеивает).
@@ -16,7 +16,7 @@ import { mulberry32, hashString } from '../../engine/core/utils.ts';
 import { thinkVariants } from '../../student/think.js';
 import { BOTS } from '../../app/generated/bots.js';
 import { useWorld, drawWeather, type WorldName } from './worlds.ts';
-import { drawPresents, presentsClicks, PRESENTS } from './presents.ts';
+import { drawPresents, presentsClicks, presentsNeon, PRESENTS } from './presents.ts';
 import { skyUnder } from './sky.ts';
 import { drawNet, neuronAt, type NetCam } from './brain3d.ts';
 import { drawFlares, vehiclesOf, streaks, whip } from './cinema.ts';
@@ -29,7 +29,7 @@ const BEAT = 60 / BPM;
 // ── время ──
 const T = {
   intro: 0, open: PRESENTS.end, vision: 11, brain: 17, gen1: 21, gen12: 27, gen60: 31, title: 37,
-  montage: 39.5, final: 81.5, logo: 90.5, end: 97.5,
+  montage: 39.5, final: 81.5, logo: 90.5, sign: 96, end: 100.5,
 };
 export const DURATION = T.end;
 
@@ -283,9 +283,14 @@ shots.push({
   enter() { engineOn = false; },
   draw(t) { ctx.setTransform(1, 0, 0, 1, 0, 0); drawPresents(ctx, t, W, H); },
 });
-for (const at of presentsClicks()) cue(at, 'flap', { gain: 0.55 });
-cue(PRESENTS.litAt, 'hit', { gain: 0.45 });
-cue(PRESENTS.litAt + 0.05, 'ping', { gain: 0.35 });
+/** Звук доски sasarik.com, начиная с from */
+function presentsSound(from: number, gain = 1): void {
+  for (const at of presentsClicks()) cue(from + at, 'flap', { gain: 0.55 * gain });
+  cue(from + PRESENTS.litAt, 'hit', { gain: 0.45 * gain });
+  cue(from + PRESENTS.litAt + 0.05, 'ping', { gain: 0.35 * gain });
+  for (const [at, dur] of presentsNeon()) cue(from + at, 'neon', { dur, gain });
+}
+presentsSound(T.intro);
 
 // 1. Холодное начало: машина в темноте, потом трогается — загораются лучи
 const warmup = getTrainingTrack('warmup');
@@ -1280,7 +1285,7 @@ function drawStrip(ranked: Racer[]): void {
 const logo = new Image();
 logo.src = '/app/icon.svg';
 shots.push({
-  from: T.logo, to: T.end, flat: true,
+  from: T.logo, to: T.sign, flat: true,
   enter() { engineOn = false; },
   draw(t) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1333,9 +1338,16 @@ shots.push({
     line('нейросеть · эволюция · JavaScript', H * 0.735, 1.1, `500 32px ${MONO_FONT}`, 'rgb(255 255 255 / 0.6)', 4);
     line('jspowwow.github.io/ai-race', H * 0.84, 1.7, `700 44px ${MONO_FONT}`, '#ffd60a', 2);
     // в конце — в черноту
-    ctx.fillStyle = `rgb(0 0 0 / ${ease((t - 5.6) / 1.4)})`; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = `rgb(0 0 0 / ${ease((t - (T.sign - T.logo - 0.9)) / 0.9)})`; ctx.fillRect(0, 0, W, H);
   },
 });
+
+// 8. Подпись: та же доска sasarik.com, что в начале, — из черноты и обратно в черноту
+shots.push({
+  from: T.sign, to: T.end, flat: true, raw: true,
+  draw(t) { ctx.setTransform(1, 0, 0, 1, 0, 0); drawPresents(ctx, t, W, H, { line: false, out: T.end - T.sign - 1.1, end: T.end - T.sign, fadeIn: 0.5 }); },
+});
+presentsSound(T.sign, 0.9);
 cue(T.logo, 'stinger', { gain: 1.2 });
 cue(T.logo, 'boom', { gain: 1.2 });
 cue(T.logo + 1.7, 'ping', { gain: 0.6 });
